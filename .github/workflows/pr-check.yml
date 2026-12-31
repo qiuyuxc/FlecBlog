@@ -16,6 +16,9 @@ jobs:
   # 变更检测：只检查有变化的文件
   changes:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       server: ${{ steps.filter.outputs.server }}
       admin: ${{ steps.filter.outputs.admin }}
