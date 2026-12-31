@@ -475,7 +475,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "创建草稿或发布文章，支持设置文章各种信息，发布时自动设置发布时间",
+                "description": "创建草稿或发布文章，可指定发布时间，首次发布时留空则使用当前时间",
                 "consumes": [
                     "application/json"
                 ],
@@ -1351,7 +1351,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "管理员创建评论，用于回复用户，但无法设置评论IP等数据",
+                "description": "管理员回复评论，触发人机验证时携带票据重试",
                 "consumes": [
                     "application/json"
                 ],
@@ -1371,6 +1371,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/dto.CreateCommentRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "收到 428 后重试时提供的一次性验证票据",
+                        "name": "X-Captcha-Ticket",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -1412,6 +1418,12 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "428": {
+                        "description": "Precondition Required",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
                         }
@@ -3364,7 +3376,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "获取指定分组的所有配置项",
+                "description": "获取指定分组的配置键值对。仅超级管理员可查看完整的人机验证配置",
                 "consumes": [
                     "application/json"
                 ],
@@ -3383,7 +3395,8 @@ const docTemplate = `{
                             "upload",
                             "ai",
                             "oauth",
-                            "admin"
+                            "admin",
+                            "captcha"
                         ],
                         "type": "string",
                         "description": "配置分组",
@@ -3404,7 +3417,10 @@ const docTemplate = `{
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "$ref": "#/definitions/dto.SettingGroupResponse"
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "string"
+                                            }
                                         }
                                     }
                                 }
@@ -3443,7 +3459,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "批量更新指定分组的配置项，限超级管理员",
+                "description": "批量更新指定分组的配置项，限超级管理员。captcha 分组的 cap.widget_url 为备用控件脚本的完整 HTTPS 地址，留空仅使用自托管资源",
                 "consumes": [
                     "application/json"
                 ],
@@ -3462,7 +3478,8 @@ const docTemplate = `{
                             "upload",
                             "ai",
                             "oauth",
-                            "admin"
+                            "admin",
+                            "captcha"
                         ],
                         "type": "string",
                         "description": "配置分组",
@@ -3476,7 +3493,10 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/dto.UpdateSettingGroupRequest"
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
                         }
                     }
                 ],
@@ -6762,7 +6782,7 @@ const docTemplate = `{
         },
         "/auth/register": {
             "post": {
-                "description": "邮箱密码注册",
+                "description": "邮箱密码注册。需验证邮箱时先发送注册验证码，提交时携带 code",
                 "consumes": [
                     "application/json"
                 ],
@@ -6782,6 +6802,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/dto.RegisterRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "收到 428 后重试时提供的一次性验证票据",
+                        "name": "X-Captcha-Ticket",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -6809,14 +6835,108 @@ const docTemplate = `{
                             "$ref": "#/definitions/response.Response"
                         }
                     },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
                     "409": {
                         "description": "Conflict",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
                         }
                     },
+                    "428": {
+                        "description": "Precondition Required",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
                     "500": {
                         "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/register/code": {
+            "post": {
+                "description": "邮箱注册启用验证时，发送 6 位验证码，有效期 10 分钟，同一邮箱每分钟限发一次",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "认证"
+                ],
+                "summary": "发送注册验证码",
+                "parameters": [
+                    {
+                        "description": "邮箱地址",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.RegistrationCodeRequest"
+                        }
+                    },
+                    {
+                        "type": "string",
+                        "description": "收到 428 后重试时提供的一次性验证票据",
+                        "name": "X-Captcha-Ticket",
+                        "in": "header"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "428": {
+                        "description": "Precondition Required",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
                         }
@@ -7338,7 +7458,7 @@ const docTemplate = `{
                 }
             },
             "post": {
-                "description": "发表评论或回复。已登录用户直接评论，未登录用户需提供昵称、邮箱等游客信息",
+                "description": "发表评论或回复。游客需提供昵称和邮箱，触发人机验证时携带票据重试",
                 "consumes": [
                     "application/json"
                 ],
@@ -7358,6 +7478,12 @@ const docTemplate = `{
                         "schema": {
                             "$ref": "#/definitions/dto.CreateCommentRequest"
                         }
+                    },
+                    {
+                        "type": "string",
+                        "description": "收到 428 后重试时提供的一次性验证票据",
+                        "name": "X-Captcha-Ticket",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -7393,6 +7519,12 @@ const docTemplate = `{
                     },
                     "409": {
                         "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "428": {
+                        "description": "Precondition Required",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
                         }
@@ -7861,7 +7993,8 @@ const docTemplate = `{
                             "basic",
                             "oauth",
                             "upload",
-                            "admin"
+                            "admin",
+                            "captcha"
                         ],
                         "type": "string",
                         "description": "配置分组",
@@ -7950,7 +8083,7 @@ const docTemplate = `{
         },
         "/stats/site": {
             "get": {
-                "description": "获取博客前台公开统计数据，包含规模总览与访问数据",
+                "description": "获取站点内容统计，开启前台访问统计后同时返回访问数据",
                 "consumes": [
                     "application/json"
                 ],
@@ -9252,6 +9385,14 @@ const docTemplate = `{
                     "description": "发布地点",
                     "type": "string"
                 },
+                "publish_time": {
+                    "description": "选填，首次发布时默认使用当前时间",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/utils.JSONTime"
+                        }
+                    ]
+                },
                 "slug": {
                     "description": "自定义文章Slug",
                     "type": "string"
@@ -10088,8 +10229,13 @@ const docTemplate = `{
                 "password"
             ],
             "properties": {
-                "email": {
+                "code": {
+                    "description": "启用邮箱验证时必填",
                     "type": "string"
+                },
+                "email": {
+                    "type": "string",
+                    "maxLength": 100
                 },
                 "nickname": {
                     "type": "string",
@@ -10104,6 +10250,18 @@ const docTemplate = `{
                 "website": {
                     "type": "string",
                     "maxLength": 255
+                }
+            }
+        },
+        "dto.RegistrationCodeRequest": {
+            "type": "object",
+            "required": [
+                "email"
+            ],
+            "properties": {
+                "email": {
+                    "type": "string",
+                    "maxLength": 100
                 }
             }
         },
@@ -10152,31 +10310,6 @@ const docTemplate = `{
                     "type": "string",
                     "maxLength": 32,
                     "minLength": 6
-                }
-            }
-        },
-        "dto.SettingGroupResponse": {
-            "type": "object",
-            "properties": {
-                "group": {
-                    "type": "string"
-                },
-                "settings": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/dto.SettingItemResponse"
-                    }
-                }
-            }
-        },
-        "dto.SettingItemResponse": {
-            "type": "object",
-            "properties": {
-                "key": {
-                    "type": "string"
-                },
-                "value": {
-                    "type": "string"
                 }
             }
         },
@@ -10682,20 +10815,6 @@ const docTemplate = `{
                             "$ref": "#/definitions/utils.JSONTime"
                         }
                     ]
-                }
-            }
-        },
-        "dto.UpdateSettingGroupRequest": {
-            "type": "object",
-            "required": [
-                "settings"
-            ],
-            "properties": {
-                "settings": {
-                    "type": "object",
-                    "additionalProperties": {
-                        "type": "string"
-                    }
                 }
             }
         },

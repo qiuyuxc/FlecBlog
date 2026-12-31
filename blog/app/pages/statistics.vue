@@ -3,18 +3,20 @@ definePageMeta({
   showSidebar: false,
 });
 
+const { basicConfig, showVisitStats } = useSysConfig();
+if (!showVisitStats.value) throw createError({ statusCode: 404, fatal: true });
+
 const { title } = usePageSeo({
   path: '/statistics',
   title: $t('stats.title'),
   description: $t('stats.description'),
 });
 
-const { basicConfig } = useSysConfig();
 const { siteStats: stats } = useStats();
 
 const runningDays = computed(() => getRunningDays(basicConfig.value.established));
 
-const formatNumber = (value: string | number) => {
+const formatNumber = (value: string | number = 0) => {
   if (typeof value === 'string') return value;
   if (value >= 1000000) return `${(value / 1000000).toFixed(1)}M`;
   if (value >= 10000) return `${(value / 10000).toFixed(1)}w`;

@@ -36,6 +36,10 @@ const defaultBasic: Record<string, string> = {
   cover_maker_api: '',
   site_language: 'zh',
   site_timezone: 'Asia/Shanghai',
+  show_visit_stats: 'true',
+  allow_email_registration: 'true',
+  allow_oauth_registration: 'true',
+  require_email_verification: 'true',
 };
 
 const defaultUpload: Record<string, string> = {
@@ -105,9 +109,11 @@ export async function fetchAllGroups() {
  */
 export function useSysConfig() {
   const { data } = useAsyncData('sysconfig-fetch', fetchAllGroups, { dedupe: 'defer' });
+  const basicConfig = computed(() => data.value?.basic ?? defaultBasic);
 
   return {
-    basicConfig: computed(() => data.value?.basic ?? defaultBasic),
+    basicConfig,
+    showVisitStats: computed(() => basicConfig.value.show_visit_stats !== 'false'),
     uploadConfig: computed(() => data.value?.upload ?? defaultUpload),
     oauthConfig: computed(() => data.value?.oauth ?? defaultOauth),
   };

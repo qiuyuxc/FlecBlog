@@ -52,13 +52,13 @@ func (c *SettingController) Status(ctx *gin.Context) {
 // GetGroup 获取某个分组的所有配置
 //
 //	@Summary		获取配置分组
-//	@Description	获取指定分组的所有配置项
+//	@Description	获取指定分组的配置键值对。仅超级管理员可查看完整的人机验证配置
 //	@Tags			配置管理
 //	@Accept			json
 //	@Produce		json
 //	@Security		BearerAuth
-//	@Param			group	path		string	true	"配置分组"	Enums(basic, notification, upload, ai, oauth, admin)
-//	@Success		200		{object}	response.Response{data=dto.SettingGroupResponse}
+//	@Param			group	path		string	true	"配置分组"	Enums(basic, notification, upload, ai, oauth, admin, captcha)
+//	@Success		200		{object}	response.Response{data=map[string]string}
 //	@Failure		400		{object}	response.Response
 //	@Failure		401		{object}	response.Response
 //	@Failure		403		{object}	response.Response
@@ -94,13 +94,13 @@ func (c *SettingController) GetGroup(ctx *gin.Context) {
 // UpdateGroup 更新某个分组的配置
 //
 //	@Summary		更新配置分组
-//	@Description	批量更新指定分组的配置项，限超级管理员
+//	@Description	批量更新指定分组的配置项，限超级管理员。captcha 分组的 cap.widget_url 为备用控件脚本的完整 HTTPS 地址，留空仅使用自托管资源
 //	@Tags			配置管理
 //	@Accept			json
 //	@Produce		json
 //	@Security		BearerAuth
-//	@Param			group	path		string							true	"配置分组"	Enums(basic, notification, upload, ai, oauth, admin)
-//	@Param			request	body		dto.UpdateSettingGroupRequest	true	"配置更新内容"
+//	@Param			group	path		string				true	"配置分组"	Enums(basic, notification, upload, ai, oauth, admin, captcha)
+//	@Param			request	body		map[string]string	true	"配置更新内容"
 //	@Success		200		{object}	response.Response
 //	@Failure		400		{object}	response.Response
 //	@Failure		401		{object}	response.Response
@@ -124,6 +124,14 @@ func (c *SettingController) UpdateGroup(ctx *gin.Context) {
 		response.Error(ctx, errcode.SettingContentRequired)
 		return
 	}
+	if group == model.SettingGroupBasic {
+		for _, key := range []string{"show_visit_stats", service.KeyEmailRegistration, service.KeyOAuthRegistration, service.KeyEmailVerification} {
+			if value, ok := settings[key]; ok && value != "true" && value != "false" {
+				response.Error(ctx, errcode.InvalidParams)
+				return
+			}
+		}
+	}
 	if group == model.SettingGroupBasic && settings["uptime_kuma_url"] != "" {
 		if _, _, err := service.KumaEndpoint(settings["uptime_kuma_url"]); err != nil {
 			response.ValidateFailed(ctx, err.Error())
@@ -141,6 +149,10 @@ func (c *SettingController) UpdateGroup(ctx *gin.Context) {
 
 	// 调用 service 更新配置
 	if err := c.settingService.UpdateGroup(group, settings); err != nil {
+		if err == service.ErrCapWidgetURL {
+			response.Error(ctx, errcode.InvalidParams.WithKey("captcha.invalidWidgetUrl").WithMsg(err.Error()))
+			return
+		}
 		if err == service.ErrCaptchaConfig {
 			response.Error(ctx, errcode.InvalidParams.WithKey("captcha.invalidConfig").WithMsg(err.Error()))
 			return
@@ -191,7 +203,7 @@ func (c *SettingController) ResetMCPSecret(ctx *gin.Context) {
 //	@Tags			配置
 //	@Accept			json
 //	@Produce		json
-//	@Param			group	path		string	true	"配置分组"	Enums(basic, oauth, upload, admin)
+//	@Param			group	path		string	true	"配置分组"	Enums(basic, oauth, upload, admin, captcha)
 //	@Success		200	{object}	response.Response{data=map[string]string}
 //	@Failure		400	{object}	response.Response
 //	@Failure		500	{object}	response.Response

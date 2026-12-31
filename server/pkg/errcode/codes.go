@@ -89,10 +89,13 @@ var (
 	LastLoginMethod      = NewError(10001, "至少保留一种登录方式").WithKey("error.lastLoginMethod").WithHTTPStatus(http.StatusBadRequest)
 
 	// 验证码
-	VerificationInvalid = NewError(10001, "验证码错误").WithKey("error.verificationInvalid").WithHTTPStatus(http.StatusBadRequest)
-	VerificationUsed    = NewError(10001, "验证码已被使用").WithKey("error.verificationUsed").WithHTTPStatus(http.StatusBadRequest)
-	VerificationExpired = NewError(10001, "验证码已过期").WithKey("error.verificationExpired").WithHTTPStatus(http.StatusBadRequest)
-	VerificationTooMany = NewError(10005, "验证失败次数过多，请重新获取验证码").WithKey("error.verificationTooMany").WithHTTPStatus(http.StatusTooManyRequests)
+	EmailRegistrationClosed = NewError(10004, "邮箱注册已关闭").WithKey("error.emailRegistrationClosed").WithHTTPStatus(http.StatusForbidden)
+	OAuthRegistrationClosed = NewError(10004, "第三方注册已关闭，请使用已绑定的账号登录").WithKey("error.oauthRegistrationClosed").WithHTTPStatus(http.StatusForbidden)
+	VerificationSendFailed  = NewError(10000, "验证码邮件发送失败，请稍后重试或联系站长").WithKey("error.verificationSendFailed").WithHTTPStatus(http.StatusServiceUnavailable)
+	VerificationInvalid     = NewError(10001, "验证码错误").WithKey("error.verificationInvalid").WithHTTPStatus(http.StatusBadRequest)
+	VerificationUsed        = NewError(10001, "验证码已被使用").WithKey("error.verificationUsed").WithHTTPStatus(http.StatusBadRequest)
+	VerificationExpired     = NewError(10001, "验证码已过期").WithKey("error.verificationExpired").WithHTTPStatus(http.StatusBadRequest)
+	VerificationTooMany     = NewError(10005, "验证失败次数过多，请重新获取验证码").WithKey("error.verificationTooMany").WithHTTPStatus(http.StatusTooManyRequests)
 
 	// 订阅
 	AlreadySubscribed       = NewError(10006, "该邮箱已订阅").WithKey("error.alreadySubscribed").WithHTTPStatus(http.StatusConflict)

@@ -128,6 +128,7 @@
     "nickname": "暱稱",
     "noAccount": "還沒有帳號？",
     "oldPassword": "舊密碼",
+    "socialRegistration": "使用第三方帳號註冊",
     "otherMethods": "其他登入方式",
     "password": "密碼",
     "qrExpired": "二維碼已過期",
@@ -808,6 +809,7 @@
     "currentUserInvalid": "當前使用者資訊無效",
     "currentUserNotFound": "未找到當前使用者資訊",
     "emailExists": "郵箱已被註冊",
+    "emailRegistrationClosed": "信箱註冊已關閉",
     "emailNotRegistered": "該郵箱未註冊",
     "emailRequired": "郵箱為空",
     "fileNotFound": "檔案不存在",
@@ -847,6 +849,7 @@
     "notFound": "頁面未找到",
     "notFoundDescription": "抱歉，您訪問的頁面不存在或已被刪除。",
     "notLoggedIn": "未登入",
+    "oauthRegistrationClosed": "第三方註冊已關閉，請使用已綁定的帳號登入",
     "oauthNotBound": "未繫結該登入方式",
     "oldPasswordIncorrect": "原密碼錯誤",
     "passwordAlreadySet": "已設定密碼，請使用修改密碼功能",
@@ -880,6 +883,7 @@
     "verificationExpired": "驗證碼已過期",
     "verificationInvalid": "驗證碼錯誤",
     "verificationTooMany": "驗證失敗次數過多，請重新獲取驗證碼",
+    "verificationSendFailed": "驗證碼郵件傳送失敗，請稍後再試或聯絡站長",
     "verificationUsed": "驗證碼已被使用",
     "videoPlatformUnsupported": "不支援的影片平台",
     "videoUrlParseFailed": "無法解析影片URL",
@@ -1150,6 +1154,7 @@
     "title": "通知"
   },
   "oauth": {
+    "bindExisting": "此信箱已有帳號，請先登入，再到個人資料綁定第三方帳號",
     "loginFailed": "登入失敗"
   },
   "player": {

@@ -12,6 +12,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -19,14 +20,37 @@ import (
 	aliyun "github.com/alibabacloud-go/captcha-20230305/client"
 	openapi "github.com/alibabacloud-go/darabonba-openapi/v2/utils"
 	"github.com/alibabacloud-go/tea/dara"
+	"github.com/ulule/limiter/v3"
+	"github.com/ulule/limiter/v3/drivers/store/memory"
 	"gorm.io/gorm"
 )
 
-var ErrCaptchaConfig = errors.New("请完整填写所选人机验证服务的配置")
+var (
+	ErrCaptchaConfig = errors.New("请完整填写所选人机验证服务的配置")
+	ErrCapWidgetURL  = errors.New("请填写完整的 HTTPS 备用脚本地址或留空")
+)
 
 var captchaRegions = map[string]string{
 	"cn":  "captcha.cn-shanghai.aliyuncs.com",
 	"sgp": "captcha.ap-southeast-1.aliyuncs.com",
+}
+
+// 备用脚本会在 API 域下执行，保存和渲染时都只接受完整的 HTTPS 脚本地址。
+func validCapWidgetURL(raw string) bool {
+	if raw == "" {
+		return true
+	}
+	u, err := utils.ValidateURL(raw)
+	if err != nil || u.Scheme != "https" || u.User != nil || strings.ContainsAny(raw, " \\#") {
+		return false
+	}
+	if u.Port() != "" {
+		port, err := strconv.ParseUint(u.Port(), 10, 16)
+		if err != nil || port == 0 {
+			return false
+		}
+	}
+	return u.Path != "" && !strings.HasSuffix(u.Path, "/")
 }
 
 func ValidCaptchaConfig(cfg map[string]string) bool {
@@ -38,8 +62,8 @@ func ValidCaptchaConfig(cfg map[string]string) bool {
 			cfg["aliyun.scene_id"] != "" && cfg["aliyun.access_key_id"] != "" && cfg["aliyun.access_key_secret"] != ""
 	case "cap":
 		u, err := utils.ValidateURL(cfg["cap.endpoint"])
-		return err == nil && u.Scheme == "https" && u.User == nil && u.RawQuery == "" && u.Fragment == "" &&
-			strings.Trim(u.Path, "/") != "" && cfg["cap.secret"] != ""
+		return err == nil && u.Scheme == "https" && u.User == nil && u.RawQuery == "" && !u.ForceQuery && u.Fragment == "" &&
+			strings.Trim(u.Path, "/") != "" && cfg["cap.secret"] != "" && validCapWidgetURL(cfg["cap.widget_url"])
 	case "geetest":
 		return cfg["geetest.captcha_id"] != "" && cfg["geetest.captcha_key"] != ""
 	default:
@@ -56,14 +80,83 @@ type CaptchaProof struct {
 }
 
 type CaptchaService struct {
-	db     *gorm.DB
-	client *http.Client
+	db             *gorm.DB
+	client         *http.Client
+	commentLimiter *limiter.Limiter
 }
 
 func NewCaptchaService(db *gorm.DB) *CaptchaService {
 	client := utils.NewSafeHTTPClient(6 * time.Second)
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	return &CaptchaService{db: db, client: client}
+	return &CaptchaService{
+		db:             db,
+		client:         client,
+		commentLimiter: limiter.New(memory.NewStore(), limiter.Rate{Limit: 3, Period: time.Minute}),
+	}
+}
+
+// CapAssets 用 assets 替换已校验地址末尾的站点 Key，保留反向代理的路径前缀。
+func CapAssets(endpoint string) string {
+	base, _ := url.JoinPath(endpoint, "..", "assets/")
+	return base
+}
+
+// FetchCapResource 仅转发控件所需的公开请求。siteverify 由 Verify 单独调用。
+func (s *CaptchaService) FetchCapResource(r *http.Request, endpoint, resource, clientIP string) ([]byte, int) {
+	var target string
+	var body []byte
+	switch {
+	case r.Method == http.MethodGet && (resource == "cap_wasm_bg.wasm" || resource == "hashwx.wasm"):
+		target = CapAssets(endpoint) + resource
+	case r.Method == http.MethodPost && resource == "challenge":
+		target = strings.TrimRight(endpoint, "/") + "/challenge"
+		if r.URL.Query().Get("wasm") == "0" {
+			target += "?wasm=0"
+		}
+	case r.Method == http.MethodPost && resource == "redeem":
+		const maxBody = 256 << 10
+		var err error
+		body, err = io.ReadAll(io.LimitReader(r.Body, maxBody+1))
+		if err != nil || len(body) > maxBody || !json.Valid(body) {
+			return nil, http.StatusBadRequest
+		}
+		target = strings.TrimRight(endpoint, "/") + "/redeem"
+	default:
+		return nil, http.StatusNotFound
+	}
+
+	req, err := http.NewRequestWithContext(r.Context(), r.Method, target, bytes.NewReader(body))
+	if err != nil {
+		return nil, http.StatusBadGateway
+	}
+	req.Header.Set("User-Agent", r.UserAgent())
+	if r.Method == http.MethodPost {
+		req.Header.Set("X-Real-IP", clientIP)
+		req.Header.Set("X-Forwarded-For", clientIP)
+	}
+	if resource == "redeem" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	res, err := s.client.Do(req)
+	if err != nil {
+		return nil, http.StatusBadGateway
+	}
+	defer res.Body.Close()
+	const maxResponse = 1 << 20
+	data, err := io.ReadAll(io.LimitReader(res.Body, maxResponse+1))
+	if err != nil || len(data) > maxResponse {
+		return nil, http.StatusBadGateway
+	}
+	if r.Method == http.MethodGet {
+		if res.StatusCode == http.StatusOK && bytes.HasPrefix(data, []byte("\x00asm")) {
+			return data, res.StatusCode
+		}
+		return nil, http.StatusBadGateway
+	}
+	if !json.Valid(data) || (res.StatusCode >= 300 && res.StatusCode < 400) {
+		return nil, http.StatusBadGateway
+	}
+	return data, res.StatusCode
 }
 
 func (s *CaptchaService) post(ctx context.Context, endpoint, contentType string, body io.Reader, dest any) bool {

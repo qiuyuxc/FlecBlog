@@ -6,6 +6,7 @@ const toast = useToast();
 const { basicConfig } = useSysConfig();
 const { themeConfig } = useTheme();
 const isLoggedIn = useAuth();
+const { registrationOpen } = useRegistration();
 const { open: openLogin } = useLoginModal();
 
 const contactEmail = computed(() => basicConfig.value.author_email || '');
@@ -298,7 +299,7 @@ watch(showForm, newValue => {
               {{ $t('friend.formSubmit') }}
             </button>
             <button v-else class="submit-btn" @click="openLogin">
-              {{ $t('auth.registerLogin') }}
+              {{ registrationOpen ? $t('auth.registerLogin') : $t('auth.login') }}
             </button>
           </ClientOnly>
         </div>

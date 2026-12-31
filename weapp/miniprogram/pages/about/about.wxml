@@ -45,7 +45,7 @@
     </view>
 
     <!-- 访问统计 -->
-    <view wx:if="{{stats}}" class="block">
+    <view wx:if="{{stats && stats.today_visitors != null}}" class="block">
       <view class="row">
         <text class="row-label">今日</text>
         <text class="row-value">{{stats.today_visitors}} 访客 / {{stats.today_pageviews}} 访问</text>

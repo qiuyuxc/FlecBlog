@@ -64,6 +64,9 @@ var enTexts = map[string]string{
 	"channel.field.viewDetail":     "View details",
 	// 邮件主题
 	"email.subject.passwordReset": "Reset Password",
+	"email.subject.registration":  "Registration code",
+	"email.registration.intro":    "Enter this code on the %s registration page to verify your email address.",
+	"email.registration.notice":   "The code expires in %d minutes. Keep it private. If you didn’t request it, you can ignore this email.",
 	"email.subject.commentReply":  "New reply from %s",
 	"email.subject.commentNew":    "New comment received",
 	"email.subject.feedbackNew":   "New feedback received",

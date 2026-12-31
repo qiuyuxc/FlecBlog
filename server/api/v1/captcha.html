@@ -63,20 +63,45 @@
           return false;
         } finally { verifying = false; }
       }
-      function load(src, init) {
+      function load(src, init, onError = failed) {
         const script = document.createElement('script');
         script.src = src;
-        script.onerror = failed;
+        script.onerror = onError;
         script.onload = () => { try { init(); } catch { failed(); } };
         document.head.appendChild(script);
       }
       if (config.provider === 'cap') {
+        // 同时指定依赖地址，避免控件在加载 WASM 或兼容旧浏览器时自行选择 CDN。
+        const useAssets = (wasm, pako) => {
+          window.CAP_CUSTOM_WASM_URL = wasm + 'cap_wasm_bg.wasm';
+          window.CAP_CUSTOM_HASHWX_URL = wasm + 'hashwx.wasm';
+          window.CAP_PAKO_URL = pako + 'pako_inflate.min.js';
+        };
+        useAssets('./cap/assets/', config.assets);
         const cap = document.createElement('cap-widget');
-        cap.setAttribute('data-cap-api-endpoint', config.endpoint);
+        cap.setAttribute('data-cap-api-endpoint', './cap/');
         cap.addEventListener('solve', event => verify({ token: event.detail.token }));
         cap.addEventListener('error', failed);
         widget.appendChild(cap);
-        load('https://cdn.jsdelivr.net/npm/cap-widget@0.1.71', () => {});
+        const fallback = () => {
+          if (!config.widgetUrl) return failed();
+          // npm 镜像保留各依赖的包路径，其余静态服务器从脚本所在目录加载。
+          const script = new URL(config.widgetUrl);
+          const npm = script.pathname.match(/^(.*\/)cap-widget(?:@[^/]+)?(?:\/|$)/);
+          if (npm) {
+            const base = script.origin + npm[1];
+            useAssets(base + '@cap.js/wasm@0.0.8/browser/', base + 'pako@2.1.0/dist/');
+          } else {
+            const base = new URL('.', script).href;
+            useAssets(base, base);
+          }
+          load(script.href, () => {
+            if (!customElements.get('cap-widget')) failed();
+          });
+        };
+        load(config.assets + 'widget.js', () => {
+          if (!customElements.get('cap-widget')) fallback();
+        }, fallback);
       } else if (config.provider === 'geetest') {
         load('https://static.geetest.com/v4/gt4.js', () => {
           initGeetest4({ captchaId: config.captchaId, product: 'popup', protocol: 'https://' }, instance => {

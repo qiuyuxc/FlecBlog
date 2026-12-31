@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"math"
 
-	"flec_blog/config"
 	"flec_blog/internal/dto"
 	"flec_blog/internal/model"
 	"flec_blog/internal/repository"
@@ -14,13 +13,13 @@ import (
 
 type StatsService struct {
 	statsRepo *repository.StatsRepository
-	config    *config.Config
+	settings  *SettingService
 }
 
-func NewStatsService(statsRepo *repository.StatsRepository, conf *config.Config) *StatsService {
+func NewStatsService(statsRepo *repository.StatsRepository, settings *SettingService) *StatsService {
 	return &StatsService{
 		statsRepo: statsRepo,
-		config:    conf,
+		settings:  settings,
 	}
 }
 
@@ -56,16 +55,8 @@ func (s *StatsService) RecordVisit(ip, pageURL, userAgent, referer string, artic
 
 // ============ 前台服务 ============
 
-// GetSiteStats 获取网站统计信息
-func (s *StatsService) GetSiteStats() (*dto.SiteStatsResponse, error) {
-	stats := &dto.SiteStatsResponse{}
-
-	// 获取总字数
-	totalWords, err := s.statsRepo.GetTotalWords()
-	if err != nil {
-		return nil, err
-	}
-	stats.TotalWords = formatNumber(totalWords)
+func (s *StatsService) getVisitStats() (*dto.SiteVisitStats, error) {
+	stats := &dto.SiteVisitStats{}
 
 	// 获取总访客数
 	totalVisitors, err := s.statsRepo.GetTotalUV()
@@ -122,6 +113,27 @@ func (s *StatsService) GetSiteStats() (*dto.SiteStatsResponse, error) {
 		return nil, err
 	}
 	stats.MonthPageviews = monthPageviews
+	return stats, nil
+}
+
+// GetSiteStats 获取网站统计信息。文章、分类等数量也供导航和归档使用。
+func (s *StatsService) GetSiteStats() (*dto.SiteStatsResponse, error) {
+	basic, err := s.settings.GetByGroup(model.SettingGroupBasic, true)
+	if err != nil {
+		return nil, err
+	}
+	stats := &dto.SiteStatsResponse{}
+	if basic["show_visit_stats"] != "false" {
+		stats.SiteVisitStats, err = s.getVisitStats()
+		if err != nil {
+			return nil, err
+		}
+	}
+	totalWords, err := s.statsRepo.GetTotalWords()
+	if err != nil {
+		return nil, err
+	}
+	stats.TotalWords = formatNumber(totalWords)
 
 	totalArticles, err := s.statsRepo.GetTotalPublishedArticles()
 	if err != nil {

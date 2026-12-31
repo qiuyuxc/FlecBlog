@@ -41,6 +41,9 @@ const (
 	KeyBasicWorkerProxy   = "worker_proxy"    // Cloudflare Worker 代理地址
 	KeyBasicSiteLanguage  = "site_language"   // 站点语言
 	KeyBasicSiteTimezone  = "site_timezone"   // 站点时区（IANA 名称）
+	KeyEmailRegistration  = "allow_email_registration"
+	KeyOAuthRegistration  = "allow_oauth_registration"
+	KeyEmailVerification  = "require_email_verification"
 )
 
 // 配置键常量 - Notification 相关
@@ -148,6 +151,13 @@ func (s *SettingService) SetConfig(cfg *config.Config) {
 	s.config = cfg
 }
 
+// EmailConfig 在同一次读取中取得站点信息和当前 SMTP 配置，发信时无需持锁。
+func (s *SettingService) EmailConfig() (config.NotificationConfig, config.BasicConfig) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.config.Notification, s.config.Basic
+}
+
 // MCPSecret 返回当前 MCP Secret 的并发安全快照
 func (s *SettingService) MCPSecret() string {
 	s.mu.RLock()
@@ -250,6 +260,9 @@ func (s *SettingService) UpdateGroup(group string, updates map[string]string) er
 			updates[key] = current[key]
 		}
 		if !ValidCaptchaConfig(current) {
+			if current["provider"] == "cap" && !validCapWidgetURL(current["cap.widget_url"]) {
+				return ErrCapWidgetURL
+			}
 			return ErrCaptchaConfig
 		}
 		return s.repo.UpdateGroup(group, updates)
@@ -405,28 +418,16 @@ func (s *SettingService) ApplyDatabaseConfig(cfg *config.Config) error {
 		return err
 	}
 	if len(notificationSettings) > 0 {
-		if v, ok := notificationSettings[KeyNotificationEmailHost]; ok && v != "" {
-			cfg.Notification.EmailHost = v
-		}
-		if v, ok := notificationSettings[KeyNotificationEmailPort]; ok && v != "" {
-			if port, err := strconv.Atoi(v); err == nil {
-				cfg.Notification.EmailPort = port
-			}
-		}
+		cfg.Notification.EmailHost = strings.TrimSpace(notificationSettings[KeyNotificationEmailHost])
+		cfg.Notification.EmailPort, _ = strconv.Atoi(notificationSettings[KeyNotificationEmailPort])
 		// 默认使用 SSL
 		cfg.Notification.EmailSecure = "ssl"
 		if v, ok := notificationSettings[KeyNotificationEmailSecure]; ok && v != "" {
 			cfg.Notification.EmailSecure = v
 		}
-		if v, ok := notificationSettings[KeyNotificationEmailUsername]; ok && v != "" {
-			cfg.Notification.EmailUsername = v
-		}
-		if v, ok := notificationSettings[KeyNotificationEmailFrom]; ok && v != "" {
-			cfg.Notification.EmailFrom = v
-		}
-		if v, ok := notificationSettings[KeyNotificationEmailPassword]; ok && v != "" {
-			cfg.Notification.EmailPassword = v
-		}
+		cfg.Notification.EmailUsername = strings.TrimSpace(notificationSettings[KeyNotificationEmailUsername])
+		cfg.Notification.EmailFrom = strings.TrimSpace(notificationSettings[KeyNotificationEmailFrom])
+		cfg.Notification.EmailPassword = notificationSettings[KeyNotificationEmailPassword]
 		if v, ok := notificationSettings[KeyNotificationFeishuWebhookURL]; ok && v != "" {
 			cfg.Notification.FeishuWebhookURL = v
 		}

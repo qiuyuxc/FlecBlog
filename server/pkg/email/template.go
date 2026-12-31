@@ -57,6 +57,7 @@ func (tm *TemplateManager) loadTemplate(lang, name string) error {
 	paths := []string{
 		filepath.Join("data/templates/email", name+".tmpl"),
 		filepath.Join(tm.templatePath, lang, name+".tmpl"),
+		filepath.Join(tm.templatePath, name+".tmpl"),
 	}
 
 	for _, path := range paths {
@@ -112,6 +113,7 @@ func (tm *TemplateManager) Render(name string, data interface{}) (string, error)
 var globalTemplateManager = sync.OnceValue(func() *TemplateManager {
 	tm := NewTemplateManager("")
 	tm.LoadTemplates([]string{
+		"registration",
 		"password_reset",
 		"comment_reply",
 		"comment_new",

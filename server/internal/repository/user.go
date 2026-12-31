@@ -1,11 +1,14 @@
 package repository
 
 import (
-	"flec_blog/internal/model"
-	"flec_blog/pkg/random"
+	"context"
 	"time"
 
+	"flec_blog/internal/model"
+	"flec_blog/pkg/random"
+
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // UserRepository 用户仓储
@@ -23,6 +26,37 @@ func NewUserRepository(db *gorm.DB) *UserRepository {
 // Create 创建新用户
 func (r *UserRepository) Create(user *model.User) error {
 	return r.db.Create(user).Error
+}
+
+// Register 在同一事务中消费注册验证码并创建账号或升级游客。
+func (r *UserRepository) Register(ctx context.Context, user *model.User, verification *model.Verification) error {
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if verification != nil {
+			result := tx.Model(&model.Verification{}).
+				Where("id = ? AND email = ? AND purpose = 'registration' AND code = ?", verification.ID, user.Email, verification.Code).
+				Where("used = FALSE AND expires_at > ? AND failed_count < 5", time.Now()).
+				Update("used", true)
+			if result.Error != nil {
+				return result.Error
+			}
+			if result.RowsAffected == 0 {
+				return gorm.ErrRecordNotFound
+			}
+		}
+
+		var result *gorm.DB
+		if user.ID == 0 {
+			result = tx.Clauses(clause.OnConflict{DoNothing: true}).Create(user)
+		} else {
+			result = tx.Model(user).Where("role = ? AND is_enabled AND email = ?", model.RoleGuest, user.Email).
+				Select("email_verified", "password", "has_password", "nickname", "website", "role", "last_login",
+					"github_id", "google_id", "qq_id", "microsoft_id", "oidc_id", "wechat_open_id").Updates(user)
+		}
+		if result.Error == nil && result.RowsAffected == 0 {
+			return gorm.ErrDuplicatedKey
+		}
+		return result.Error
+	})
 }
 
 // Get 获取用户

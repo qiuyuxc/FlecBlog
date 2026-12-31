@@ -282,8 +282,7 @@ func oidcClaims(db *gorm.DB, grant oidcGrant) (jwt.MapClaims, error) {
 		}
 	}
 	if slices.Contains(scopes, "email") && user.Email != "" && !utils.IsVirtualEmail(user.Email) {
-		// 本站允许直接注册，当前没有持久化邮箱所有权验证状态。
-		claims["email"], claims["email_verified"] = user.Email, false
+		claims["email"], claims["email_verified"] = user.Email, user.EmailVerified
 	}
 	return claims, nil
 }

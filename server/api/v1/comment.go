@@ -60,15 +60,17 @@ func (c *CommentController) ListForWeb(ctx *gin.Context) {
 // Create 创建评论
 //
 //	@Summary		发表评论
-//	@Description	发表评论或回复。已登录用户直接评论，未登录用户需提供昵称、邮箱等游客信息
+//	@Description	发表评论或回复。游客需提供昵称和邮箱，触发人机验证时携带票据重试
 //	@Tags			评论
 //	@Accept			json
 //	@Produce		json
 //	@Param			request	body		dto.CreateCommentRequest	true	"评论信息"
+//	@Param			X-Captcha-Ticket	header	string	false	"收到 428 后重试时提供的一次性验证票据"
 //	@Success		201		{object}	response.Response{data=dto.CommentResponse}
 //	@Failure		400		{object}	response.Response
 //	@Failure		404		{object}	response.Response
 //	@Failure		409		{object}	response.Response
+//	@Failure		428		{object}	response.Response
 //	@Failure		500		{object}	response.Response
 //	@Router			/comments [post]
 func (c *CommentController) Create(ctx *gin.Context) {
@@ -322,17 +324,19 @@ func (c *CommentController) Delete(ctx *gin.Context) {
 // CreateForAdmin 创建评论
 //
 //	@Summary		创建评论
-//	@Description	管理员创建评论，用于回复用户，但无法设置评论IP等数据
+//	@Description	管理员回复评论，触发人机验证时携带票据重试
 //	@Tags			评论管理
 //	@Accept			json
 //	@Produce		json
 //	@Security		BearerAuth
 //	@Param			request	body		dto.CreateCommentRequest	true	"评论信息"
+//	@Param			X-Captcha-Ticket	header	string	false	"收到 428 后重试时提供的一次性验证票据"
 //	@Success		201	{object}	response.Response{data=dto.CommentResponse}
 //	@Failure		400	{object}	response.Response
 //	@Failure		401	{object}	response.Response
 //	@Failure		403	{object}	response.Response
 //	@Failure		404	{object}	response.Response
+//	@Failure		428	{object}	response.Response
 //	@Failure		500	{object}	response.Response
 //	@Router			/admin/comments [post]
 func (c *CommentController) CreateForAdmin(ctx *gin.Context) {

@@ -128,6 +128,7 @@
     "nickname": "Nickname",
     "noAccount": "Don't have an account?",
     "oldPassword": "Old password",
+    "socialRegistration": "Sign up with a provider",
     "otherMethods": "Other sign-in methods",
     "password": "Password",
     "qrExpired": "QR code expired",
@@ -808,6 +809,7 @@
     "currentUserInvalid": "Current user information is invalid",
     "currentUserNotFound": "Current user not found",
     "emailExists": "Email is already registered",
+    "emailRegistrationClosed": "Email sign-up is closed",
     "emailNotRegistered": "This email is not registered",
     "emailRequired": "Email is required",
     "fileNotFound": "File not found",
@@ -847,6 +849,7 @@
     "notFound": "Page not found",
     "notFoundDescription": "Sorry, the page you are looking for does not exist or has been removed.",
     "notLoggedIn": "Not logged in",
+    "oauthRegistrationClosed": "New accounts are closed for this provider. Sign in with a linked account.",
     "oauthNotBound": "This login method is not linked",
     "oldPasswordIncorrect": "Current password is incorrect",
     "passwordAlreadySet": "Password already set. Use change password instead",
@@ -880,6 +883,7 @@
     "verificationExpired": "Verification code has expired",
     "verificationInvalid": "Invalid verification code",
     "verificationTooMany": "Too many failed attempts. Please request a new code",
+    "verificationSendFailed": "We couldn’t send the code. Try again later or contact the site owner.",
     "verificationUsed": "Verification code already used",
     "videoPlatformUnsupported": "Unsupported video platform",
     "videoUrlParseFailed": "Failed to parse the video URL",
@@ -1150,6 +1154,7 @@
     "title": "Notifications"
   },
   "oauth": {
+    "bindExisting": "This email is already registered. Sign in first, then link the provider in your profile.",
     "loginFailed": "Sign-in failed"
   },
   "player": {

@@ -64,6 +64,9 @@ var zhTWTexts = map[string]string{ //nolint:gosec // 词条键名含 password，
 	"channel.field.viewDetail":     "檢視詳情",
 	// 邮件主题
 	"email.subject.passwordReset": "重置密碼",
+	"email.subject.registration":  "註冊驗證碼",
+	"email.registration.intro":    "請在 %s 的註冊頁面輸入以下驗證碼，完成信箱驗證。",
+	"email.registration.notice":   "驗證碼在 %d 分鐘內有效，請勿轉寄。若您沒有申請註冊，請忽略這封郵件。",
 	"email.subject.commentReply":  "您收到了來自 %s 的評論回覆",
 	"email.subject.commentNew":    "收到了新的評論通知",
 	"email.subject.feedbackNew":   "收到了新的反饋投訴",

@@ -31,7 +31,7 @@ import (
 const panelSyncInterval = 5 * time.Minute
 
 // AppVersion 默认使用源码版本，发布构建通过 -ldflags 注入版本标签。
-var AppVersion = "1.5.0"
+var AppVersion = "1.6.0"
 
 // VersionStatus 版本检测状态
 type VersionStatus struct {
@@ -403,7 +403,7 @@ func (s *SystemService) checkStorage() dto.HealthStatus {
 
 // checkEmail 检查邮件状态
 func (s *SystemService) checkEmail() dto.HealthStatus {
-	if s.emailClient == nil {
+	if !s.emailClient.Configured() {
 		return dto.HealthUnconfigured
 	}
 	if err := s.emailClient.HealthCheck(); err != nil {

@@ -20,6 +20,11 @@ export const register = async (data: RegisterParams) => {
   return authApi.post<RegisterResponse>('/register', data);
 };
 
+/** 发送注册验证码 */
+export const sendRegistrationCode = async (email: string) => {
+  await authApi.post('/register/code', { email });
+};
+
 /** 忘记密码 */
 export const forgotPassword = async (data: ForgotPasswordParams) => {
   await authApi.post('/forgot-password', data);

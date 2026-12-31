@@ -115,7 +115,7 @@ func (s *SubscriberService) Unsubscribe(ctx context.Context, token string) error
 
 // sendWelcomeEmail 发送欢迎邮件
 func (s *SubscriberService) sendWelcomeEmail(ctx context.Context, sub *model.Subscriber) error {
-	if s.emailClient == nil {
+	if !s.emailClient.Configured() {
 		return errors.New("邮件服务未配置")
 	}
 
@@ -188,7 +188,7 @@ func (s *SubscriberService) SendArticleNotification(ctx context.Context, article
 
 // sendArticleEmail 发送文章推送邮件
 func (s *SubscriberService) sendArticleEmail(ctx context.Context, sub *model.Subscriber, article *model.Article) error {
-	if s.emailClient == nil {
+	if !s.emailClient.Configured() {
 		return errors.New("邮件服务未配置")
 	}
 

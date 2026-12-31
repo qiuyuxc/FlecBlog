@@ -36,6 +36,8 @@ export interface CreateArticleRequest {
   category_id?: number;
   tag_ids?: number[];
   location?: string;
+  is_publish?: boolean;
+  publish_time?: string;
   is_top?: boolean;
   is_essence?: boolean;
   is_outdated?: boolean; // 是否过时
@@ -51,6 +53,7 @@ export interface UpdateArticleRequest {
   category_id?: number;
   tag_ids?: number[];
   location?: string;
+  is_publish?: boolean;
   is_top?: boolean;
   is_essence?: boolean;
   is_outdated?: boolean; // 是否过时

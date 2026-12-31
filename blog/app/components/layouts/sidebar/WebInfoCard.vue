@@ -1,6 +1,6 @@
 <script setup lang="ts">
 const { siteStats } = useStats();
-const { basicConfig } = useSysConfig();
+const { basicConfig, showVisitStats } = useSysConfig();
 
 const runningDays = computed(() => getRunningDays(basicConfig.value.established));
 </script>
@@ -16,20 +16,24 @@ const runningDays = computed(() => getRunningDays(basicConfig.value.established)
         <div class="item-name" :title="$t('widget.totalWords')">{{ $t('widget.totalWords') }}</div>
         <div class="item-count">{{ siteStats.total_words }}</div>
       </div>
-      <div class="webinfo-item">
-        <div class="item-name" :title="$t('widget.totalVisitors')">
-          {{ $t('widget.totalVisitors') }}
+      <template v-if="showVisitStats">
+        <div class="webinfo-item">
+          <div class="item-name" :title="$t('widget.totalVisitors')">
+            {{ $t('widget.totalVisitors') }}
+          </div>
+          <div class="item-count">{{ siteStats.total_visitors }}</div>
         </div>
-        <div class="item-count">{{ siteStats.total_visitors }}</div>
-      </div>
-      <div class="webinfo-item">
-        <div class="item-name" :title="$t('widget.totalViews')">{{ $t('widget.totalViews') }}</div>
-        <div class="item-count">{{ siteStats.total_page_views }}</div>
-      </div>
-      <div class="webinfo-item">
-        <div class="item-name" :title="$t('widget.onlineNow')">{{ $t('widget.onlineNow') }}</div>
-        <div class="item-count">{{ siteStats.online_users }}</div>
-      </div>
+        <div class="webinfo-item">
+          <div class="item-name" :title="$t('widget.totalViews')">
+            {{ $t('widget.totalViews') }}
+          </div>
+          <div class="item-count">{{ siteStats.total_page_views }}</div>
+        </div>
+        <div class="webinfo-item">
+          <div class="item-name" :title="$t('widget.onlineNow')">{{ $t('widget.onlineNow') }}</div>
+          <div class="item-count">{{ siteStats.online_users }}</div>
+        </div>
+      </template>
       <div v-if="runningDays !== null" class="webinfo-item">
         <div class="item-name" :title="$t('widget.runningDays')">
           {{ $t('widget.runningDays') }}

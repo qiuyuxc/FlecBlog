@@ -399,6 +399,20 @@ func (s *ArticleService) Get(_ context.Context, id uint) (*dto.ArticleAdminDetai
 	return response, nil
 }
 
+// 草稿可以预填或清空发布时间，首次发布时才为未指定的时间补上当前值。
+func setArticlePublication(article *model.Article, publish *bool, publishTime *utils.JSONTime) {
+	if publishTime != nil && (!article.IsPublish || !publishTime.IsZero()) {
+		article.PublishTime = utils.FromJSONTime(publishTime)
+	}
+	if publish != nil {
+		article.IsPublish = *publish
+	}
+	if article.IsPublish && article.PublishTime == nil {
+		now := utils.Now().Time
+		article.PublishTime = &now
+	}
+}
+
 // Create 创建文章
 func (s *ArticleService) Create(ctx context.Context, req *dto.CreateArticleRequest) (*dto.ArticleAdminDetailResponse, error) {
 	// 验证分类是否存在
@@ -433,16 +447,7 @@ func (s *ArticleService) Create(ctx context.Context, req *dto.CreateArticleReque
 		article.IsOutdated = *req.IsOutdated
 	}
 
-	// 设置发布状态
-	if req.IsPublish != nil {
-		article.IsPublish = *req.IsPublish
-	}
-
-	// 如果是发布状态，自动设置发布时间
-	if article.IsPublish {
-		now := utils.Now().Time
-		article.PublishTime = &now
-	}
+	setArticlePublication(article, req.IsPublish, req.PublishTime)
 
 	// 优先使用自定义 slug，否则自动生成
 	if req.Slug != "" {
@@ -539,21 +544,7 @@ func (s *ArticleService) Update(ctx context.Context, id uint, req *dto.UpdateArt
 		article.IsOutdated = *req.IsOutdated
 	}
 
-	// 处理发布状态
-	if req.IsPublish != nil {
-		article.IsPublish = *req.IsPublish
-	}
-
-	// 先处理请求中的 PublishTime（仅当传入非空时间时才更新）
-	if req.PublishTime != nil && !req.PublishTime.IsZero() {
-		article.PublishTime = utils.FromJSONTime(req.PublishTime)
-	}
-
-	// 如果是发布状态且没有发布时间，自动设置发布时间
-	if article.IsPublish && article.PublishTime == nil {
-		now := utils.Now().Time
-		article.PublishTime = &now
-	}
+	setArticlePublication(article, req.IsPublish, req.PublishTime)
 	if req.UpdateTime != nil {
 		article.UpdateTime = utils.FromJSONTime(req.UpdateTime)
 	}

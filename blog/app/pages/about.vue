@@ -48,7 +48,7 @@ const getPersonalityInfo = (code: string) => {
 };
 
 const { siteStats } = useStats();
-const { basicConfig } = useSysConfig();
+const { basicConfig, showVisitStats } = useSysConfig();
 const { themeConfig } = useTheme();
 
 function sectionItems<T>(value?: string): T[] {
@@ -254,8 +254,8 @@ const formatWords = (words: string) => {
     </div>
 
     <!-- 访问统计与站长联盟 -->
-    <div class="data">
-      <div class="about-layout statistic">
+    <div v-if="showVisitStats || info.union.length" class="data">
+      <div v-if="showVisitStats" class="about-layout statistic">
         <div class="tips">{{ $t('about.browsing') }}</div>
         <div class="title">{{ $t('about.visitStats') }}</div>
         <div id="statistic">

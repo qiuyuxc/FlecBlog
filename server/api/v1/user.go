@@ -173,6 +173,10 @@ func (c *UserController) AuthCallback(ctx *gin.Context) {
 	} else {
 		// 处理登录
 		loginResp, refreshToken, err := c.userService.LoginBySocial(ctx.Request.Context(), provider, oauthUser.UserID, email, nickname, oauthUser.AvatarURL, host)
+		if reason, ok := err.(*errcode.Error); ok && (reason == errcode.OAuthRegistrationClosed || reason == errcode.EmailExists) {
+			ctx.Redirect(http.StatusFound, frontendBaseURL+"/oauth/callback?error="+reason.GetKey())
+			return
+		}
 		if err != nil {
 			auth.RedirectAuthError(ctx, frontendBaseURL, action, redirect, "社交登录失败", err)
 			return
@@ -188,18 +192,42 @@ func (c *UserController) AuthCallback(ctx *gin.Context) {
 	}
 }
 
+// SendRegistrationCode 发送注册验证码
+//
+//	@Summary		发送注册验证码
+//	@Description	邮箱注册启用验证时，发送 6 位验证码，有效期 10 分钟，同一邮箱每分钟限发一次
+//	@Tags			认证
+//	@Accept			json
+//	@Produce		json
+//	@Param			request body dto.RegistrationCodeRequest true "邮箱地址"
+//	@Param			X-Captcha-Ticket header string false "收到 428 后重试时提供的一次性验证票据"
+//	@Success		200 {object} response.Response
+//	@Failure		400,403,409,428,429,503 {object} response.Response
+//	@Router			/auth/register/code [post]
+func (c *UserController) SendRegistrationCode(ctx *gin.Context) {
+	var req dto.RegistrationCodeRequest
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		response.ValidateFailed(ctx, err.Error())
+		return
+	}
+	if err := c.verificationService.SendRegistrationCode(ctx.Request.Context(), req.Email); err != nil {
+		response.Error(ctx, err)
+		return
+	}
+	response.Success(ctx, nil)
+}
+
 // Register 用户注册
 //
 //	@Summary		用户注册
-//	@Description	邮箱密码注册
+//	@Description	邮箱密码注册。需验证邮箱时先发送注册验证码，提交时携带 code
 //	@Tags			认证
 //	@Accept			json
 //	@Produce		json
 //	@Param			request	body		dto.RegisterRequest	true	"注册信息"
+//	@Param			X-Captcha-Ticket header string false "收到 428 后重试时提供的一次性验证票据"
 //	@Success		200		{object}	response.Response{data=dto.LoginResponse}
-//	@Failure		400		{object}	response.Response
-//	@Failure		409		{object}	response.Response
-//	@Failure		500		{object}	response.Response
+//	@Failure		400,403,409,428,429,500 {object} response.Response
 //	@Router			/auth/register [post]
 func (c *UserController) Register(ctx *gin.Context) {
 	var req dto.RegisterRequest
@@ -209,8 +237,17 @@ func (c *UserController) Register(ctx *gin.Context) {
 		return
 	}
 
+	var verification *model.Verification
+	if ctx.GetBool(service.KeyEmailVerification) {
+		var err error
+		verification, err = c.verificationService.VerifyRegistrationCode(req.Email, req.Code)
+		if err != nil {
+			response.Error(ctx, err)
+			return
+		}
+	}
 	host := upload.ExtractHostFromContext(ctx)
-	loginResp, refreshToken, err := c.userService.Register(ctx.Request.Context(), &req, host)
+	loginResp, refreshToken, err := c.userService.Register(ctx.Request.Context(), &req, host, verification)
 	if err != nil {
 		response.Error(ctx, err)
 		return
@@ -455,7 +492,7 @@ func (c *UserController) ConfirmWechatLogin(ctx *gin.Context) {
 	// 通过 openid 查找或创建用户
 	loginResp, _, err := c.userService.LoginByWechat(ctx.Request.Context(), openID)
 	if err != nil {
-		response.Error(ctx, errcode.WechatLoginFailed)
+		response.Error(ctx, err)
 		return
 	}
 

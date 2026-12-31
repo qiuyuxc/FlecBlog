@@ -183,6 +183,10 @@ const basicForm = ref<BasicForm>({
   site_language: 'zh',
   site_timezone: 'Asia/Shanghai',
   comment_require_login: 'true',
+  show_visit_stats: 'true',
+  allow_email_registration: 'true',
+  require_email_verification: 'true',
+  allow_oauth_registration: 'true',
   uptime_kuma_url: '',
 });
 
@@ -307,6 +311,10 @@ const loadBasicConfigs = async () => {
       site_language: configs.site_language || 'zh',
       site_timezone: configs.site_timezone || 'Asia/Shanghai',
       comment_require_login: configs.comment_require_login || 'true',
+      show_visit_stats: configs.show_visit_stats || 'true',
+      allow_email_registration: configs.allow_email_registration || 'true',
+      require_email_verification: configs.require_email_verification || 'true',
+      allow_oauth_registration: configs.allow_oauth_registration || 'true',
       uptime_kuma_url: configs.uptime_kuma_url || '',
     };
     Object.assign(basicForm.value, data);
@@ -566,6 +574,10 @@ const handleSave = async () => {
       site_language: basicForm.value.site_language,
       site_timezone: basicForm.value.site_timezone,
       comment_require_login: basicForm.value.comment_require_login,
+      show_visit_stats: basicForm.value.show_visit_stats,
+      allow_email_registration: basicForm.value.allow_email_registration,
+      require_email_verification: basicForm.value.require_email_verification,
+      allow_oauth_registration: basicForm.value.allow_oauth_registration,
       uptime_kuma_url: basicForm.value.uptime_kuma_url.trim(),
     };
 

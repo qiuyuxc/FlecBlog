@@ -69,16 +69,17 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 	fileService := service.NewFileService(fileRepo, uploadManager)
 
 	// 初始化服务
-	emailClient := email.Initialize(conf)
+	settingService := service.NewSettingService(db.DB)
+	settingService.SetConfig(conf)
+	emailClient := email.Initialize(settingService.EmailConfig)
 	notificationSvc := notification.NewService(emailClient, conf)
-	userService := service.NewUserService(userRepo, fileService, conf)
-	verificationService := service.NewVerificationService(verificationRepo, userRepo, emailClient, conf)
+	userService := service.NewUserService(userRepo, fileService, conf, settingService)
+	verificationService := service.NewVerificationService(verificationRepo, userRepo, emailClient, settingService)
 	articleService := service.NewArticleService(articleRepo, tagRepo, categoryRepo, commentRepo, fileService, db.DB)
 	tagService := service.NewTagService(tagRepo, articleRepo)
 	categoryService := service.NewCategoryService(categoryRepo, articleRepo)
 	notificationService := service.NewNotificationService(notificationRepo, notificationSvc)
 	commentService := service.NewCommentService(commentRepo, articleRepo, userRepo, notificationService, fileService)
-	statsService := service.NewStatsService(statsRepo, conf)
 	friendService := service.NewFriendService(friendRepo, fileService, notificationService)
 	momentService := service.NewMomentService(momentRepo, fileService)
 	themeService := service.NewThemeService(themeRepo, fileService)
@@ -86,8 +87,7 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 	subscriberService := service.NewSubscriberService(subscriberRepo, emailClient, conf)
 	rssFeedService := service.NewRssFeedService(rssFeedRepo, notificationService)
 	systemService := service.NewSystemService(db.DB, uploadManager, emailClient, notificationService)
-	settingService := service.NewSettingService(db.DB)
-	settingService.SetConfig(conf)                         // 设置全局配置对象，用于热重载
+	statsService := service.NewStatsService(statsRepo, settingService)
 	settingService.SetFileService(fileService)             // 设置文件服务，用于文件状态管理
 	friendService.SetRssFeedService(rssFeedService)        // 友链变动后失效友圈缓存
 	articleService.SetSubscriberService(subscriberService) // 设置订阅服务，用于文章推送
@@ -150,6 +150,8 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 		frontendAPI.GET("/sitemap/collections", articleController.SitemapCollections)
 		frontendAPI.GET("/status", settingController.Status)
 		frontendAPI.GET("/captcha/widget", captcha.Widget)
+		frontendAPI.GET("/captcha/cap/assets/:resource", captcha.CapWidget)
+		frontendAPI.POST("/captcha/cap/:resource", captcha.CapWidget)
 		frontendAPI.POST("/captcha/verify", captcha.Verify)
 		provider := frontendAPI.Group("/oidc", oidc.Enabled)
 		{
@@ -184,7 +186,8 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 			authGroup.GET("/:provider/callback", userController.AuthCallback)
 
 			// 公开接口
-			authGroup.POST("/register", captcha.Require, userController.Register)
+			authGroup.POST("/register/code", captcha.Registration(true), userController.SendRegistrationCode)
+			authGroup.POST("/register", captcha.Registration(false), userController.Register)
 			authGroup.POST("/login", captcha.Require, userController.Login)
 			authGroup.POST("/wechat", userController.WechatLogin)
 			authGroup.GET("/wechat/qrcode", userController.GetWechatQRCode)
@@ -274,7 +277,7 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 		{
 			// 公开接口
 			commentGroup.GET("", commentController.ListForWeb) // 获取评论列表
-			commentGroup.POST("", middleware.CommentAuth(userService, settingService), captcha.Require, commentController.Create)
+			commentGroup.POST("", middleware.CommentAuth(userService, settingService), captcha.RequireComment, commentController.Create)
 
 			// 需要登录的接口
 			authComment := commentGroup.Group("")
@@ -416,11 +419,11 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 		// ==================== 评论管理 ====================
 		commentManagement := adminAPI.Group("/comments")
 		{
-			commentManagement.POST("", commentController.CreateForAdmin)                // 创建评论（管理员回复）
-			commentManagement.GET("", commentController.List)                           // 获取评论列表
-			commentManagement.PUT("/:id/toggle-status", commentController.ToggleStatus) // 切换评论状态
-			commentManagement.PUT("/:id/toggle-pinned", commentController.TogglePinned) // 切换评论置顶
-			commentManagement.DELETE("/:id", commentController.Delete)                  // 删除评论（管理员硬删除）
+			commentManagement.POST("", captcha.RequireComment, commentController.CreateForAdmin) // 创建评论（管理员回复）
+			commentManagement.GET("", commentController.List)                                    // 获取评论列表
+			commentManagement.PUT("/:id/toggle-status", commentController.ToggleStatus)          // 切换评论状态
+			commentManagement.PUT("/:id/toggle-pinned", commentController.TogglePinned)          // 切换评论置顶
+			commentManagement.DELETE("/:id", commentController.Delete)                           // 删除评论（管理员硬删除）
 
 			// 数据导入
 			commentManagement.POST("/import", commentController.ImportComments) // 导入评论数据（Artalk等）

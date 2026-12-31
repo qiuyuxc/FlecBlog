@@ -128,9 +128,44 @@
         inactive-value="false"
         :disabled="loading"
       />
-      <span style="margin-left: 10px; color: var(--el-text-color-secondary)">{{
-        t('setting.commentLoginHint')
-      }}</span>
+      <span class="setting-hint">{{ t('setting.commentLoginHint') }}</span>
+    </el-form-item>
+
+    <el-form-item>
+      <template #label>
+        <span :class="{ 'field-modified': isFieldModified('show_visit_stats') }">{{
+          t('setting.showVisitStats')
+        }}</span>
+      </template>
+      <el-switch
+        v-model="form.show_visit_stats"
+        :aria-label="t('setting.showVisitStats')"
+        active-value="true"
+        inactive-value="false"
+        :disabled="loading"
+      />
+      <span class="setting-hint">{{ t('setting.showVisitStatsHint') }}</span>
+    </el-form-item>
+
+    <el-divider content-position="left">{{ t('setting.registration') }}</el-divider>
+
+    <el-form-item v-for="option in registrationOptions" :key="option.key">
+      <template #label>
+        <span :class="{ 'field-modified': isFieldModified(option.key) }">{{
+          t(option.label)
+        }}</span>
+      </template>
+      <el-switch
+        v-model="form[option.key]"
+        :aria-label="t(option.label)"
+        active-value="true"
+        inactive-value="false"
+        :disabled="
+          loading ||
+          (option.key === 'require_email_verification' && form.allow_email_registration === 'false')
+        "
+      />
+      <span class="setting-hint">{{ t(option.hint) }}</span>
     </el-form-item>
 
     <el-divider content-position="left">{{ t('setting.basic.divAuthor') }}</el-divider>
@@ -396,6 +431,24 @@ defineProps<{
   isFieldModified: (key: string) => boolean;
 }>();
 
+const registrationOptions = [
+  {
+    key: 'allow_email_registration',
+    label: 'setting.emailRegistration',
+    hint: 'setting.emailRegistrationHint',
+  },
+  {
+    key: 'require_email_verification',
+    label: 'setting.emailVerification',
+    hint: 'setting.emailVerificationHint',
+  },
+  {
+    key: 'allow_oauth_registration',
+    label: 'setting.oauthRegistration',
+    hint: 'setting.oauthRegistrationHint',
+  },
+] as const;
+
 // 站点支持的语言
 const SITE_LANGUAGES = [
   { code: 'zh', labelKey: 'setting.basic.langZh' },
@@ -448,6 +501,11 @@ defineExpose({
 
 <style lang="scss" scoped>
 .setting-form {
+  .setting-hint {
+    margin-left: 10px;
+    color: var(--el-text-color-secondary);
+  }
+
   .image-row {
     display: flex;
     gap: 40px;

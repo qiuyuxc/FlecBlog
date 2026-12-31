@@ -68,7 +68,8 @@ func NewUserResponse(user *model.User) *UserResponse {
 
 // RegisterRequest 用户注册请求
 type RegisterRequest struct {
-	Email    string `json:"email" binding:"required,email"`
+	Email    string `json:"email" binding:"required,email,max=100"`
+	Code     string `json:"code,omitempty" binding:"omitempty,len=6,numeric"` // 启用邮箱验证时必填
 	Password string `json:"password" binding:"required,min=6,max=32"`
 	Nickname string `json:"nickname" binding:"required,min=2,max=32"`
 	Website  string `json:"website,omitempty" binding:"omitempty,url,max=255"`

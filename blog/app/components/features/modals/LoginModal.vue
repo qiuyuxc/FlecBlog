@@ -10,10 +10,25 @@ const emit = defineEmits<{
 
 const mode = ref<'login' | 'register' | 'forgot'>('login');
 
-const { oauthConfig } = useSysConfig();
+const { providers, emailRegistration, oauthRegistration, verifyEmail, registrationOpen } =
+  useRegistration();
+const registrationCodeRequested = ref(false);
+const codeInput = useTemplateRef<HTMLInputElement>('codeInput');
+const showEmailForm = computed(() => mode.value !== 'register' || emailRegistration.value);
+const needsRegistrationCode = computed(() => mode.value === 'register' && verifyEmail.value);
+const needsCode = computed(() => mode.value === 'forgot' || needsRegistrationCode.value);
+const showCodeInput = computed(
+  () => mode.value === 'forgot' || (needsRegistrationCode.value && registrationCodeRequested.value)
+);
+const showProviders = computed(() =>
+  mode.value === 'login'
+    ? providers.value.length > 0
+    : mode.value === 'register' && oauthRegistration.value
+);
 const {
   loginUser,
   registerUser,
+  sendRegistrationCode,
   forgotPassword,
   resetPassword,
   loginWithToken,
@@ -125,6 +140,13 @@ const showConfirmPassword = ref(false);
 const sendingCode = ref(false);
 const countdown = ref(0);
 
+const canSubmit = computed(
+  () =>
+    !loading.value &&
+    !sendingCode.value &&
+    (!needsRegistrationCode.value || formData.value.code.length === 6)
+);
+
 const { pause: pauseCountdown, resume: startCountdown } = useIntervalFn(
   () => {
     if (--countdown.value <= 0) {
@@ -140,10 +162,13 @@ const clearMessages = () => {
   successMessage.value = '';
 };
 
-const toggleMode = () => {
-  mode.value = mode.value === 'login' ? 'register' : 'login';
+watch([mode, () => formData.value.email], () => {
+  formData.value.code = '';
+  registrationCodeRequested.value = false;
+  pauseCountdown();
+  countdown.value = 0;
   clearMessages();
-};
+});
 
 const closeModal = () => {
   emit('update:modelValue', false);
@@ -160,23 +185,33 @@ const closeModal = () => {
 };
 
 const sendCode = async () => {
-  if (!formData.value.email.trim()) {
+  if (sendingCode.value || countdown.value > 0) return;
+  const email = formData.value.email.trim();
+  if (!email) {
     errorMessage.value = $t('form.enterEmail');
     return;
   }
-  if (!isValidEmail(formData.value.email)) {
+  if (!isValidEmail(email)) {
     errorMessage.value = $t('form.invalidEmail');
     return;
   }
+  const purpose = mode.value;
   sendingCode.value = true;
   clearMessages();
   try {
-    await forgotPassword({ email: formData.value.email });
-    successMessage.value = $t('auth.codeSent');
+    if (purpose === 'register') {
+      registrationCodeRequested.value = true;
+      await sendRegistrationCode(email);
+    } else {
+      await forgotPassword({ email });
+    }
+    if (purpose !== mode.value || email !== formData.value.email.trim()) return;
+    formData.value.code = '';
     countdown.value = 60;
     startCountdown();
-    setTimeout(() => (successMessage.value = ''), 2000);
+    nextTick(() => codeInput.value?.focus({ preventScroll: true }));
   } catch (error: unknown) {
+    if (purpose !== mode.value || email !== formData.value.email.trim()) return;
     errorMessage.value = (error as Error).message;
   } finally {
     sendingCode.value = false;
@@ -184,23 +219,9 @@ const sendCode = async () => {
 };
 
 const handleSubmit = async () => {
-  const { email, nickname, password, website, code } = formData.value;
-
-  if (!email.trim()) {
-    errorMessage.value = $t('form.enterEmail');
-    return;
-  }
-  if (mode.value !== 'login' && !isValidEmail(email)) {
-    errorMessage.value = $t('form.invalidEmail');
-    return;
-  }
-
-  if (mode.value === 'login') {
-    if (!password.trim()) {
-      errorMessage.value = $t('form.enterPassword');
-      return;
-    }
-  }
+  if (!canSubmit.value || !showEmailForm.value) return;
+  const { nickname, password, website, code } = formData.value;
+  const email = formData.value.email.trim();
 
   if (mode.value === 'register') {
     if (!nickname.trim()) {
@@ -216,35 +237,31 @@ const handleSubmit = async () => {
       return;
     }
 
-    if (!password.trim()) {
-      errorMessage.value = $t('form.enterPassword');
-      return;
-    }
-    if (password.length < 6) {
-      errorMessage.value = $t('form.passwordTooShort');
-      return;
-    }
-    if (password.length > 32) {
-      errorMessage.value = $t('form.passwordTooLong');
-      return;
-    }
-
-    if (password !== confirmPassword.value) {
-      errorMessage.value = $t('form.passwordMismatch');
-      return;
-    }
-
     if (website && !/^https?:\/\/.+/.test(website.trim())) {
       errorMessage.value = $t('auth.invalidWebsitePrefix');
       return;
     }
   }
 
-  if (mode.value === 'forgot') {
-    if (!password.trim()) {
-      errorMessage.value = $t('form.enterPassword');
-      return;
-    }
+  if (!email) {
+    errorMessage.value = $t('form.enterEmail');
+    return;
+  }
+  if (mode.value !== 'login' && !isValidEmail(email)) {
+    errorMessage.value = $t('form.invalidEmail');
+    return;
+  }
+
+  if (needsCode.value && !/^\d{6}$/.test(code)) {
+    errorMessage.value = $t('form.enterCaptcha');
+    return;
+  }
+
+  if (!password.trim()) {
+    errorMessage.value = $t('form.enterPassword');
+    return;
+  }
+  if (mode.value !== 'login') {
     if (password.length < 6) {
       errorMessage.value = $t('form.passwordTooShort');
       return;
@@ -253,14 +270,8 @@ const handleSubmit = async () => {
       errorMessage.value = $t('form.passwordTooLong');
       return;
     }
-
     if (password !== confirmPassword.value) {
       errorMessage.value = $t('form.passwordMismatch');
-      return;
-    }
-
-    if (!code.trim()) {
-      errorMessage.value = $t('form.enterCaptcha');
       return;
     }
   }
@@ -274,7 +285,13 @@ const handleSubmit = async () => {
       emit('loginSuccess');
       closeModal();
     } else if (mode.value === 'register') {
-      await registerUser({ email, nickname, password, website });
+      await registerUser({
+        email,
+        nickname,
+        password,
+        website,
+        code: needsCode.value ? code : undefined,
+      });
       emit('loginSuccess');
       closeModal();
     } else {
@@ -297,7 +314,7 @@ const handleSubmit = async () => {
   <Teleport to="body">
     <Transition name="modal">
       <div v-if="modelValue" class="modal-overlay" @click.self="closeModal">
-        <div class="modal-container">
+        <div :key="mode" class="modal-container" :class="{ registering: mode === 'register' }">
           <!-- 关闭按钮 -->
           <button class="close-btn" @click="closeModal">
             <i class="ri-close-line" />
@@ -323,49 +340,19 @@ const handleSubmit = async () => {
                     : $t('auth.findPassword')
               }}
             </h2>
-            <p>
-              {{
-                mode === 'login'
-                  ? $t('auth.loginToAccount')
-                  : mode === 'register'
-                    ? $t('auth.createNewAccount')
-                    : $t('auth.resetHint')
-              }}
-            </p>
+            <p v-if="mode === 'forgot'">{{ $t('auth.resetHint') }}</p>
           </div>
 
           <!-- 表单 -->
-          <form class="login-form" novalidate @submit.prevent="handleSubmit">
-            <!-- 邮箱（登录） -->
-            <div v-if="mode === 'login'" class="form-group">
-              <label><i class="ri-mail-line" />{{ $t('auth.email') }}</label>
-              <input
-                v-model="formData.email"
-                type="email"
-                :placeholder="$t('form.enterEmail')"
-                :disabled="loading"
-                autocomplete="email"
-              />
-            </div>
-
-            <!-- 邮箱（注册 - 第一行） -->
-            <div v-if="mode === 'register'" class="form-group">
-              <label><i class="ri-mail-line" />{{ $t('auth.email') }}</label>
-              <input
-                v-model="formData.email"
-                type="email"
-                :placeholder="$t('form.enterEmail')"
-                :disabled="loading"
-                required
-                autocomplete="email"
-              />
-            </div>
-
-            <!-- 昵称和网站地址（注册 - 第二行并排显示） -->
+          <form v-if="showEmailForm" class="login-form" novalidate @submit.prevent="handleSubmit">
+            <!-- 昵称和网站地址 -->
             <div v-if="mode === 'register'" class="form-row">
               <div class="form-group">
-                <label><i class="ri-user-line" />{{ $t('auth.nickname') }}</label>
+                <label for="auth-nickname"
+                  ><i class="ri-user-line" />{{ $t('auth.nickname') }}</label
+                >
                 <input
+                  id="auth-nickname"
                   v-model="formData.nickname"
                   type="text"
                   :placeholder="$t('form.enterNickname')"
@@ -374,8 +361,11 @@ const handleSubmit = async () => {
                 />
               </div>
               <div class="form-group">
-                <label><i class="ri-global-line" /> {{ $t('auth.websiteOptional') }}</label>
+                <label for="auth-website"
+                  ><i class="ri-global-line" /> {{ $t('auth.websiteOptional') }}</label
+                >
                 <input
+                  id="auth-website"
                   v-model="formData.website"
                   type="url"
                   placeholder="https://example.com"
@@ -384,19 +374,26 @@ const handleSubmit = async () => {
               </div>
             </div>
 
-            <!-- 邮箱（找回密码） -->
-            <div v-if="mode === 'forgot'" class="form-group">
-              <label><i class="ri-mail-line" />{{ $t('auth.emailAddress') }}</label>
-              <div class="email-input-group">
+            <div class="form-group">
+              <label for="auth-email"><i class="ri-mail-line" />{{ $t('auth.email') }}</label>
+              <div :class="{ 'email-input-group': needsCode }">
                 <input
+                  id="auth-email"
                   v-model="formData.email"
                   type="email"
-                  :placeholder="$t('form.enterRegEmail')"
+                  :placeholder="
+                    mode === 'forgot' ? $t('form.enterRegEmail') : $t('form.enterEmail')
+                  "
                   :disabled="loading || sendingCode"
+                  required
+                  autocomplete="email"
                 />
                 <button
+                  v-if="needsCode"
                   type="button"
                   class="send-code-btn"
+                  :aria-expanded="showCodeInput"
+                  :aria-controls="showCodeInput ? 'auth-code' : undefined"
                   :disabled="sendingCode || countdown > 0 || loading"
                   @click="sendCode"
                 >
@@ -412,55 +409,79 @@ const handleSubmit = async () => {
               </div>
             </div>
 
-            <!-- 验证码 -->
-            <div v-if="mode === 'forgot'" class="form-group">
-              <label><i class="ri-shield-check-line" />{{ $t('auth.captcha') }}</label>
-              <input
-                v-model="formData.code"
-                type="text"
-                :placeholder="$t('form.captchaPlaceholder')"
-                :disabled="loading"
-              />
-            </div>
-
-            <!-- 密码 -->
-            <div class="form-group">
-              <label
-                ><i class="ri-lock-line" />
-                {{ mode === 'forgot' ? $t('auth.newPassword') : $t('auth.password') }}</label
-              >
-              <div class="password-input">
-                <input
-                  v-model="formData.password"
-                  :type="showPassword ? 'text' : 'password'"
-                  :placeholder="
-                    mode === 'login' ? $t('form.enterPassword') : $t('form.enterPasswordMin')
-                  "
-                  :disabled="loading"
-                />
-                <button type="button" class="toggle-password" @click="showPassword = !showPassword">
-                  <i :class="showPassword ? 'ri-eye-off-line' : 'ri-eye-line'" />
-                </button>
+            <Transition name="code-field">
+              <div v-if="showCodeInput" class="code-field">
+                <div>
+                  <div class="form-group">
+                    <label for="auth-code" aria-live="polite">
+                      <i class="ri-shield-check-line" />
+                      {{ countdown > 0 ? $t('auth.codeSent') : $t('auth.captcha') }}
+                    </label>
+                    <input
+                      id="auth-code"
+                      ref="codeInput"
+                      v-model.trim="formData.code"
+                      type="text"
+                      inputmode="numeric"
+                      autocomplete="one-time-code"
+                      maxlength="6"
+                      :placeholder="$t('form.captchaPlaceholder')"
+                      :disabled="loading || sendingCode"
+                      required
+                    />
+                  </div>
+                </div>
               </div>
-            </div>
+            </Transition>
 
-            <!-- 确认密码 -->
-            <div v-if="mode !== 'login'" class="form-group">
-              <label><i class="ri-lock-line" />{{ $t('auth.confirmPassword') }}</label>
-              <div class="password-input">
-                <input
-                  v-model="confirmPassword"
-                  :type="showConfirmPassword ? 'text' : 'password'"
-                  :placeholder="$t('form.reEnterPassword')"
-                  :disabled="loading"
-                />
-                <button
-                  type="button"
-                  class="toggle-password"
-                  @click="showConfirmPassword = !showConfirmPassword"
+            <div :class="{ 'form-row': mode === 'register' }">
+              <!-- 密码 -->
+              <div class="form-group">
+                <label for="auth-password"
+                  ><i class="ri-lock-line" />
+                  {{ mode === 'forgot' ? $t('auth.newPassword') : $t('auth.password') }}</label
                 >
-                  <i :class="showConfirmPassword ? 'ri-eye-off-line' : 'ri-eye-line'" />
-                </button>
+                <div class="password-input">
+                  <input
+                    id="auth-password"
+                    v-model="formData.password"
+                    :type="showPassword ? 'text' : 'password'"
+                    :placeholder="
+                      mode === 'login' ? $t('form.enterPassword') : $t('form.enterPasswordMin')
+                    "
+                    :disabled="loading"
+                  />
+                  <button
+                    type="button"
+                    class="toggle-password"
+                    @click="showPassword = !showPassword"
+                  >
+                    <i :class="showPassword ? 'ri-eye-off-line' : 'ri-eye-line'" />
+                  </button>
+                </div>
+              </div>
+
+              <!-- 确认密码 -->
+              <div v-if="mode !== 'login'" class="form-group">
+                <label for="auth-confirm"
+                  ><i class="ri-lock-line" />{{ $t('auth.confirmPassword') }}</label
+                >
+                <div class="password-input">
+                  <input
+                    id="auth-confirm"
+                    v-model="confirmPassword"
+                    :type="showConfirmPassword ? 'text' : 'password'"
+                    :placeholder="$t('form.reEnterPassword')"
+                    :disabled="loading"
+                  />
+                  <button
+                    type="button"
+                    class="toggle-password"
+                    @click="showConfirmPassword = !showConfirmPassword"
+                  >
+                    <i :class="showConfirmPassword ? 'ri-eye-off-line' : 'ri-eye-line'" />
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -480,7 +501,7 @@ const handleSubmit = async () => {
             </Transition>
 
             <!-- 提交按钮 -->
-            <button type="submit" class="submit-btn" :disabled="loading">
+            <button type="submit" class="submit-btn" :disabled="!canSubmit">
               <i v-if="loading" class="ri-loader-4-line spin" />
               {{
                 loading
@@ -494,69 +515,31 @@ const handleSubmit = async () => {
             </button>
           </form>
 
-          <!-- 第三方登录 -->
-          <div v-if="mode === 'login'" class="social-login">
+          <div v-if="showProviders" class="social-login">
             <div class="divider">
-              <span>{{ $t('auth.otherMethods') }}</span>
+              <span>{{
+                mode === 'register' ? $t('auth.socialRegistration') : $t('auth.otherMethods')
+              }}</span>
             </div>
             <div class="social-buttons">
               <button
-                v-if="oauthConfig['github.enabled'] === 'true'"
-                class="social-btn github"
-                :disabled="oauthLoading !== null"
-                @click="handleOAuthClick('github')"
+                v-for="provider in providers"
+                :key="provider.id"
+                class="social-btn"
+                :class="provider.id"
+                :title="provider.name"
+                :aria-label="provider.name"
+                :disabled="oauthLoading !== null || loading || sendingCode"
+                @click="provider.id === 'wechat' ? showWechatQR() : handleOAuthClick(provider.id)"
               >
-                <i v-if="oauthLoading === 'github'" class="ri-loader-4-line spin" />
-                <i v-else class="ri-github-fill" />
-              </button>
-              <button
-                v-if="oauthConfig['google.enabled'] === 'true'"
-                class="social-btn google"
-                :disabled="oauthLoading !== null"
-                @click="handleOAuthClick('google')"
-              >
-                <i v-if="oauthLoading === 'google'" class="ri-loader-4-line spin" />
-                <i v-else class="ri-google-fill" />
-              </button>
-              <button
-                v-if="oauthConfig['qq.enabled'] === 'true'"
-                class="social-btn qq"
-                :disabled="oauthLoading !== null"
-                @click="handleOAuthClick('qq')"
-              >
-                <i v-if="oauthLoading === 'qq'" class="ri-loader-4-line spin" />
-                <i v-else class="ri-qq-fill" />
-              </button>
-              <button
-                v-if="oauthConfig['microsoft.enabled'] === 'true'"
-                class="social-btn microsoft"
-                :disabled="oauthLoading !== null"
-                @click="handleOAuthClick('microsoft')"
-              >
-                <i v-if="oauthLoading === 'microsoft'" class="ri-loader-4-line spin" />
-                <i v-else class="ri-microsoft-fill" />
-              </button>
-              <button
-                v-if="oauthConfig['oidc.enabled'] === 'true'"
-                class="social-btn oidc"
-                :disabled="oauthLoading !== null"
-                @click="handleOAuthClick('oidc')"
-              >
-                <i v-if="oauthLoading === 'oidc'" class="ri-loader-4-line spin" />
-                <i v-else class="ri-door-open-fill" />
-              </button>
-              <button
-                v-if="oauthConfig['wechat.enabled'] === 'true'"
-                class="social-btn wechat"
-                @click="showWechatQR"
-              >
-                <i class="ri-wechat-fill" />
+                <i v-if="oauthLoading === provider.id" class="ri-loader-4-line spin" />
+                <i v-else :class="provider.icon" />
               </button>
             </div>
           </div>
 
           <!-- 底部链接 -->
-          <div class="modal-footer">
+          <div v-if="mode !== 'login' || registrationOpen" class="modal-footer">
             <span>{{
               mode === 'login'
                 ? $t('auth.noAccount')
@@ -564,7 +547,7 @@ const handleSubmit = async () => {
                   ? $t('auth.hasAccount')
                   : $t('auth.rememberPassword')
             }}</span>
-            <a @click.prevent="mode === 'login' ? toggleMode() : (mode = 'login')">
+            <a @click.prevent="mode = mode === 'login' ? 'register' : 'login'">
               {{
                 mode === 'login'
                   ? $t('auth.registerNow')
@@ -638,18 +621,38 @@ const handleSubmit = async () => {
 }
 
 .modal-container {
-  background-color: var(--flec-card-bg);
+  background-color: var(--flec-heavy-bg);
   border-radius: 1rem;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
   width: 100%;
   max-width: min(580px, 92vw);
-  padding: 2.5rem;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  padding: 2rem;
   position: relative;
   animation: slideUp 0.3s ease;
 }
 
+.registering {
+  --field-spacing: 0.875rem;
+
+  .modal-header {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+
+    h2,
+    i {
+      margin: 0;
+      font-size: 1.5rem;
+    }
+  }
+}
+
 .social-login {
-  margin-top: 1.5rem;
+  margin-top: 1rem;
 
   .divider {
     display: flex;
@@ -672,14 +675,26 @@ const handleSubmit = async () => {
 
   .social-buttons {
     display: flex;
+    flex-wrap: wrap;
     justify-content: center;
-    gap: 1.5rem;
+    margin-top: 0.5rem;
+    gap: 0.5rem;
 
     .social-btn {
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 1.8rem;
+      width: 2.625rem;
+      height: 2.625rem;
+      border-radius: 0.5rem;
+      border: 1px solid var(--flec-border);
+      background: var(--flec-card-bg);
+      font-size: 1.5rem;
+
+      &:hover:not(:disabled),
+      &:focus-visible {
+        border-color: var(--theme-color);
+      }
 
       &.github {
         color: var(--flec-github-icon, #202328);
@@ -867,16 +882,17 @@ const handleSubmit = async () => {
   .form-row {
     display: flex;
     gap: 1rem;
-    margin-bottom: 1.5rem;
+    margin-bottom: var(--field-spacing, 1.5rem);
 
     .form-group {
       flex: 1;
+      min-width: 0;
       margin-bottom: 0;
     }
   }
 
   .form-group {
-    margin-bottom: 1.5rem;
+    margin-bottom: var(--field-spacing, 1.5rem);
 
     label {
       display: flex;
@@ -1046,7 +1062,7 @@ const handleSubmit = async () => {
   margin-top: 0.5rem;
   text-align: center;
   font-size: 0.9rem;
-  color: var(--theme-meta-color);
+  color: var(--font-color);
 
   a {
     color: var(--theme-color);
@@ -1079,6 +1095,37 @@ const handleSubmit = async () => {
 
 .spin {
   animation: spin 1s linear infinite;
+}
+
+// 展开时用实际内容高度推动下方表单，避免固定高度裁切不同语言的标签。
+.code-field {
+  display: grid;
+  grid-template-rows: 1fr;
+
+  > div {
+    min-height: 0;
+  }
+}
+
+.code-field-enter-active,
+.code-field-leave-active {
+  overflow: hidden;
+  transition:
+    grid-template-rows 0.22s ease-out,
+    opacity 0.18s ease-out;
+}
+
+.code-field-enter-from,
+.code-field-leave-to {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .code-field-enter-active,
+  .code-field-leave-active {
+    transition: none;
+  }
 }
 
 // 过渡动画
@@ -1120,8 +1167,8 @@ const handleSubmit = async () => {
 
   .modal-container {
     padding: 1.5rem 1.2rem;
-    max-width: min(420px, 92vw);
-    max-height: calc(100vh - 1rem);
+    max-width: min(352px, 88vw);
+    max-height: calc(100dvh - 1.5rem);
     overflow-y: auto;
     margin-top: 0.5rem;
 
@@ -1166,6 +1213,19 @@ const handleSubmit = async () => {
     }
   }
 
+  .registering .modal-header {
+    h2,
+    i {
+      font-size: 1.25rem;
+    }
+  }
+
+  .social-login .social-buttons .social-btn {
+    width: 2.25rem;
+    height: 2.25rem;
+    font-size: 1.25rem;
+  }
+
   .login-form {
     .form-row {
       flex-direction: column;
@@ -1173,15 +1233,16 @@ const handleSubmit = async () => {
       margin-bottom: 0;
 
       .form-group {
-        margin-bottom: 1rem;
+        margin-bottom: var(--field-spacing, 1rem);
       }
     }
 
     .form-group {
-      margin-bottom: 1rem;
+      margin-bottom: var(--field-spacing, 1rem);
 
       label {
-        font-size: 0.85rem;
+        font-size: 0.8125rem;
+        line-height: 1.4;
         margin-bottom: 0.4rem;
         gap: 0.35rem;
 
@@ -1191,12 +1252,17 @@ const handleSubmit = async () => {
       }
 
       input {
-        padding: 0.65rem 0.85rem;
-        font-size: 0.95rem;
+        height: 2.25rem;
+        padding: 0 0.625rem;
+        font-size: 0.875rem;
       }
     }
 
     .password-input {
+      input {
+        padding-right: 2.5rem;
+      }
+
       .toggle-password {
         right: 0.5rem;
         padding: 0.4rem;
@@ -1219,8 +1285,9 @@ const handleSubmit = async () => {
       gap: 0.4rem;
 
       .send-code-btn {
-        padding: 0.65rem 0.75rem;
-        font-size: 0.85rem;
+        height: 2.25rem;
+        padding: 0 0.625rem;
+        font-size: 0.8125rem;
       }
     }
 
@@ -1231,13 +1298,14 @@ const handleSubmit = async () => {
     }
 
     .submit-btn {
-      padding: 0.75rem;
-      font-size: 0.95rem;
+      height: 2.5rem;
+      padding: 0;
+      font-size: 0.9rem;
     }
   }
 
   .modal-footer {
-    margin-top: 0;
+    margin-top: 0.5rem;
     font-size: 0.85rem;
   }
 }

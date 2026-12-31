@@ -28,14 +28,16 @@ type UserService struct {
 	repo        *repository.UserRepository
 	fileService *FileService
 	config      *config.Config
+	settings    *SettingService
 }
 
 // NewUserService 创建用户服务实例
-func NewUserService(repo *repository.UserRepository, fileService *FileService, cfg *config.Config) *UserService {
+func NewUserService(repo *repository.UserRepository, fileService *FileService, cfg *config.Config, settings *SettingService) *UserService {
 	return &UserService{
 		repo:        repo,
 		fileService: fileService,
 		config:      cfg,
+		settings:    settings,
 	}
 }
 
@@ -102,232 +104,135 @@ func (s *UserService) buildLoginResponse(user *model.User) (*dto.LoginResponse, 
 
 // ============ 前台服务 ============
 
-// Register 用户注册
-func (s *UserService) Register(ctx context.Context, req *dto.RegisterRequest, host string) (*dto.LoginResponse, string, error) {
-	req.Email = strings.TrimSpace(req.Email)
-	if !utils.IsValidEmail(req.Email) {
-		return nil, "", errcode.InvalidEmail
+// registrationUser 发码和提交时都检查邮箱，已有的游客记录可以原地升级。
+func registrationUser(repo *repository.UserRepository, address string) (*model.User, error) {
+	if !utils.IsValidEmail(address) || utils.IsVirtualEmail(address) {
+		return nil, errcode.InvalidEmail
 	}
+	user, err := repo.GetByEmail(address)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return &model.User{Email: address, IsEnabled: true}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if user.Role != model.RoleGuest {
+		return nil, errcode.EmailExists
+	}
+	if !user.IsEnabled {
+		return nil, errcode.AccountDisabled
+	}
+	return user, nil
+}
 
-	// 检查邮箱是否存在
-	existingUser, err := s.repo.GetByEmail(req.Email)
-	if err == nil {
-		// 邮箱已存在，检查是否为游客用户
-		if existingUser.Role == model.RoleGuest {
-			// 游客账户升级为正式用户
-			return s.upgradeGuest(ctx, existingUser, req, host)
-		}
-		// 已是正式用户，不能重复注册
+// Register 用户注册
+func (s *UserService) Register(ctx context.Context, req *dto.RegisterRequest, host string, verification *model.Verification) (*dto.LoginResponse, string, error) {
+	user, err := registrationUser(s.repo, strings.TrimSpace(req.Email))
+	if err != nil {
+		return nil, "", err
+	}
+	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+	if err != nil {
+		return nil, "", err
+	}
+	user.Password = string(hashedPassword)
+	user.HasPassword = true
+	user.EmailVerified = verification != nil
+	user.Nickname = req.Nickname
+	if req.Website != "" {
+		user.Website = req.Website
+	}
+	return s.finishRegistration(ctx, user, verification, "", host)
+}
+
+func (s *UserService) finishRegistration(ctx context.Context, user *model.User, verification *model.Verification, avatarURL, host string) (*dto.LoginResponse, string, error) {
+	now := utils.Now().Time
+	user.Role = model.RoleUser
+	user.LastLogin = &now
+	err := s.repo.Register(ctx, user, verification)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, "", errcode.VerificationInvalid
+	}
+	if errors.Is(err, gorm.ErrDuplicatedKey) {
 		return nil, "", errcode.EmailExists
 	}
-
-	// 邮箱不存在（或查询出错），继续检查
-	if !errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, "", err
-	}
-
-	// 密码加密
-	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
 	if err != nil {
 		return nil, "", err
 	}
-
-	// 创建用户
-	now := utils.Now().Time
-	user := &model.User{
-		Email:       req.Email,
-		Password:    string(hashedPassword),
-		HasPassword: true, // 账密注册的用户有密码
-		Nickname:    req.Nickname,
-		Website:     req.Website,
-		Role:        model.RoleUser, // 普通用户角色
-		LastLogin:   &now,           // 注册即登录，设置最后登录时间
+	if user.Avatar == "" && (avatarURL != "" || !utils.IsVirtualEmail(user.Email)) {
+		s.downloadAvatarAsync(user.ID, user.Email, avatarURL, host)
 	}
-
-	if err := s.repo.Create(user); err != nil {
-		return nil, "", err
-	}
-
-	// 异步下载Cravatar头像
-	s.downloadAvatarAsync(user.ID, req.Email, "", host)
-
-	slog.InfoContext(ctx, "用户注册成功",
-		slog.Any("user_id", user.ID),
-		slog.String("email", user.Email),
-	)
-
+	slog.InfoContext(ctx, "用户注册成功", slog.Any("user_id", user.ID))
 	return s.buildLoginResponse(user)
 }
 
-// upgradeGuest 将游客账户升级为正式用户
-func (s *UserService) upgradeGuest(ctx context.Context, guestUser *model.User, req *dto.RegisterRequest, host string) (*dto.LoginResponse, string, error) {
-	// 密码加密
-	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
-	if err != nil {
-		return nil, "", err
-	}
-
-	// 更新用户信息：从游客升级为正式用户
-	now := utils.Now().Time
-	guestUser.Password = string(hashedPassword) // 设置密码
-	guestUser.HasPassword = true                // 标记已设置密码
-	guestUser.Nickname = req.Nickname
-
-	if req.Website != "" {
-		guestUser.Website = req.Website
-	}
-
-	guestUser.Role = model.RoleUser // 升级为普通用户角色
-	guestUser.LastLogin = &now
-
-	if err := s.repo.Update(guestUser); err != nil {
-		return nil, "", err
-	}
-
-	// 如果游客没有头像，异步下载Cravatar头像
-	if guestUser.Avatar == "" {
-		s.downloadAvatarAsync(guestUser.ID, req.Email, "", host)
-	}
-
-	slog.InfoContext(ctx, "用户注册成功",
-		slog.Any("user_id", guestUser.ID),
-		slog.String("email", guestUser.Email),
-	)
-
-	return s.buildLoginResponse(guestUser)
-}
-
-// LoginBySocial 第三方登录逻辑
+// LoginBySocial 已绑定的身份可直接登录，第三方注册开关仅控制新账号和游客升级。
 func (s *UserService) LoginBySocial(ctx context.Context, provider, providerID, email, nickname, avatarURL, host string) (*dto.LoginResponse, string, error) {
-	// 1. 先通过 OAuth ID 查找用户
-	user, err := s.repo.GetByOAuthID(provider, providerID)
-	if err == nil {
-		// OAuth ID 已绑定，直接登录
-		now := utils.Now().Time
-		user.LastLogin = &now
-		if err := s.repo.Update(user); err != nil {
-			slog.ErrorContext(ctx, "用户信息更新失败",
-				slog.Any("user_id", user.ID),
-				slog.Any("err", err),
-			)
-		}
-		return s.buildLoginResponse(user)
+	if providerID == "" {
+		return nil, "", errcode.InvalidParams
 	}
-
-	// 2. OAuth ID 未绑定，通过邮箱查找
-	user, err = s.repo.GetByEmail(email)
-
+	providers, err := s.settings.GetByGroup(model.SettingGroupOAuth, true)
 	if err != nil {
-		if !errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, "", err
+		return nil, "", err
+	}
+	if providers[provider+".enabled"] != "true" {
+		return nil, "", errcode.OAuthNotBound
+	}
+	user, err := s.repo.GetByOAuthID(provider, providerID)
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, "", err
+	}
+	if user != nil {
+		if !user.IsEnabled {
+			return nil, "", errcode.AccountDisabled
 		}
-
-		// 3. 邮箱也不存在 -> 自动注册新用户
-		now := utils.Now().Time
-		user = &model.User{
-			Email:       email,
-			Nickname:    nickname,
-			HasPassword: false, // OAuth 注册的用户没有密码
-			Role:        model.RoleUser,
-			LastLogin:   &now,
-			IsEnabled:   true,
-		}
-
-		// 设置对应的 OAuth ID
-		switch provider {
-		case "github":
-			user.GithubID = providerID
-		case "google":
-			user.GoogleID = providerID
-		case "qq":
-			user.QQID = providerID
-		case "microsoft":
-			user.MicrosoftID = providerID
-		case "oidc":
-			user.OidcID = providerID
-		}
-
-		if err := s.repo.Create(user); err != nil {
-			return nil, "", err
-		}
-
-		// 异步下载头像：优先使用第三方头像，否则使用 Cravatar
-		s.downloadAvatarAsync(user.ID, email, avatarURL, host)
-
-	} else {
-		// 4. 邮箱存在 -> 绑定 OAuth 并登录
-		now := utils.Now().Time
-		user.LastLogin = &now
-
-		// 绑定 OAuth ID
-		switch provider {
-		case "github":
-			user.GithubID = providerID
-		case "google":
-			user.GoogleID = providerID
-		case "qq":
-			user.QQID = providerID
-		case "microsoft":
-			user.MicrosoftID = providerID
-		case "oidc":
-			user.OidcID = providerID
-		}
-
-		// 如果用户没有头像，异步下载
-		if user.Avatar == "" {
-			s.downloadAvatarAsync(user.ID, email, avatarURL, host)
-		}
-
-		if err := s.repo.Update(user); err != nil {
-			slog.ErrorContext(ctx, "用户信息更新失败",
-				slog.Any("user_id", user.ID),
-				slog.Any("err", err),
-			)
+		if user.Role != model.RoleGuest {
+			return s.loginSocialUser(ctx, user)
 		}
 	}
 
-	// 5. 签发 Token
-	return s.buildLoginResponse(user)
+	basic, err := s.settings.GetByGroup(model.SettingGroupBasic, true)
+	if err != nil {
+		return nil, "", err
+	}
+	if basic[KeyOAuthRegistration] == "false" {
+		return nil, "", errcode.OAuthRegistrationClosed
+	}
+	if user == nil {
+		// 同邮箱的正式账号需要先登录再主动绑定，第三方返回的邮箱未必经过验证。
+		if utils.IsVirtualEmail(email) {
+			user = &model.User{Email: email, IsEnabled: true}
+		} else {
+			user, err = registrationUser(s.repo, email)
+			if err != nil {
+				return nil, "", err
+			}
+		}
+	}
+	user.Nickname = nickname
+	switch provider {
+	case "github":
+		user.GithubID = providerID
+	case "google":
+		user.GoogleID = providerID
+	case "qq":
+		user.QQID = providerID
+	case "microsoft":
+		user.MicrosoftID = providerID
+	case "oidc":
+		user.OidcID = providerID
+	case "wechat":
+		user.WechatOpenID = providerID
+	default:
+		return nil, "", errcode.InvalidParams
+	}
+	return s.finishRegistration(ctx, user, nil, avatarURL, host)
 }
 
-// LoginByWechat 微信小程序登录
+// LoginByWechat 微信小程序登录与扫码登录使用同一注册策略。
 func (s *UserService) LoginByWechat(ctx context.Context, openID string) (*dto.LoginResponse, string, error) {
-	// 1. 通过 openid 查找用户
-	user, err := s.repo.GetByOAuthID("wechat", openID)
-	if err == nil {
-		// 已绑定，直接登录
-		now := utils.Now().Time
-		user.LastLogin = &now
-		if err := s.repo.Update(user); err != nil {
-			slog.ErrorContext(ctx, "用户信息更新失败",
-				slog.Any("user_id", user.ID),
-				slog.Any("err", err),
-			)
-		}
-		return s.buildLoginResponse(user)
-	}
-
-	if !errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, "", err
-	}
-
-	// 2. 用户不存在，自动创建
-	now := utils.Now().Time
-	user = &model.User{
-		Email:        "wechat_" + openID + "@virtual.local",
-		WechatOpenID: openID,
-		Nickname:     "微信用户" + openID[:4],
-		HasPassword:  false,
-		Role:         model.RoleUser,
-		LastLogin:    &now,
-		IsEnabled:    true,
-	}
-
-	if err := s.repo.Create(user); err != nil {
-		return nil, "", err
-	}
-
-	return s.buildLoginResponse(user)
+	nickname := "微信用户" + openID[:min(4, len(openID))]
+	return s.LoginBySocial(ctx, "wechat", openID, "wechat_"+openID+utils.VirtualEmailSuffix, nickname, "", "")
 }
 
 // ============ 微信扫码登录 Scene ============
@@ -369,6 +274,13 @@ func (s *UserService) GetLoginResponseByUserID(ctx context.Context, userID uint)
 	user, err := s.repo.Get(userID)
 	if err != nil {
 		return nil, "", err
+	}
+	return s.loginSocialUser(ctx, user)
+}
+
+func (s *UserService) loginSocialUser(ctx context.Context, user *model.User) (*dto.LoginResponse, string, error) {
+	if !user.IsEnabled {
+		return nil, "", errcode.AccountDisabled
 	}
 	now := utils.Now().Time
 	user.LastLogin = &now
@@ -587,6 +499,7 @@ func (s *UserService) UpdateForWeb(id uint, req *dto.UpdateUserRequest) error {
 		if s.repo.ExistsByEmail(req.Email) {
 			return errcode.EmailExists
 		}
+		user.EmailVerified = false
 	}
 
 	oldAvatar := user.Avatar
@@ -807,6 +720,7 @@ func (s *UserService) Update(operator *model.User, id uint, req *dto.AdminUpdate
 		if s.repo.ExistsByEmail(req.Email) {
 			return errcode.EmailExists
 		}
+		user.EmailVerified = false
 		user.Email = req.Email
 	}
 

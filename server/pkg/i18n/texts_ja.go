@@ -74,6 +74,9 @@ var jaTexts = map[string]string{ //nolint:gosec // 词条键名含 password，�
 
 	// 邮件主题
 	"email.subject.passwordReset": "パスワードの再設定",
+	"email.subject.registration":  "登録用認証コード",
+	"email.registration.intro":    "%s の登録画面に以下のコードを入力して、メールアドレスを確認してください。",
+	"email.registration.notice":   "有効期限は %d 分です。コードを他人に教えないでください。心当たりがない場合は、このメールを無視してください。",
 	"email.subject.commentReply":  "%s からコメント返信を受け取りました",
 	"email.subject.commentNew":    "新しいコメント通知を受け取りました",
 	"email.subject.feedbackNew":   "新しいフィードバックを受け取りました",

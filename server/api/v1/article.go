@@ -231,7 +231,7 @@ func (c *ArticleController) Get(ctx *gin.Context) {
 // Create 创建文章
 //
 //	@Summary		新建文章
-//	@Description	创建草稿或发布文章，支持设置文章各种信息，发布时自动设置发布时间
+//	@Description	创建草稿或发布文章，可指定发布时间，首次发布时留空则使用当前时间
 //	@Tags			文章管理
 //	@Accept			json
 //	@Produce		json

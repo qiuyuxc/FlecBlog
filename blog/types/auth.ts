@@ -15,6 +15,7 @@ export interface LoginResponse {
 /** 注册请求参数 */
 export interface RegisterParams {
   email: string;
+  code?: string;
   nickname: string;
   password: string;
   website?: string;

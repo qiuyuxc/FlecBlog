@@ -30,8 +30,10 @@ onMounted(async () => {
       router.push('/');
     }
   } else {
-    // 失败处理：跳转首页
-    toast.error($t('oauth.loginFailed'));
+    const error = route.query.error;
+    if (error === 'error.oauthRegistrationClosed') toast.error($t('error.oauthRegistrationClosed'));
+    else if (error === 'error.emailExists') toast.error($t('oauth.bindExisting'));
+    else toast.error($t('oauth.loginFailed'));
     router.push('/');
   }
 });

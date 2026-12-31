@@ -28,6 +28,10 @@ export interface BasicForm {
   site_language: string;
   site_timezone: string;
   comment_require_login: string;
+  show_visit_stats: string;
+  allow_email_registration: string;
+  require_email_verification: string;
+  allow_oauth_registration: string;
   uptime_kuma_url: string;
 }
 

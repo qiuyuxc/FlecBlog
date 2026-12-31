@@ -27,10 +27,12 @@ const (
 
 // Client 邮件客户端
 type Client struct {
-	config        *config.Config // 全局配置对象引用（支持热重载）
+	getConfig     func() (config.NotificationConfig, config.BasicConfig)
 	rateLimiter   *RateLimiter
 	senderLimiter *SenderLimiter
 }
+
+var ErrRateLimited = errors.New("发送频率过高")
 
 // RateLimiter 限流器
 type RateLimiter struct {
@@ -139,22 +141,26 @@ func (l *SenderLimiter) Wait(ctx context.Context) error {
 	return nil
 }
 
-// Initialize 从全局配置创建邮件客户端
-func Initialize(conf *config.Config) *Client {
-	return newClient(conf)
-}
-
-// newClient 创建邮件客户端实例
-func newClient(conf *config.Config) *Client {
-	if conf == nil || conf.Notification.EmailHost == "" || conf.Notification.EmailUsername == "" {
-		return nil
-	}
-
+// Initialize 即使首次启动时 SMTP 尚未配置，也能在后台保存后立即发信。
+func Initialize(getConfig func() (config.NotificationConfig, config.BasicConfig)) *Client {
 	return &Client{
-		config:        conf,
+		getConfig:     getConfig,
 		rateLimiter:   NewRateLimiter(5, time.Hour),  // 5次/小时
 		senderLimiter: NewSenderLimiter(time.Second), // 全局 1 封/秒
 	}
+}
+
+func configured(cfg config.NotificationConfig) bool {
+	return cfg.EmailHost != "" && cfg.EmailPort > 0 && cfg.EmailPort <= 65535 &&
+		cfg.EmailUsername != "" && cfg.EmailUsername != "your_email@qq.com"
+}
+
+func (c *Client) Configured() bool {
+	if c == nil {
+		return false
+	}
+	cfg, _ := c.getConfig()
+	return configured(cfg)
 }
 
 // newDialer 根据加密方式创建 SMTP 拨号器
@@ -165,24 +171,27 @@ func newDialer(cfg config.NotificationConfig) *gomail.Dialer {
 }
 
 // SendEmail 发送邮件
-func (c *Client) SendEmail(ctx context.Context, to, subject, htmlBody, fromName string) error {
-	if c == nil || c.config == nil {
+func (c *Client) SendEmail(ctx context.Context, to, subject, htmlBody, fromName string, plainText ...string) error {
+	if !c.Configured() {
 		return fmt.Errorf("邮件服务未初始化")
 	}
 
-	if !c.rateLimiter.Allow(to) {
-		return fmt.Errorf("发送频率过高")
+	if !c.rateLimiter.Allow(strings.ToLower(to)) {
+		return ErrRateLimited
 	}
 	if err := c.senderLimiter.Wait(ctx); err != nil {
 		return err
 	}
 
 	// 从全局配置读取最新的邮件配置（支持热重载）
-	cfg := c.config.Notification
+	cfg, site := c.getConfig()
+	if !configured(cfg) {
+		return fmt.Errorf("邮件服务未初始化")
+	}
 
 	// 如果没有指定发件人名称，使用配置中的博客标题
 	if fromName == "" {
-		fromName = c.config.Basic.Title
+		fromName = site.Title
 	}
 
 	// 确定发件人邮箱地址
@@ -200,7 +209,12 @@ func (c *Client) SendEmail(ctx context.Context, to, subject, htmlBody, fromName 
 	}
 	msg.SetHeader("To", to)
 	msg.SetHeader("Subject", subject)
-	msg.SetBody("text/html", htmlBody)
+	if len(plainText) > 0 {
+		msg.SetBody("text/plain", plainText[0])
+		msg.AddAlternative("text/html", htmlBody)
+	} else {
+		msg.SetBody("text/html", htmlBody)
+	}
 
 	// 发送邮件
 	dialer := newDialer(cfg)
@@ -242,10 +256,10 @@ func (c *Client) SendEmail(ctx context.Context, to, subject, htmlBody, fromName 
 
 // HealthCheck 检查邮件服务可用性
 func (c *Client) HealthCheck() error {
-	if c == nil {
+	if !c.Configured() {
 		return fmt.Errorf("未配置")
 	}
-	cfg := c.config.Notification
+	cfg, _ := c.getConfig()
 	dialer := newDialer(cfg)
 
 	conn, err := dialer.Dial()

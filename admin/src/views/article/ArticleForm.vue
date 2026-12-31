@@ -215,7 +215,7 @@
           </div>
         </div>
 
-        <div v-if="isEdit">
+        <div>
           <el-divider />
 
           <div class="form-row">
@@ -230,7 +230,7 @@
               />
             </el-form-item>
 
-            <el-form-item :label="t('articleForm.updateTime')" class="form-col">
+            <el-form-item v-if="isEdit" :label="t('articleForm.updateTime')" class="form-col">
               <el-date-picker
                 v-model="formData.update_time"
                 type="datetime"
@@ -309,7 +309,8 @@ const categories = ref<Category[]>([]);
 const tags = ref<Tag[]>([]);
 const articleInfo = ref<Article>({} as Article);
 const isSaved = ref(false); // 标记是否已保存，用于判断是否需要提示
-const draftArticleId = ref<number | null>(null); // 草稿文章ID（新建模式下）
+const createdArticleId = ref<number | null>(null); // 新建模式下首次保存生成的文章 ID
+let pendingDraft: Promise<void> | undefined;
 const originalIsPublish = ref<boolean>(false); // 文章原始发布状态
 const isUnmounted = ref(false); // 标记组件是否已卸载
 const onlineImageUrl = ref(''); // 在线图片URL
@@ -393,8 +394,27 @@ const originalData = reactive({
   update_time: null as Date | null,
 });
 
+// 草稿与手动保存共用站点时区转换，清空日期时也要同步已保存的草稿。
+const articlePayload = () => ({
+  title: formData.title.trim(),
+  slug: formData.slug.trim(),
+  content: formData.content.trim(),
+  summary: formData.summary.trim(),
+  ai_summary: formData.ai_summary.trim(),
+  cover: formData.cover || '',
+  category_id: formData.category_id,
+  tag_ids: Array.from(formData.tag_ids || []),
+  location: formData.location.trim(),
+  is_top: formData.is_top,
+  is_essence: formData.is_essence,
+  is_outdated: formData.is_outdated,
+  is_publish: formData.is_publish,
+  publish_time: formatForBackend(formData.publish_time),
+});
+
 // 自动保存草稿（30秒一次 + 离开页面时）
 const saveDraftSilently = async () => {
+  if (pendingDraft) await pendingDraft;
   // 组件已卸载，不执行
   if (isUnmounted.value) {
     return;
@@ -410,45 +430,19 @@ const saveDraftSilently = async () => {
     return;
   }
 
-  try {
-    // 准备保存数据
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const saveData: any = {
-      title:
-        formData.title.trim() ||
-        t('articleForm.untitledDraft', { time: formatDateTime(new Date()).slice(5, 16) }),
-      slug: formData.slug.trim(),
-      content: formData.content.trim(),
-      summary: formData.summary.trim(),
-      cover: formData.cover || '',
-      category_id: formData.category_id,
-      tag_ids: Array.from(formData.tag_ids || []),
-      location: formData.location.trim(),
-      is_top: formData.is_top,
-      is_essence: formData.is_essence,
-      is_outdated: formData.is_outdated,
-      is_publish: formData.is_publish,
-    };
-
-    if (isEdit.value) {
-      // 编辑模式：更新文章内容和发布状态
-      const id = Number(route.params.id);
-      await updateArticle(id, saveData);
-    } else if (draftArticleId.value) {
-      // 新建模式：更新已创建的草稿（保持未发布状态）
-      saveData.is_publish = false;
-      await updateArticle(draftArticleId.value, saveData);
-    } else {
-      // 新建模式：首次保存，创建新草稿
-      saveData.is_publish = false;
-      saveData.publish_time = '';
-      saveData.update_time = '';
-      const result = await createArticle(saveData);
-      draftArticleId.value = result.id;
-    }
-  } catch (_error) {
-    // 自动保存失败，静默处理
-  }
+  const draft = articlePayload();
+  draft.title ||= t('articleForm.untitledDraft', { time: formatDateTime(new Date()).slice(5, 16) });
+  const id = isEdit.value ? Number(route.params.id) : createdArticleId.value;
+  const request = id ? updateArticle(id, draft) : createArticle(draft);
+  pendingDraft = request
+    .then(article => {
+      if (!id) createdArticleId.value = article.id;
+    })
+    .catch(() => {
+      // 自动保存失败时保留编辑内容，允许手动重试。
+    });
+  await pendingDraft;
+  pendingDraft = undefined;
 };
 
 // 30秒自动保存（使用防抖）
@@ -468,6 +462,7 @@ watch(
     location: formData.location,
     is_top: formData.is_top,
     is_essence: formData.is_essence,
+    publish_time: formData.publish_time,
   }),
   () => {
     // 只有草稿或新建文章才自动保存，且文章未标记为发布
@@ -565,6 +560,9 @@ const handleSave = async (autoRedirect: boolean = true) => {
 
     loading.value = true;
 
+    // 首次自动保存可能仍在创建草稿，等待其返回 ID 后再发布。
+    if (pendingDraft) await pendingDraft;
+
     // 处理封面：优先级为 在线图片 > 制作封面文件 > 上传器文件
     try {
       // 1. 如果有在线图片URL，先下载并上传
@@ -621,36 +619,10 @@ const handleSave = async (autoRedirect: boolean = true) => {
     }
 
     // 准备提交数据
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const submitData: any = {
-      title: formData.title.trim(),
-      slug: formData.slug.trim(),
-      content: formData.content.trim(),
-      summary: formData.summary.trim(),
-      ai_summary: formData.ai_summary.trim(),
-      cover: formData.cover || '',
-      tag_ids: Array.from(formData.tag_ids || []),
-      location: formData.location.trim(),
-      is_top: formData.is_top,
-      is_essence: formData.is_essence,
-      is_outdated: formData.is_outdated,
-      is_publish: formData.is_publish,
+    const submitData = {
+      ...articlePayload(),
+      update_time: isEdit.value ? formatForBackend(formData.update_time) : undefined,
     };
-
-    // 可选字段：只在有值时添加
-    if (formData.category_id) {
-      submitData.category_id = formData.category_id;
-    }
-
-    // 时间字段处理：Date 对象转换为后端格式（YYYY-MM-DD HH:mm:ss）
-    // 编辑模式下必须包含这些字段（即使为空）
-    if (isEdit.value || formData.publish_time) {
-      submitData.publish_time = formatForBackend(formData.publish_time);
-    }
-
-    if (isEdit.value || formData.update_time) {
-      submitData.update_time = formatForBackend(formData.update_time);
-    }
 
     // 自动生成摘要
     if (!submitData.summary && submitData.content) {
@@ -667,14 +639,14 @@ const handleSave = async (autoRedirect: boolean = true) => {
     if (isEdit.value) {
       await updateArticle(id, submitData);
       ElMessage.success(t('articleForm.updateSuccess'));
-    } else if (draftArticleId.value) {
-      // 新建模式：如果已有自动保存的草稿，更新它而不是创建新文章
-      await updateArticle(draftArticleId.value, submitData);
+    } else if (createdArticleId.value) {
+      await updateArticle(createdArticleId.value, submitData);
       ElMessage.success(
         submitData.is_publish ? t('articleForm.articlePublished') : t('articleForm.saveSuccess')
       );
     } else {
-      await createArticle(submitData);
+      const article = await createArticle(submitData);
+      createdArticleId.value = article.id;
       ElMessage.success(
         submitData.is_publish ? t('articleForm.articlePublished') : t('articleForm.createSuccess')
       );
@@ -682,9 +654,6 @@ const handleSave = async (autoRedirect: boolean = true) => {
 
     // 标记已保存，避免离开页面时提示
     isSaved.value = true;
-
-    // 清除草稿文章ID（如果是新建模式）
-    draftArticleId.value = null;
 
     // 根据参数决定是否自动跳转
     if (autoRedirect) {

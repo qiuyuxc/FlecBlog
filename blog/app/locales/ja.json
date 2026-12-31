@@ -128,6 +128,7 @@
     "nickname": "ニックネーム",
     "noAccount": "アカウントをお持ちでないですか？",
     "oldPassword": "旧パスワード",
+    "socialRegistration": "外部アカウントで登録",
     "otherMethods": "その他のログイン方法",
     "password": "パスワード",
     "qrExpired": "QR コードの有効期限が切れました",
@@ -808,6 +809,7 @@
     "currentUserInvalid": "現在のユーザー情報が無効です",
     "currentUserNotFound": "現在のユーザー情報が見つかりません",
     "emailExists": "このメールアドレスは登録済みです",
+    "emailRegistrationClosed": "メールでの新規登録は停止中です",
     "emailNotRegistered": "このメールアドレスは登録されていません",
     "emailRequired": "メールアドレスが空です",
     "fileNotFound": "ファイルが見つかりません",
@@ -847,6 +849,7 @@
     "notFound": "ページが見つかりません",
     "notFoundDescription": "申し訳ありません。アクセスしたページは存在しないか、削除されています。",
     "notLoggedIn": "ログインしていません",
+    "oauthRegistrationClosed": "外部サービスでの新規登録は停止中です。連携済みのアカウントでログインしてください。",
     "oauthNotBound": "このログイン方法は紐付けられていません",
     "oldPasswordIncorrect": "旧パスワードが正しくありません",
     "passwordAlreadySet": "パスワードはすでに設定されています。パスワード変更機能をご利用ください",
@@ -880,6 +883,7 @@
     "verificationExpired": "認証コードの有効期限が切れました",
     "verificationInvalid": "認証コードが正しくありません",
     "verificationTooMany": "認証失敗の回数が多すぎます。新しい認証コードを取得してください",
+    "verificationSendFailed": "認証メールを送信できませんでした。しばらくしてから再試行するか、管理者にお問い合わせください。",
     "verificationUsed": "認証コードはすでに使用されています",
     "videoPlatformUnsupported": "この動画プラットフォームには対応していません",
     "videoUrlParseFailed": "動画 URL を解析できません",
@@ -1150,6 +1154,7 @@
     "title": "通知"
   },
   "oauth": {
+    "bindExisting": "このメールアドレスは登録済みです。ログイン後、プロフィールで外部アカウントを連携してください。",
     "loginFailed": "ログインに失敗しました"
   },
   "player": {

@@ -22,7 +22,7 @@ func NewEmailNotifier(client *email.Client, cfg *config.Config) *EmailNotifier {
 
 // Send 发送邮件通知
 func (e *EmailNotifier) Send(ctx context.Context, to string, msg Message) error {
-	if e.client == nil || e.config == nil {
+	if !e.client.Configured() || e.config == nil {
 		return nil // 邮件服务未配置，静默返回
 	}
 

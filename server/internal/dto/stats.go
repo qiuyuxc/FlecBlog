@@ -20,23 +20,28 @@ type CollectRequest struct {
 
 // ============ 前台统计响应 ============
 
+// SiteVisitStats 仅开启前台访问统计时公开。
+type SiteVisitStats struct {
+	TotalVisitors      int64 `json:"total_visitors"`      // 本站访客数
+	TotalPageViews     int64 `json:"total_page_views"`    // 本站总浏览量
+	OnlineUsers        int64 `json:"online_users"`        // 当前在线人数
+	TodayVisitors      int64 `json:"today_visitors"`      // 今日访客
+	TodayPageviews     int64 `json:"today_pageviews"`     // 今日访问
+	YesterdayVisitors  int64 `json:"yesterday_visitors"`  // 昨日访客
+	YesterdayPageviews int64 `json:"yesterday_pageviews"` // 昨日访问
+	MonthPageviews     int64 `json:"month_pageviews"`     // 本月访问
+}
+
 // SiteStatsResponse 前台网站统计信息
 type SiteStatsResponse struct {
-	TotalWords         string `json:"total_words"`         // 本站总字数
-	TotalVisitors      int64  `json:"total_visitors"`      // 本站访客数
-	TotalPageViews     int64  `json:"total_page_views"`    // 本站总浏览量
-	OnlineUsers        int64  `json:"online_users"`        // 当前在线人数
-	TodayVisitors      int64  `json:"today_visitors"`      // 今日访客
-	TodayPageviews     int64  `json:"today_pageviews"`     // 今日访问
-	YesterdayVisitors  int64  `json:"yesterday_visitors"`  // 昨日访客
-	YesterdayPageviews int64  `json:"yesterday_pageviews"` // 昨日访问
-	MonthPageviews     int64  `json:"month_pageviews"`     // 本月访问
-	TotalArticles      int64  `json:"total_articles"`      // 已发布文章数
-	TotalComments      int64  `json:"total_comments"`      // 公开可见评论数
-	TotalFriends       int64  `json:"total_friends"`       // 友链数
-	TotalMoments       int64  `json:"total_moments"`       // 动态数
-	TotalCategories    int64  `json:"total_categories"`    // 已发布文章分类数
-	TotalTags          int64  `json:"total_tags"`          // 已发布文章标签数
+	*SiteVisitStats
+	TotalWords      string `json:"total_words"`      // 本站总字数
+	TotalArticles   int64  `json:"total_articles"`   // 已发布文章数
+	TotalComments   int64  `json:"total_comments"`   // 公开可见评论数
+	TotalFriends    int64  `json:"total_friends"`    // 友链数
+	TotalMoments    int64  `json:"total_moments"`    // 动态数
+	TotalCategories int64  `json:"total_categories"` // 已发布文章分类数
+	TotalTags       int64  `json:"total_tags"`       // 已发布文章标签数
 }
 
 // ArchiveItem 归档数据项

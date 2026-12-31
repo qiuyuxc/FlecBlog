@@ -60,6 +60,16 @@ const fields: Record<
         autocomplete="off"
       />
     </el-form-item>
+    <el-form-item v-if="form.provider === 'cap'" :label="t('captcha.widgetUrl')">
+      <el-input
+        v-model.trim="form['cap.widget_url']"
+        type="url"
+        placeholder="https://cdn.example.com/npm/cap-widget@0.1.71"
+        autocomplete="off"
+        clearable
+      />
+      <div class="hint">{{ t('captcha.widgetUrlHint') }}</div>
+    </el-form-item>
   </el-form>
 </template>
 

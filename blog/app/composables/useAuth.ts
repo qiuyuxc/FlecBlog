@@ -1,8 +1,10 @@
 import type { UserInfo } from '../../types/user';
+import type { RegisterParams } from '../../types/auth';
 import { ref, computed } from 'vue';
 import {
   login,
   register,
+  sendRegistrationCode,
   forgotPassword,
   resetPassword,
   getWechatQrcode,
@@ -64,6 +66,30 @@ export const logoutUser = (): void => {
 
 // ============ 认证流程 ============
 
+const socialProviders = [
+  { id: 'github', name: 'GitHub', icon: 'ri-github-fill' },
+  { id: 'google', name: 'Google', icon: 'ri-google-fill' },
+  { id: 'qq', name: 'QQ', icon: 'ri-qq-fill' },
+  { id: 'microsoft', name: 'Microsoft', icon: 'ri-microsoft-fill' },
+  { id: 'oidc', name: 'OIDC', icon: 'ri-door-open-fill' },
+  { id: 'wechat', name: 'WeChat', icon: 'ri-wechat-fill' },
+];
+
+/** 已启用的登录平台也可用于注册，具体由注册开关控制。 */
+export function useRegistration() {
+  const { basicConfig, oauthConfig } = useSysConfig();
+  const providers = computed(() =>
+    socialProviders.filter(({ id }) => oauthConfig.value[`${id}.enabled`] === 'true')
+  );
+  const emailRegistration = computed(() => basicConfig.value.allow_email_registration !== 'false');
+  const oauthRegistration = computed(
+    () => basicConfig.value.allow_oauth_registration !== 'false' && providers.value.length > 0
+  );
+  const verifyEmail = computed(() => basicConfig.value.require_email_verification !== 'false');
+  const registrationOpen = computed(() => emailRegistration.value || oauthRegistration.value);
+  return { providers, emailRegistration, oauthRegistration, verifyEmail, registrationOpen };
+}
+
 /**
  * 认证操作集合
  * @returns loginUser - 邮箱登录
@@ -79,12 +105,7 @@ export const useAuthActions = () => {
     return res;
   };
 
-  const registerUser = async (data: {
-    email: string;
-    nickname: string;
-    password: string;
-    website?: string;
-  }) => {
+  const registerUser = async (data: RegisterParams) => {
     const res = await register(data);
     setAccessToken(res.access_token);
     return res;
@@ -102,6 +123,7 @@ export const useAuthActions = () => {
   return {
     loginUser,
     registerUser,
+    sendRegistrationCode,
     loginWithToken,
     forgotPassword,
     resetPassword,

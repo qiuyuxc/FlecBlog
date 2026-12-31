@@ -2,11 +2,19 @@ package auth
 
 import (
 	"net/http"
+	"time"
 
 	"flec_blog/pkg/utils"
 
 	"github.com/gin-gonic/gin"
 )
+
+const CommentPassCookie = "comment_pass"
+
+func SetCommentPassCookie(ctx *gin.Context, pass string, ttl time.Duration) {
+	ctx.SetSameSite(getSameSiteMode(ctx))
+	ctx.SetCookie(CommentPassCookie, pass, int(ttl.Seconds()), ctx.Request.URL.Path, "", isHTTPS(ctx), true)
+}
 
 // SetRefreshTokenCookie 设置 refresh token 到 HttpOnly Cookie
 func SetRefreshTokenCookie(ctx *gin.Context, refreshToken string) {
