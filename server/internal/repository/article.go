@@ -5,6 +5,7 @@ import (
 
 	"flec_blog/internal/dto"
 	"flec_blog/internal/model"
+	"flec_blog/pkg/utils"
 
 	"gorm.io/gorm"
 )
@@ -21,14 +22,38 @@ func NewArticleRepository(db *gorm.DB) *ArticleRepository {
 
 // ============ 查询方法 ============
 
-// Sitemap 只读取公开文章路径和修改时间，避免加载正文、标签和评论数。
+// 文章和归档共用可见范围，排除草稿和还未到发布时间的文章。
+func (r *ArticleRepository) sitemapArticles(ctx context.Context) *gorm.DB {
+	return r.db.WithContext(ctx).Model(&model.Article{}).
+		Where("is_publish AND slug <> '' AND (publish_time IS NULL OR publish_time <= NOW())")
+}
+
 func (r *ArticleRepository) Sitemap(ctx context.Context) ([]dto.SitemapArticle, error) {
 	var articles []dto.SitemapArticle
-	err := r.db.WithContext(ctx).Model(&model.Article{}).
+	err := r.sitemapArticles(ctx).
 		Select("slug, COALESCE(update_time, publish_time, created_at) AS lastmod").
-		Where("is_publish AND slug <> '' AND (publish_time IS NULL OR publish_time <= NOW())").
 		Order("id").Find(&articles).Error
 	return articles, err
+}
+
+// SitemapCollections 一次聚合所有非空分类、标签和月份，避免为每个标签查询文章数。
+func (r *ArticleRepository) SitemapCollections(ctx context.Context) ([]dto.SitemapCollection, error) {
+	articles := r.sitemapArticles(ctx).Select("id, category_id, publish_time, COALESCE(update_time, publish_time, created_at) AS lastmod")
+	collections := make([]dto.SitemapCollection, 0)
+	err := r.db.WithContext(ctx).Raw(`
+		WITH visible AS (?)
+		SELECT 'category' AS section, c.slug, GREATEST(c.updated_at, MAX(a.lastmod)) AS lastmod
+		FROM visible a JOIN categories c ON c.id = a.category_id
+		WHERE c.slug <> '' GROUP BY c.id
+		UNION ALL
+		SELECT 'tag', t.slug, GREATEST(t.updated_at, MAX(a.lastmod))
+		FROM visible a JOIN article_tags atg ON atg.article_id = a.id JOIN tags t ON t.id = atg.tag_id
+		WHERE t.slug <> '' GROUP BY t.id
+		UNION ALL
+		SELECT 'archive', TO_CHAR(publish_time AT TIME ZONE ?, 'YYYY/MM'), MAX(lastmod)
+		FROM visible WHERE publish_time IS NOT NULL GROUP BY 2
+		ORDER BY section, slug`, articles, utils.SiteLocation().String()).Scan(&collections).Error
+	return collections, err
 }
 
 // ListForWeb 获取文章列表（前台）
@@ -38,14 +63,13 @@ func (r *ArticleRepository) ListForWeb(page, pageSize int, year, month, category
 
 	query := r.db.Model(&model.Article{}).Where("is_publish = ?", true)
 
-	// 按年份筛选
+	// 与归档侧栏和站点地图使用相同的站点时区。
 	if year != "" {
-		query = query.Where("EXTRACT(YEAR FROM publish_time) = ?", year)
-	}
-
-	// 按月份筛选
-	if month != "" && year != "" {
-		query = query.Where("EXTRACT(MONTH FROM publish_time) = ?", month)
+		tz := utils.SiteLocation().String()
+		query = query.Where("EXTRACT(YEAR FROM publish_time AT TIME ZONE ?) = ?", tz, year)
+		if month != "" {
+			query = query.Where("EXTRACT(MONTH FROM publish_time AT TIME ZONE ?) = ?", tz, month)
+		}
 	}
 
 	// 按分类筛选

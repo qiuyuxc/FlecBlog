@@ -10,5 +10,5 @@ export const getCategories = async () => {
 
 /** 获取分类详情 */
 export const getCategoryBySlug = async (slug: string) => {
-  return categoryApi.getOne(slug);
+  return categoryApi.getOne(encodeURIComponent(slug));
 };

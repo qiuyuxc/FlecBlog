@@ -36,6 +36,15 @@ func (c *ArticleController) Sitemap(ctx *gin.Context) {
 	response.Success(ctx, articles)
 }
 
+func (c *ArticleController) SitemapCollections(ctx *gin.Context) {
+	collections, err := c.articleService.SitemapCollections(ctx.Request.Context())
+	if err != nil {
+		response.Error(ctx, err)
+		return
+	}
+	response.Success(ctx, collections)
+}
+
 // ListForWeb 文章列表
 //
 //	@Summary		获取文章列表

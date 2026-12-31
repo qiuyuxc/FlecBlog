@@ -3,7 +3,9 @@ import { createApi } from '@/composables/api/createApi';
 
 definePageMeta({ layout: false, key: route => route.path });
 const route = useRoute();
-const api = createApi<{ id: number; title: string; html: string }>('/pages');
+type PublishedPage =
+  { id: number; title: string; html: string } | { id: number; target_url: string };
+const api = createApi<PublishedPage>('/pages');
 let path: string;
 try {
   path = decodeURI(route.path);
@@ -21,15 +23,34 @@ const { data: page, error } = await useAsyncData(
 if (!page.value || error.value) {
   throw createError({ statusCode: error.value?.statusCode === 404 ? 404 : 502, fatal: true });
 }
-useSeoMeta({ title: page.value.title });
-onMounted(() => {
-  if (page.value) api.post(`/${page.value.id}/visit`).catch(() => {});
-});
+if ('target_url' in page.value) {
+  const { id, target_url: target } = page.value;
+  if (target.startsWith('/')) {
+    const event = useRequestEvent();
+    const headers = useRequestHeaders(['purpose', 'sec-purpose']);
+    const prefetch = /prefetch/i.test(`${headers.purpose} ${headers['sec-purpose']}`);
+    if (!event || (event.method === 'GET' && !prefetch)) {
+      try {
+        await createApi('/links').post(`/${id}/redirect?target_url=${encodeURIComponent(target)}`);
+      } catch (err) {
+        const status = (err as { statusCode?: number }).statusCode;
+        throw createError({ statusCode: status === 404 ? 404 : 502, fatal: true });
+      }
+    }
+    await navigateTo(target, { replace: true, redirectCode: 302 });
+  } else {
+    await navigateTo(`${outboundPath(target)}&link=${id}`, { replace: true, redirectCode: 302 });
+  }
+} else {
+  const { id, title } = page.value;
+  useSeoMeta({ title });
+  onMounted(() => api.post(`/${id}/visit`).catch(() => {}));
+}
 </script>
 
 <template>
   <iframe
-    v-if="page"
+    v-if="page && 'html' in page"
     :title="page.title"
     :srcdoc="page.html"
     sandbox="allow-scripts allow-forms"

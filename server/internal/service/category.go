@@ -2,7 +2,7 @@ package service
 
 import (
 	"context"
-	"fmt"
+	"net/url"
 
 	"flec_blog/internal/dto"
 	"flec_blog/internal/model"
@@ -27,6 +27,10 @@ func NewCategoryService(repo *repository.CategoryRepository, articleRepo *reposi
 
 // ============ 前台服务 ============
 
+func categoryURL(slug string) string {
+	return "/category/" + url.PathEscape(slug)
+}
+
 // ListForWeb 获取前台分类列表
 func (s *CategoryService) ListForWeb(ctx context.Context, page, pageSize int) ([]dto.CategoryForWebResponse, int64, error) {
 	categories, _, err := s.repo.List(ctx, page, pageSize)
@@ -41,7 +45,7 @@ func (s *CategoryService) ListForWeb(ctx context.Context, page, pageSize int) ([
 				ID:          category.ID,
 				Name:        category.Name,
 				Slug:        category.Slug,
-				URL:         fmt.Sprintf("/category/%s", category.Slug),
+				URL:         categoryURL(category.Slug),
 				Description: category.Description,
 				Count:       int(count),
 				Sort:        category.Sort,
@@ -67,7 +71,7 @@ func (s *CategoryService) GetBySlug(ctx context.Context, slug string) (*dto.Cate
 		ID:          category.ID,
 		Name:        category.Name,
 		Slug:        category.Slug,
-		URL:         fmt.Sprintf("/category/%s", category.Slug),
+		URL:         categoryURL(category.Slug),
 		Description: category.Description,
 		Count:       int(count),
 		Sort:        category.Sort,

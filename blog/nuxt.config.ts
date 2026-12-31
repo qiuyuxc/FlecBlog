@@ -90,7 +90,7 @@ export default defineNuxtConfig({
   // Sitemap 配置
   sitemap: {
     strictNuxtContentPaths: true,
-    sources: ['/api/sitemap-articles'],
+    sources: ['/api/sitemap-articles', '/api/sitemap-collections'],
   },
 
   // Robots 配置
@@ -106,6 +106,7 @@ export default defineNuxtConfig({
   // 关闭 public/ 元数据文件自动注入
   seo: {
     metaDataFiles: false,
+    canonicalLowercase: false,
   },
 
   // 运行时配置

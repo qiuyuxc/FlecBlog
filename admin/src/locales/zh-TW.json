@@ -26,9 +26,20 @@
     "cancelled": "人機驗證已取消或逾時",
     "required": "請先完成人機驗證"
   },
+  "link": {
+    "name": "連結名稱（選填）",
+    "target": "目標網址",
+    "count": "跳轉次數",
+    "create": "新增連結",
+    "edit": "編輯連結",
+    "placeholder": "/events/lottery 或 https://example.com",
+    "invalidTarget": "請填寫以 / 開頭的站內路徑或完整的 HTTP(S) 網址",
+    "loop": "連結會形成循環跳轉，請更換目標網址",
+    "confirmDelete": "確認刪除連結「{path}」及其跳轉紀錄？"
+  },
   "page": {
     "invalidPath": "路徑無效或與系統路由衝突",
-    "duplicate": "該路徑已有頁面",
+    "duplicate": "該路徑已被頁面或連結使用",
     "confirmDelete": "確認刪除「{title}」及其訪客紀錄？",
     "import": "匯入 HTML 檔案",
     "actions": "操作",
@@ -171,6 +182,7 @@
   },
   "nav": {
     "pages": "自訂頁面",
+    "links": "連結",
     "dashboard": "儀表盤",
     "content": "內容管理",
     "articles": "文章管理",

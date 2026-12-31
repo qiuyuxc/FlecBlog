@@ -26,6 +26,17 @@
     "cancelled": "Verification cancelled or timed out",
     "required": "Complete the verification to continue"
   },
+  "link": {
+    "name": "Link name (optional)",
+    "target": "Destination",
+    "count": "Redirects",
+    "create": "Add link",
+    "edit": "Edit link",
+    "placeholder": "/events/lottery or https://example.com",
+    "invalidTarget": "Enter a site path starting with / or a full HTTP(S) URL.",
+    "loop": "This link would create a redirect loop. Choose another destination.",
+    "confirmDelete": "Delete the link “{path}” and its redirect count?"
+  },
   "page": {
     "invalidPath": "Invalid or reserved path.",
     "duplicate": "This path is already in use.",
@@ -171,6 +182,7 @@
   },
   "nav": {
     "pages": "Custom pages",
+    "links": "Links",
     "dashboard": "Dashboard",
     "content": "Content",
     "articles": "Articles",

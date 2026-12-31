@@ -10,6 +10,12 @@ type SitemapArticle struct {
 	Lastmod time.Time `json:"lastmod"`
 }
 
+type SitemapCollection struct {
+	Section string    `json:"section"`
+	Slug    string    `json:"slug"`
+	Lastmod time.Time `json:"lastmod"`
+}
+
 // ============ 通用文章响应 ============
 
 // ArticleDetailResponse 文章详情响应（前台专用）

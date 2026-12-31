@@ -69,6 +69,10 @@ func (s *ArticleService) Sitemap(ctx context.Context) ([]dto.SitemapArticle, err
 	return s.articleRepo.Sitemap(ctx)
 }
 
+func (s *ArticleService) SitemapCollections(ctx context.Context) ([]dto.SitemapCollection, error) {
+	return s.articleRepo.SitemapCollections(ctx)
+}
+
 // ListForWeb 获取前台文章列表
 func (s *ArticleService) ListForWeb(ctx context.Context, req *dto.ListArticlesForWebRequest) ([]dto.ArticleWebResponse, int64, error) {
 	articles, total, err := s.articleRepo.ListForWeb(req.Page, req.PageSize, req.Year, req.Month, req.Category, req.Tag)
@@ -113,7 +117,7 @@ func (s *ArticleService) ListForWeb(ctx context.Context, req *dto.ListArticlesFo
 		if article.Category.ID > 0 {
 			item.Category.ID = article.Category.ID
 			item.Category.Name = article.Category.Name
-			item.Category.URL = fmt.Sprintf("/category/%s", article.Category.Slug)
+			item.Category.URL = categoryURL(article.Category.Slug)
 		}
 
 		// 填充标签信息
@@ -125,7 +129,7 @@ func (s *ArticleService) ListForWeb(ctx context.Context, req *dto.ListArticlesFo
 			}{
 				ID:   tag.ID,
 				Name: tag.Name,
-				URL:  fmt.Sprintf("/tag/%s", tag.Slug),
+				URL:  tagURL(tag.Slug),
 			})
 		}
 
@@ -183,7 +187,7 @@ func (s *ArticleService) Search(ctx context.Context, req *dto.SearchArticlesRequ
 		if article.Category.ID > 0 {
 			item.Category.ID = article.Category.ID
 			item.Category.Name = article.Category.Name
-			item.Category.URL = fmt.Sprintf("/category/%s", article.Category.Slug)
+			item.Category.URL = categoryURL(article.Category.Slug)
 		}
 
 		for _, tag := range article.Tags {
@@ -194,7 +198,7 @@ func (s *ArticleService) Search(ctx context.Context, req *dto.SearchArticlesRequ
 			}{
 				ID:   tag.ID,
 				Name: tag.Name,
-				URL:  fmt.Sprintf("/tag/%s", tag.Slug),
+				URL:  tagURL(tag.Slug),
 			})
 		}
 
@@ -249,7 +253,7 @@ func (s *ArticleService) GetBySlug(ctx context.Context, slug string) (*dto.Artic
 	if article.Category.ID > 0 {
 		response.Category.ID = article.Category.ID
 		response.Category.Name = article.Category.Name
-		response.Category.URL = fmt.Sprintf("/category/%s", article.Category.Slug)
+		response.Category.URL = categoryURL(article.Category.Slug)
 	}
 
 	// 填充标签信息
@@ -261,7 +265,7 @@ func (s *ArticleService) GetBySlug(ctx context.Context, slug string) (*dto.Artic
 		}{
 			ID:   tag.ID,
 			Name: tag.Name,
-			URL:  fmt.Sprintf("/tag/%s", tag.Slug),
+			URL:  tagURL(tag.Slug),
 		})
 	}
 

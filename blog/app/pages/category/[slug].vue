@@ -1,9 +1,8 @@
 <script lang="ts" setup>
 definePageMeta({});
 
-const route = useRoute();
 const router = useRouter();
-const slug = () => route.params.slug as string;
+const slug = useTaxonomySlug('category');
 
 // SSR 获取分类详情 + 该分类下文章列表
 const { data: category, error } = useCategory(slug);

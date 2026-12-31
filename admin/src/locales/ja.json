@@ -26,6 +26,17 @@
     "cancelled": "認証がキャンセルまたはタイムアウトしました",
     "required": "認証を完了してください"
   },
+  "link": {
+    "name": "リンク名（任意）",
+    "target": "転送先",
+    "count": "転送回数",
+    "create": "リンクを追加",
+    "edit": "リンクを編集",
+    "placeholder": "/events/lottery または https://example.com",
+    "invalidTarget": "/ で始まるサイト内パスか、完全な HTTP(S) URL を入力してください。",
+    "loop": "転送がループします。別の転送先を指定してください。",
+    "confirmDelete": "リンク「{path}」と転送回数を削除しますか？"
+  },
   "page": {
     "invalidPath": "無効なパスまたは予約済みのパスです。",
     "duplicate": "このパスは使用中です。",
@@ -171,6 +182,7 @@
   },
   "nav": {
     "pages": "カスタムページ",
+    "links": "リンク",
     "dashboard": "ダッシュボード",
     "content": "コンテンツ管理",
     "articles": "記事管理",

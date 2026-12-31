@@ -10,5 +10,5 @@ export const getTags = async () => {
 
 /** 获取标签详情 */
 export const getTagBySlug = async (slug: string) => {
-  return tagApi.getOne(slug);
+  return tagApi.getOne(encodeURIComponent(slug));
 };

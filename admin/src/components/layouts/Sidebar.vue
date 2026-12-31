@@ -37,6 +37,10 @@
           <i class="ri-pages-line ri-lg"></i>
           <template #title>{{ t('nav.pages') }}</template>
         </el-menu-item>
+        <el-menu-item index="/links">
+          <i class="ri-link ri-lg"></i>
+          <template #title>{{ t('nav.links') }}</template>
+        </el-menu-item>
       </el-sub-menu>
 
       <el-sub-menu index="interaction">
@@ -122,6 +126,7 @@ const routeToParent: Record<string, string> = {
   '/articles': 'content',
   '/moments': 'content',
   '/pages': 'content',
+  '/links': 'content',
   '/friends': 'interaction',
   '/comments': 'interaction',
   '/rssfeed': 'interaction',

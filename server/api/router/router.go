@@ -115,6 +115,7 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 	fileController := v1.NewFileController(fileService)
 	statsHandler := v1.NewStatsHandler(statsService)
 	pageController := &v1.PageController{Pages: pageRepo, Stats: statsService}
+	linkController := &v1.PageController{Pages: repository.NewLinkRepository(db.DB), Config: conf}
 	friendController := v1.NewFriendController(friendService)
 	momentController := v1.NewMomentController(momentService)
 	themeHandler := v1.NewThemeHandler(themeService)
@@ -146,6 +147,7 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 		// ==================== 站点配置（公开接口）====================
 		frontendAPI.GET("/settings/:group", settingController.GetPublicSettingGroup)
 		frontendAPI.GET("/sitemap", articleController.Sitemap)
+		frontendAPI.GET("/sitemap/collections", articleController.SitemapCollections)
 		frontendAPI.GET("/status", settingController.Status)
 		frontendAPI.GET("/captcha/widget", captcha.Widget)
 		frontendAPI.POST("/captcha/verify", captcha.Verify)
@@ -161,6 +163,8 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 		}
 		frontendAPI.GET("/pages", pageController.Published)
 		frontendAPI.POST("/pages/:id/visit", pageController.Visit)
+		frontendAPI.GET("/links/:id/redirect", linkController.Redirect)
+		frontendAPI.POST("/links/:id/redirect", linkController.Redirect)
 
 		// ==================== 统计数据收集（公开接口）====================
 		frontendAPI.POST("/collect", statsHandler.Collect)
@@ -222,16 +226,17 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 		tagGroup := frontendAPI.Group("/tags")
 		{
 			// 公开接口
-			tagGroup.GET("", tagController.ListForWeb)      // 获取标签列表
-			tagGroup.GET("/:slug", tagController.GetBySlug) // 通过slug获取标签详情
+			tagGroup.GET("", tagController.ListForWeb) // 获取标签列表
+			// Gin 匹配路由前会解码 %2F，标签和分类名称可能包含斜杠。
+			tagGroup.GET("/*slug", tagController.GetBySlug)
 		}
 
 		// ==================== 分类相关 ====================
 		categoryGroup := frontendAPI.Group("/categories")
 		{
 			// 公开接口
-			categoryGroup.GET("", categoryController.ListForWeb)      // 获取分类列表
-			categoryGroup.GET("/:slug", categoryController.GetBySlug) // 通过slug获取分类详情
+			categoryGroup.GET("", categoryController.ListForWeb) // 获取分类列表
+			categoryGroup.GET("/*slug", categoryController.GetBySlug)
 		}
 
 		// ==================== 友链相关 ====================
@@ -353,6 +358,16 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 			pages.PUT("/:id", pageController.Save)
 			pages.PATCH("/:id", pageController.SetEnabled)
 			pages.DELETE("/:id", pageController.Delete)
+		}
+
+		links := adminAPI.Group("/links")
+		{
+			links.GET("", linkController.List)
+			links.GET("/:id", linkController.Get)
+			links.POST("", linkController.SaveLink)
+			links.PUT("/:id", linkController.SaveLink)
+			links.PATCH("/:id", linkController.SetEnabled)
+			links.DELETE("/:id", linkController.Delete)
 		}
 
 		// ==================== 标签管理 ====================

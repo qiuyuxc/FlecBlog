@@ -2,7 +2,7 @@ package service
 
 import (
 	"context"
-	"fmt"
+	"net/url"
 
 	"flec_blog/internal/dto"
 	"flec_blog/internal/model"
@@ -27,6 +27,10 @@ func NewTagService(repo *repository.TagRepository, articleRepo *repository.Artic
 
 // ============ 前台服务 ============
 
+func tagURL(slug string) string {
+	return "/tag/" + url.PathEscape(slug)
+}
+
 // ListForWeb 获取前台标签列表
 func (s *TagService) ListForWeb(ctx context.Context, page, pageSize int) ([]dto.TagForWebResponse, int64, error) {
 	tags, _, err := s.repo.List(ctx, page, pageSize)
@@ -41,7 +45,7 @@ func (s *TagService) ListForWeb(ctx context.Context, page, pageSize int) ([]dto.
 				ID:          tag.ID,
 				Name:        tag.Name,
 				Slug:        tag.Slug,
-				URL:         fmt.Sprintf("/tag/%s", tag.Slug),
+				URL:         tagURL(tag.Slug),
 				Description: tag.Description,
 				Count:       int(count),
 			})
@@ -66,7 +70,7 @@ func (s *TagService) GetBySlug(ctx context.Context, slug string) (*dto.TagForWeb
 		ID:          tag.ID,
 		Name:        tag.Name,
 		Slug:        tag.Slug,
-		URL:         fmt.Sprintf("/tag/%s", tag.Slug),
+		URL:         tagURL(tag.Slug),
 		Description: tag.Description,
 		Count:       int(count),
 	}, nil

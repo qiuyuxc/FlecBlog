@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"flec_blog/config"
 	"flec_blog/internal/model"
 	"flec_blog/internal/repository"
 	"flec_blog/internal/service"
@@ -17,8 +18,9 @@ import (
 )
 
 type PageController struct {
-	Pages *repository.PageRepository
-	Stats *service.StatsService
+	Pages  *repository.PageRepository
+	Stats  *service.StatsService
+	Config *config.Config
 }
 
 var pagePath = regexp.MustCompile(`^(/[\pL\pN_-][\pL\pN_.-]*)+$`)
@@ -48,8 +50,10 @@ func pageResult(ctx *gin.Context, data any, err error) {
 		response.Success(ctx, data)
 	case errors.Is(err, gorm.ErrRecordNotFound):
 		response.Error(ctx, errcode.NotFound)
+	case errors.Is(err, repository.ErrLinkLoop):
+		ctx.JSON(http.StatusBadRequest, response.Response{Code: 10001, Message: err.Error(), MessageKey: "link.loop"})
 	case errors.As(err, &sqlErr) && sqlErr.SQLState() == "23505":
-		ctx.JSON(http.StatusConflict, response.Response{Code: 10006, Message: "页面路径已存在", MessageKey: "page.duplicate"})
+		ctx.JSON(http.StatusConflict, response.Response{Code: 10006, Message: "该路径已被页面或链接占用", MessageKey: "page.duplicate"})
 	default:
 		response.Error(ctx, err)
 	}
@@ -65,6 +69,10 @@ func (c *PageController) Published(ctx *gin.Context) {
 	page, err := c.Pages.Published(ctx.Request.Context(), path)
 	if err != nil {
 		pageResult(ctx, nil, err)
+		return
+	}
+	if page.TargetURL != "" {
+		response.Success(ctx, gin.H{"id": page.ID, "path": page.Path, "target_url": page.TargetURL})
 		return
 	}
 	response.Success(ctx, gin.H{"id": page.ID, "title": page.Title, "html": page.HTML})
@@ -115,12 +123,16 @@ func (c *PageController) Save(ctx *gin.Context) {
 		response.Error(ctx, errcode.InvalidParams)
 		return
 	}
-	path, ok := normalizePagePath(input.Path)
+	c.save(ctx, model.CustomPage{Title: strings.TrimSpace(input.Title), Path: input.Path, HTML: input.HTML, Enabled: input.Enabled})
+}
+
+func (c *PageController) save(ctx *gin.Context, page model.CustomPage) {
+	path, ok := normalizePagePath(page.Path)
 	if !ok {
 		ctx.JSON(http.StatusBadRequest, response.Response{Code: 10001, Message: "路径无效或与系统路由冲突", MessageKey: "page.invalidPath"})
 		return
 	}
-	page := model.CustomPage{Title: strings.TrimSpace(input.Title), Path: path, HTML: input.HTML, Enabled: input.Enabled}
+	page.Path = path
 	if ctx.Request.Method == http.MethodPut {
 		page.ID, ok = pageID(ctx)
 		if !ok {

@@ -26,9 +26,20 @@
     "cancelled": "人机验证已取消或超时",
     "required": "请先完成人机验证"
   },
+  "link": {
+    "name": "链接名称（选填）",
+    "target": "跳转目标",
+    "count": "跳转次数",
+    "create": "新增链接",
+    "edit": "编辑链接",
+    "placeholder": "/events/lottery 或 https://example.com",
+    "invalidTarget": "请填写以 / 开头的站内路径或完整的 HTTP(S) 网址",
+    "loop": "链接会形成循环跳转，请更换目标地址",
+    "confirmDelete": "确认删除链接「{path}」及其跳转记录？"
+  },
   "page": {
     "invalidPath": "路径无效或与系统路由冲突",
-    "duplicate": "该路径已有页面",
+    "duplicate": "该路径已被页面或链接占用",
     "confirmDelete": "确认删除「{title}」及其访问人数记录？",
     "import": "导入 HTML 文件",
     "actions": "操作",
@@ -171,6 +182,7 @@
   },
   "nav": {
     "pages": "自定义页面",
+    "links": "链接",
     "dashboard": "仪表盘",
     "content": "内容管理",
     "articles": "文章管理",

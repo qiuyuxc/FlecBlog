@@ -2,7 +2,15 @@
 definePageMeta({ showSidebar: false });
 const route = useRoute();
 const { origin } = useRequestURL();
+const { apiUrl } = useRuntimeConfig().public;
 const destination = computed(() => externalDestination(route.query.url, origin));
+const confirmUrl = computed(() => {
+  const { url, link } = route.query;
+  if (typeof url === 'string' && typeof link === 'string' && /^\d+$/.test(link)) {
+    return `${apiUrl.replace(/\/+$/, '')}/links/${link}/redirect?target_url=${encodeURIComponent(url)}`;
+  }
+  return destination.value?.href;
+});
 useSeoMeta({ title: $t('outbound.title'), robots: 'noindex, nofollow', referrer: 'no-referrer' });
 </script>
 
@@ -13,7 +21,7 @@ useSeoMeta({ title: $t('outbound.title'), robots: 'noindex, nofollow', referrer:
     <template v-if="destination">
       <strong>{{ destination.host }}</strong>
       <p dir="ltr">{{ destination.href }}</p>
-      <a id="outbound-confirm" :href="destination.href" rel="noopener noreferrer nofollow">{{
+      <a id="outbound-confirm" :href="confirmUrl" rel="noopener noreferrer nofollow">{{
         $t('outbound.continue')
       }}</a>
     </template>

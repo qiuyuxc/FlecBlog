@@ -1,9 +1,8 @@
 <script lang="ts" setup>
 definePageMeta({});
 
-const route = useRoute();
 const router = useRouter();
-const slug = () => route.params.slug as string;
+const slug = useTaxonomySlug('tag');
 
 // SSR 获取标签详情 + 该标签下文章列表
 const { data: tag, error } = useTag(slug);

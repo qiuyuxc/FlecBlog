@@ -2,11 +2,11 @@ package v1
 
 import (
 	"strconv"
+	"strings"
 
 	"flec_blog/internal/dto"
 	"flec_blog/internal/model"
 	"flec_blog/internal/service"
-	"flec_blog/pkg/errcode"
 	"flec_blog/pkg/response"
 
 	"github.com/gin-gonic/gin"
@@ -66,9 +66,9 @@ func (c *CategoryController) ListForWeb(ctx *gin.Context) {
 //	@Failure		404		{object}	response.Response
 //	@Router			/categories/{slug} [get]
 func (c *CategoryController) GetBySlug(ctx *gin.Context) {
-	slug := ctx.Param("slug")
+	slug := strings.TrimPrefix(ctx.Param("slug"), "/")
 	if slug == "" {
-		response.Error(ctx, errcode.SlugRequired)
+		c.ListForWeb(ctx)
 		return
 	}
 
