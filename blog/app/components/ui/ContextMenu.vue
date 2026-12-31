@@ -11,7 +11,7 @@ interface MenuItem {
 
 const router = useRouter();
 const toast = useToast();
-const { toggleTheme } = useDarkMode();
+const { toggleTheme, themeLabel, themeIcon } = useDarkMode();
 
 // ========== 状态管理 ==========
 const isVisible = ref(false);
@@ -171,8 +171,8 @@ const jumpItems = [
   { id: 'category', label: $t('nav.categories'), icon: 'ri-book-shelf-line', route: '/categories' },
 ];
 
-const toolItems = [
-  { id: 'theme', label: $t('nav.dayNight'), icon: 'ri-contrast-2-line', action: toggleTheme },
+const toolItems = computed(() => [
+  { id: 'theme', label: themeLabel.value, icon: themeIcon.value, action: toggleTheme },
   {
     id: 'share',
     label: $t('nav.sharePage'),
@@ -185,7 +185,7 @@ const toolItems = [
     icon: 'ri-copyright-line',
     route: '/copyright',
   },
-];
+]);
 
 // ========== 动态菜单 ==========
 // 链接菜单
@@ -197,7 +197,12 @@ const linkItems = computed(() => {
       id: 'open',
       label: $t('nav.newTab'),
       icon: 'ri-external-link-line',
-      action: () => open(url, '_blank'),
+      action: () =>
+        open(
+          externalDestination(url, location.origin) ? outboundPath(url) : url,
+          '_blank',
+          'noopener'
+        ),
     },
     {
       id: 'copy',
@@ -306,7 +311,11 @@ const textItems = computed(() => {
     label: $t('nav.bingSearch'),
     icon: 'ri-search-line',
     action: () => {
-      window.open(`https://www.bing.com/search?q=${encodeURIComponent(text!)}`, '_blank');
+      window.open(
+        outboundPath(`https://www.bing.com/search?q=${encodeURIComponent(text!)}`),
+        '_blank',
+        'noopener'
+      );
       return Promise.resolve();
     },
   });

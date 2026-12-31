@@ -25,10 +25,17 @@
       </div>
 
       <!-- 主题切换按钮 -->
-      <div class="float-button theme-toggle" :title="$t('nav.themeToggle')" @click="toggleTheme">
+      <button
+        class="float-button theme-toggle"
+        data-allow-mismatch="attribute"
+        :title="themeLabel"
+        :aria-label="themeLabel"
+        @click="toggleTheme"
+      >
+        <i class="ri-contrast-2-line theme-icon-auto" />
         <i class="ri-moon-line theme-icon-moon" />
         <i class="ri-sun-line theme-icon-sun" />
-      </div>
+      </button>
 
       <!-- 阅读模式按钮（仅文章页显示） -->
       <div
@@ -101,7 +108,7 @@ const isReadingMode = ref(false);
 const showMobileToc = ref(false);
 
 const isArticlePage = computed(() => route.name === 'posts-slug');
-const { toggleTheme } = useDarkMode();
+const { toggleTheme, themeLabel } = useDarkMode();
 
 const { enabled, state, toggle, pause } = useGlobalMusic();
 usePlaybackSlot(GLOBAL_PLAYBACK_SLOT, () => pause());
@@ -213,6 +220,7 @@ onUnmounted(() => {
   &.theme-toggle {
     position: relative;
 
+    .theme-icon-auto,
     .theme-icon-moon,
     .theme-icon-sun {
       position: absolute;

@@ -166,7 +166,7 @@ func (r *CommentRepository) Get(ctx context.Context, id uint) (*model.Comment, e
 func (r *CommentRepository) ExistsByContentURL(url string) (bool, error) {
 	var count int64
 	err := r.db.Unscoped().Model(&model.Comment{}).
-		Where("status = ? AND content LIKE ?", 1, "%"+url+"%").
+		Where("strpos(content, ?) > 0", url).
 		Count(&count).Error
 	return count > 0, err
 }

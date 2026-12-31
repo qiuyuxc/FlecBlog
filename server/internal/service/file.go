@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"strings"
 	"time"
 
 	"flec_blog/internal/dto"
@@ -14,84 +15,10 @@ import (
 	"flec_blog/pkg/utils"
 )
 
-var reconciledSettingImageKeys = []string{
-	KeyBasicAuthorAvatar,
-	KeyBasicFavicon,
-	KeyAdminFavicon,
-}
-
-// FileUsageChecker 文件引用检查器
-type FileUsageChecker struct {
-	articleRepo  *repository.ArticleRepository
-	friendRepo   *repository.FriendRepository
-	momentRepo   *repository.MomentRepository
-	settingRepo  *repository.SettingRepository
-	userRepo     *repository.UserRepository
-	themeRepo    *repository.ThemeRepository
-	feedbackRepo *repository.FeedbackRepository
-	commentRepo  *repository.CommentRepository
-}
-
-// NewFileUsageChecker 创建文件引用检查器
-func NewFileUsageChecker(
-	articleRepo *repository.ArticleRepository,
-	friendRepo *repository.FriendRepository,
-	momentRepo *repository.MomentRepository,
-	settingRepo *repository.SettingRepository,
-	userRepo *repository.UserRepository,
-	themeRepo *repository.ThemeRepository,
-	feedbackRepo *repository.FeedbackRepository,
-	commentRepo *repository.CommentRepository,
-) *FileUsageChecker {
-	return &FileUsageChecker{
-		articleRepo:  articleRepo,
-		friendRepo:   friendRepo,
-		momentRepo:   momentRepo,
-		settingRepo:  settingRepo,
-		userRepo:     userRepo,
-		themeRepo:    themeRepo,
-		feedbackRepo: feedbackRepo,
-		commentRepo:  commentRepo,
-	}
-}
-
-// IsActuallyUsed 检查文件是否仍被业务引用
-func (c *FileUsageChecker) IsActuallyUsed(fileURL string) (bool, string, error) {
-	checks := []struct {
-		name string
-		fn   func(string) (bool, error)
-	}{
-		{name: "文章封面", fn: c.articleRepo.ExistsByCover},
-		{name: "文章正文", fn: c.articleRepo.ExistsByContentURL},
-		{name: "友链图片", fn: c.friendRepo.ExistsByAvatarOrScreenshot},
-		{name: "动态内容", fn: c.momentRepo.ExistsByContentURL},
-		{name: "设置图片", fn: func(url string) (bool, error) {
-			return c.settingRepo.ExistsByValueAndKeys(url, reconciledSettingImageKeys)
-		}},
-		{name: "主题相关", fn: c.themeRepo.ExistsByFileURL},
-		{name: "用户头像", fn: c.userRepo.ExistsByAvatar},
-		{name: "反馈附件", fn: c.feedbackRepo.ExistsByAttachmentURL},
-		{name: "评论内容", fn: c.commentRepo.ExistsByContentURL},
-	}
-
-	for _, check := range checks {
-		used, err := check.fn(fileURL)
-		if err != nil {
-			return false, "", err
-		}
-		if used {
-			return true, check.name, nil
-		}
-	}
-
-	return false, "", nil
-}
-
 // FileService 文件服务
 type FileService struct {
 	fileRepo      *repository.FileRepository
 	uploadManager *upload.Manager
-	usageChecker  *FileUsageChecker
 }
 
 // NewFileService 创建文件服务
@@ -100,11 +27,6 @@ func NewFileService(fileRepo *repository.FileRepository, uploadManager *upload.M
 		fileRepo:      fileRepo,
 		uploadManager: uploadManager,
 	}
-}
-
-// SetUsageChecker 设置文件引用检查器
-func (s *FileService) SetUsageChecker(checker *FileUsageChecker) {
-	s.usageChecker = checker
 }
 
 // ============ 通用服务 ============
@@ -204,6 +126,9 @@ func (s *FileService) UploadForWeb(req *upload.Request, host string) (*dto.FileU
 
 // Upload 文件上传
 func (s *FileService) Upload(req *upload.Request, host string) (*dto.FileResponse, error) {
+	if req.UploadType == "generic" || req.UploadType == "article_attachment" {
+		upload.NormalizeAttachment(req.File)
+	}
 	// 调用通用上传方法（传递 host）
 	file, err := s.handleUpload(req, host)
 	if err != nil {
@@ -302,7 +227,10 @@ func (s *FileService) handleUpload(req *upload.Request, host string) (*model.Fil
 
 	// 创建文件记录
 	file := s.createFileFromUploadInfo(result.FileInfo)
-	file.Status = 0 // 默认未使用
+	// 独立下载附件可能只有站外引用，保留到管理员手动删除。
+	if req.SkipSizeValidation && req.UploadType == "generic" && !strings.HasPrefix(file.FileType, "image/") {
+		file.Status = 1
+	}
 
 	if err := s.fileRepo.Create(file); err != nil {
 		_ = s.uploadManager.DeleteFile(upload.DeleteTarget{
@@ -337,71 +265,47 @@ func (s *FileService) createFileFromUploadInfo(info *upload.FileInfo) *model.Fil
 	}
 }
 
-// ============ 定时任务方法 ============
+type CleanupResult struct {
+	Deleted int `json:"deleted"`
+	Skipped int `json:"skipped"`
+	Failed  int `json:"failed"`
+}
 
-// DeleteUnusedFiles 删除未使用文件，先纠正误标，再清理超过15天仍未使用的文件
+// DeleteUnusedFiles 定时纠正误标，清理超过 15 天的未引用文件。
 func (s *FileService) DeleteUnusedFiles() error {
-	if s.usageChecker == nil {
-		return nil
-	}
+	_, err := s.cleanUnused(context.Background(), false, time.Now().AddDate(0, 0, -15))
+	return err
+}
 
-	files, err := s.fileRepo.GetByStatus(0)
+func (s *FileService) DeleteUnusedImages(ctx context.Context) (CleanupResult, error) {
+	return s.cleanUnused(ctx, true, time.Now())
+}
+
+func (s *FileService) cleanUnused(ctx context.Context, imagesOnly bool, before time.Time) (CleanupResult, error) {
+	var result CleanupResult
+	ids, err := s.fileRepo.UnusedIDs(ctx, imagesOnly)
 	if err != nil {
-		return fmt.Errorf("获取未使用文件失败: %w", err)
+		return result, err
 	}
-
-	if len(files) == 0 {
-		return nil
+	remove := func(file model.File) error {
+		return s.uploadManager.DeleteFile(upload.DeleteTarget{
+			FilePath: file.FilePath, StorageType: file.StorageType, FileURL: file.FileURL,
+		})
 	}
-
-	deleteBefore := time.Now().AddDate(0, 0, -15)
-	usedURLs := make([]string, 0)
-	deletableFiles := make([]model.File, 0)
-
-	for _, file := range files {
-		used, source, err := s.usageChecker.IsActuallyUsed(file.FileURL)
-		if err != nil {
-			slog.Warn("检查文件引用失败", slog.String("url", file.FileURL), slog.Any("err", err))
-			continue
+	for _, id := range ids {
+		if err := ctx.Err(); err != nil {
+			return result, err
 		}
-		if used {
-			usedURLs = append(usedURLs, file.FileURL)
-			slog.Info("文件引用自检纠正成功",
-				slog.String("url", file.FileURL),
-				slog.String("source", source),
-			)
-			continue
-		}
-
-		if file.CreatedAt.Before(deleteBefore) {
-			deletableFiles = append(deletableFiles, file)
+		deleted, err := s.fileRepo.CleanUnused(ctx, id, before, remove)
+		switch {
+		case err != nil:
+			result.Failed++
+			slog.WarnContext(ctx, "清理未使用文件失败", slog.Uint64("id", uint64(id)), slog.Any("err", err))
+		case deleted:
+			result.Deleted++
+		default:
+			result.Skipped++
 		}
 	}
-
-	if err := s.fileRepo.UpdateFileStatusByUrls(usedURLs, 1); err != nil {
-		return fmt.Errorf("批量纠正文件状态失败: %w", err)
-	}
-
-	deletedIDs := make([]uint, 0, len(deletableFiles))
-	for _, file := range deletableFiles {
-		if err := s.uploadManager.DeleteFile(upload.DeleteTarget{
-			FilePath:    file.FilePath,
-			StorageType: file.StorageType,
-			FileURL:     file.FileURL,
-		}); err != nil {
-			slog.Warn("删除未使用文件失败",
-				slog.String("path", file.FilePath),
-				slog.String("storage", file.StorageType),
-				slog.Any("err", err),
-			)
-			continue
-		}
-		deletedIDs = append(deletedIDs, file.ID)
-	}
-
-	if err := s.fileRepo.DeleteByIDs(deletedIDs); err != nil {
-		return fmt.Errorf("删除文件记录失败: %w", err)
-	}
-
-	return nil
+	return result, nil
 }

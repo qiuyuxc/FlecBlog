@@ -73,7 +73,7 @@ func (r *FeedbackRepository) List(
 // ExistsByAttachmentURL 检查是否有反馈附件引用该文件
 func (r *FeedbackRepository) ExistsByAttachmentURL(url string) (bool, error) {
 	var count int64
-	err := r.db.Model(&model.Feedback{}).Where("form_content LIKE ?", "%"+url+"%").Count(&count).Error
+	err := r.db.Model(&model.Feedback{}).Where("strpos(form_content, ?) > 0", url).Count(&count).Error
 	return count > 0, err
 }
 

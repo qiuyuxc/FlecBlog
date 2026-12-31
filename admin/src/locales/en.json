@@ -1,4 +1,47 @@
 {
+  "oidc": {
+    "invalidRedirect": "Use an absolute HTTPS redirect URI or HTTP on loopback for local testing.",
+    "secretOnce": "Save the client secret now. It is displayed only once.",
+    "revokeConfirm": "Revoke “{name}” and invalidate its codes and access tokens now?",
+    "revoke": "Revoke",
+    "redirect": "Redirect URI",
+    "name": "App name",
+    "create": "Register app",
+    "clients": "Registered apps",
+    "discovery": "Discovery URL",
+    "enable": "Enable provider",
+    "provider": "This site as an OIDC provider"
+  },
+  "captcha": {
+    "endpoint": "Cap URL with site key",
+    "prefix": "Prefix",
+    "region": "Region",
+    "hint": "Covers password sign-in on both sites, registration, reset emails and guest comments. Register the API domain with the provider.",
+    "geetest": "GeeTest 4.0",
+    "aliyun": "Alibaba Cloud CAPTCHA 2.0",
+    "off": "Off",
+    "provider": "Provider",
+    "title": "Human verification",
+    "invalidConfig": "Complete all fields for the selected provider.",
+    "cancelled": "Verification cancelled or timed out",
+    "required": "Complete the verification to continue"
+  },
+  "page": {
+    "invalidPath": "Invalid or reserved path.",
+    "duplicate": "This path is already in use.",
+    "confirmDelete": "Delete “{title}” and its visitor count?",
+    "import": "Import HTML file",
+    "actions": "Actions",
+    "save": "Save",
+    "delete": "Delete",
+    "edit": "Edit",
+    "create": "New page",
+    "updated": "Last updated",
+    "enabled": "Enabled",
+    "visitors": "Visitors",
+    "path": "Path",
+    "title": "Page title"
+  },
   "error": {
     "accountDisabled": "This account has been disabled. Please contact the administrator",
     "adminOperationForbidden": "You are not allowed to perform this operation on the account",
@@ -127,6 +170,7 @@
     "closeDirtyTabConfirm": "Closing will discard all unsaved changes"
   },
   "nav": {
+    "pages": "Custom pages",
     "dashboard": "Dashboard",
     "content": "Content",
     "articles": "Articles",
@@ -347,6 +391,15 @@
     "replyTo": "Reply to"
   },
   "file": {
+    "cleanResult": "Deleted {deleted}, skipped {skipped}, failed {failed}",
+    "cleanConfirm": "Permanently delete all unused images with no site references, including recent uploads?",
+    "cleanImages": "Clean unused images",
+    "uploadCount": "Uploaded {count} files",
+    "uploadFiles": "Upload files",
+    "other": "Other files",
+    "apk": "Android APK",
+    "archive": "Archives",
+    "text": "Text & config",
     "pageTitle": "File Management",
     "allTypes": "All types",
     "image": "Image",
@@ -397,7 +450,7 @@
       "owner_avatar": "Owner avatar",
       "theme_image": "Theme image",
       "menu_icon": "Menu icon",
-      "generic": "Image"
+      "generic": "General file"
     },
     "groupArticle": "Articles",
     "groupMoment": "Moments",
@@ -918,6 +971,7 @@
     "loadFailed": "Failed to load"
   },
   "theme": {
+    "clearSection": "Clear section",
     "title": "Theme Settings",
     "saveConfig": "Save Settings",
     "superAdminOnly": "Only super administrators can modify theme settings",
@@ -987,6 +1041,9 @@
     }
   },
   "setting": {
+    "kumaUrl": "Uptime Kuma",
+    "commentLoginHint": "When off, guests can comment with a name and email. Website is optional.",
+    "commentLogin": "Require sign-in to comment",
     "title": "System Settings",
     "saveConfig": "Save Configuration",
     "tabBasic": "Basic",

@@ -1,14 +1,55 @@
-name: Release
+name: Release to GHCR
 
 on:
   push:
-    tags: ["v*"]
+    tags: ["v[0-9]*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
+  metadata:
+    runs-on: ubuntu-latest
+    outputs:
+      registry: ${{ steps.version.outputs.registry }}
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: 确定镜像命名空间和版本
+        id: version
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            version=${GITHUB_REF_NAME#v}
+          else
+            version=$(jq -er '.version' blog/package.json)
+            if [[ "$GITHUB_REF_NAME" != "$DEFAULT_BRANCH" ]]; then
+              version="${version}-dev.${GITHUB_SHA:0:7}"
+            fi
+          fi
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]]; then
+            echo "::error::版本号格式应为 v1.5.0 或 v1.5.0-rc.1"
+            exit 1
+          fi
+          prerelease=false
+          if [[ "$version" == *-* ]]; then prerelease=true; fi
+          {
+            echo "registry=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+            echo "version=$version"
+            echo "prerelease=$prerelease"
+          } >> "$GITHUB_OUTPUT"
+
   build:
+    needs: metadata
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       packages: write
+    env:
+      APP_VERSION: ${{ needs.metadata.outputs.version }}
 
     strategy:
       matrix:
@@ -29,29 +70,6 @@ jobs:
 
     steps:
       - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-
-      - name: 登录 Docker Hub
-        uses: docker/login-action@v4
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - name: 生成标签
-        id: tags
-        run: |
-          IMAGE="${{ secrets.DOCKERHUB_USERNAME }}/${{ matrix.image_name }}"
-          VERSION=${GITHUB_REF#refs/tags/v}
-          if [[ "$VERSION" =~ (alpha|beta|rc|pre) ]]; then
-            echo "tags=${IMAGE}:${VERSION}" >> $GITHUB_OUTPUT
-            echo "is_prerelease=true" >> $GITHUB_OUTPUT
-            echo "📦 检测到预发布版本: v${VERSION} (不打 latest 标签)"
-          else
-            echo "tags=${IMAGE}:${VERSION},${IMAGE}:latest" >> $GITHUB_OUTPUT
-            echo "is_prerelease=false" >> $GITHUB_OUTPUT
-            echo "🚀 正式版本: v${VERSION} (打 latest 标签)"
-          fi
 
       - name: 设置 Node.js
         if: matrix.target != 'server'
@@ -64,21 +82,19 @@ jobs:
       - name: 构建前端项目
         if: matrix.target != 'server'
         working-directory: ${{ matrix.context }}
+        env:
+          FLECBLOG_VERSION: ${{ env.APP_VERSION }}
         run: |
           npm ci
-          if [ "${{ matrix.target }}" = "blog" ]; then
-            NUXT_PUBLIC_API_URL= npm run build
-          else
-            npm run build
-          fi
+          npm run build
 
       - name: 打包前端静态产物
         if: matrix.target != 'server'
         run: |
           PKG_DIR="${{ matrix.target }}-pkg"
-          mkdir -p ${PKG_DIR}
-          cp -r ${{ matrix.context }}/${{ matrix.output_dir }} ${PKG_DIR}/
-          tar -czf ${{ matrix.image_name }}.tar.gz -C ${PKG_DIR} .
+          mkdir -p "$PKG_DIR"
+          cp -r "${{ matrix.context }}/${{ matrix.output_dir }}" "$PKG_DIR/"
+          tar -czf "${{ matrix.image_name }}.tar.gz" -C "$PKG_DIR" .
 
       - name: 上传前端构建产物
         if: matrix.target != 'server'
@@ -99,40 +115,53 @@ jobs:
         if: matrix.target == 'server'
         working-directory: server
         run: |
-          VERSION=${GITHUB_REF#refs/tags/v}
           mkdir -p dist
+          for arch in amd64 arm64; do
+            pkg_dir="$RUNNER_TEMP/linux_$arch"
+            mkdir -p "$pkg_dir"
+            GOOS=linux GOARCH="$arch" CGO_ENABLED=0 go build \
+              -ldflags="-s -w -X flec_blog/internal/service.AppVersion=$APP_VERSION" \
+              -o "$pkg_dir/flec-server" ./cmd
+            cp -r templates .env.example "$pkg_dir/"
+            echo "请将 .env.example 复制为 .env 并配置相关参数" > "$pkg_dir/README.txt"
+            tar -czf "dist/flec-server_linux_$arch.tar.gz" -C "$RUNNER_TEMP" "linux_$arch"
+          done
 
-          prepare_package() {
-            local pkg_dir=$1
-            mkdir -p ${pkg_dir}
-            cp -r templates ${pkg_dir}/
-            cp .env.example ${pkg_dir}/.env.example
-            echo "请将 .env.example 复制为 .env 并配置相关参数" > ${pkg_dir}/README.txt
-          }
+      - uses: docker/setup-qemu-action@v4
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@v4
 
-          PANEL_KEY="${{ secrets.PANEL_API_KEY }}"
+      - name: 登录 GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
-          GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="-s -w -X 'flec_blog/internal/service.AppVersion=${VERSION}' -X 'flec_blog/pkg/panel.apiKey=${PANEL_KEY}'" -o flec-server ./cmd/main.go
-          prepare_package "dist/linux_amd64"
-          mv flec-server dist/linux_amd64/
-          tar -czf dist/flec-server_linux_amd64.tar.gz -C dist linux_amd64
-          rm -rf dist/linux_amd64
+      - name: 生成镜像标签
+        id: image
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ needs.metadata.outputs.registry }}/${{ matrix.image_name }}
+          tags: |
+            type=raw,value=${{ env.APP_VERSION }}
+            type=raw,value=latest,enable=${{ needs.metadata.outputs.prerelease == 'false' }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ env.APP_VERSION }}
 
-          GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -ldflags="-s -w -X 'flec_blog/internal/service.AppVersion=${VERSION}' -X 'flec_blog/pkg/panel.apiKey=${PANEL_KEY}'" -o flec-server ./cmd/main.go
-          prepare_package "dist/linux_arm64"
-          mv flec-server dist/linux_arm64/
-          tar -czf dist/flec-server_linux_arm64.tar.gz -C dist linux_arm64
-          rm -rf dist/linux_arm64
-
-      - name: 构建并推送 Docker 镜像
+      - name: 构建并推送 GHCR 镜像
         uses: docker/build-push-action@v7
         with:
           context: ${{ matrix.context }}
+          platforms: linux/amd64,linux/arm64
           push: true
-          tags: ${{ steps.tags.outputs.tags }}
-          build-args: |
-            APP_VERSION=${{ github.ref_name }}
-            PANEL_API_KEY=${{ secrets.PANEL_API_KEY }}
+          tags: ${{ steps.image.outputs.tags }}
+          labels: ${{ steps.image.outputs.labels }}
+          build-args: APP_VERSION=${{ env.APP_VERSION }}
+          cache-from: type=gha,scope=${{ matrix.image_name }}
+          cache-to: type=gha,scope=${{ matrix.image_name }},mode=max
 
       - name: 上传 Server 构建产物
         if: matrix.target == 'server'
@@ -143,7 +172,8 @@ jobs:
           retention-days: 1
 
   release:
-    needs: [build]
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [metadata, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -159,24 +189,16 @@ jobs:
           name: server-dist
           path: server/dist/
 
-
       - name: 生成 Changelog
-        id: changelog
+        env:
+          VERSION: ${{ needs.metadata.outputs.version }}
+          REGISTRY: ${{ needs.metadata.outputs.registry }}
+          IS_PRERELEASE: ${{ needs.metadata.outputs.prerelease }}
         run: |
-          VERSION=${GITHUB_REF#refs/tags/v}
-
-          if [[ "$VERSION" =~ (alpha|beta|rc|pre) ]]; then
-            IS_PRERELEASE="true"
-          else
-            IS_PRERELEASE="false"
-          fi
-
           if [ "$IS_PRERELEASE" = "true" ]; then
             PREV_TAG=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || echo "")
           else
-            PREV_TAG=$(git describe --tags --abbrev=0 \
-              --exclude='*-alpha*' --exclude='*-beta*' \
-              --exclude='*-rc*' --exclude='*-pre*' HEAD^ 2>/dev/null || echo "")
+            PREV_TAG=$(git describe --tags --abbrev=0 --exclude='*-*' HEAD^ 2>/dev/null || echo "")
           fi
 
           if [ -n "$PREV_TAG" ]; then
@@ -200,21 +222,18 @@ jobs:
           ### 📝 更新内容
           ${COMMITS}
 
-          ### 📦 Docker 镜像
-          - 管理端: \`${{ secrets.DOCKERHUB_USERNAME }}/flec-admin:${VERSION}\`
-          - 博客端: \`${{ secrets.DOCKERHUB_USERNAME }}/flec-blog:${VERSION}\`
-          - 服务端: \`${{ secrets.DOCKERHUB_USERNAME }}/flec-server:${VERSION}\`
+          ### 📦 GHCR 镜像
+          - 管理端 \`${REGISTRY}/flec-admin:${VERSION}\`
+          - 博客端 \`${REGISTRY}/flec-blog:${VERSION}\`
+          - 服务端 \`${REGISTRY}/flec-server:${VERSION}\`
           EOF
-
-          echo "version=${VERSION}" >> $GITHUB_OUTPUT
-          echo "is_prerelease=${IS_PRERELEASE}" >> $GITHUB_OUTPUT
 
       - name: 创建 GitHub Release
         uses: softprops/action-gh-release@v3
         with:
           body_path: release_notes.md
           draft: false
-          prerelease: ${{ steps.changelog.outputs.is_prerelease == 'true' }}
+          prerelease: ${{ needs.metadata.outputs.prerelease == 'true' }}
           generate_release_notes: false
           files: |
             server/dist/*.tar.gz

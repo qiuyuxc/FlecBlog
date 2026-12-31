@@ -26,6 +26,10 @@ func NewStatsService(statsRepo *repository.StatsRepository, conf *config.Config)
 
 // ============ 通用服务 ============
 
+func (s *StatsService) RecordPageVisitor(id uint, ip, userAgent string) error {
+	return s.statsRepo.RecordPageVisitor(id, s.generateVisitorID(ip, userAgent))
+}
+
 // RecordVisit 记录访问
 func (s *StatsService) RecordVisit(ip, pageURL, userAgent, referer string, articleID *uint) error {
 	// 生成访客唯一标识

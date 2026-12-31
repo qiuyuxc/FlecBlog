@@ -1,4 +1,41 @@
 {
+  "oidc": {
+    "deny": "拒绝",
+    "allow": "同意并登录",
+    "account": "当前账号为 {name}",
+    "email": "读取邮箱地址",
+    "profile": "读取昵称和头像",
+    "openid": "使用本站账号标识登录",
+    "invalid": "授权请求无效或本站暂未开放授权登录。",
+    "title": "授权登录"
+  },
+  "captcha": {
+    "cancelled": "人机验证已取消或超时",
+    "required": "请先完成人机验证"
+  },
+  "status": {
+    "updated": "更新于",
+    "checked": "上次检测",
+    "uptime": "24 小时可用率",
+    "unknown": "未知",
+    "maintenance": "维护中",
+    "pending": "检测中",
+    "down": "故障",
+    "up": "正常",
+    "online": "正常运行",
+    "empty": "暂无公开监测项目",
+    "unavailable": "暂时无法读取监控数据，请稍后重试。",
+    "refresh": "刷新",
+    "history": "最近的监测记录",
+    "description": "服务可用率与近期监测记录",
+    "title": "服务状态"
+  },
+  "outbound": {
+    "home": "返回首页",
+    "invalid": "链接无效",
+    "continue": "继续访问",
+    "title": "即将离开本站"
+  },
   "about": {
     "aboutSite": "关于本站的介绍",
     "account": "账号",
@@ -448,13 +485,14 @@
       },
       "s3": {
         "t1": "存储的数据",
-        "t2": "：选择的深色 / 浅色模式",
+        "t2": "记录你选择的自动、日间或夜间模式",
         "t3": "：登录后的访问令牌，有效期 1 小时",
         "t4": "：未登录时评论填写的昵称、邮箱、网址",
         "t5": "：尚未提交的评论草稿，避免刷新页面丢失",
         "t6": "：播放器的音量、进度、播放顺序等状态",
         "t7": "：跳过绑定邮箱提醒的时间",
         "t8": "：功能提示是否已经展示过",
+        "announcement": "记录你已关闭的首页公告",
         "t9": "此外，页面跳转时会用 SessionStorage 临时记录滚动位置，用于返回列表时恢复浏览进度，关闭标签页即失效。"
       },
       "s4": {
@@ -953,7 +991,7 @@
     "pleaseEnter": "请输入",
     "reEnterPassword": "请再次输入密码",
     "fieldRequired": "此项为必填",
-    "siteAvatarRequired": "网站头像/Logo *",
+    "siteAvatar": "网站头像/Logo",
     "siteDescriptionRequired": "网站描述 *",
     "siteNameRequired": "网站名称 *",
     "websiteRequired": "网站地址 *"
@@ -1053,6 +1091,10 @@
     "videoType": "视频动态"
   },
   "nav": {
+    "themeMode": "当前为{current}模式，点击切换至{next}",
+    "light": "日间",
+    "dark": "夜间",
+    "auto": "自动",
     "announcement": "公告",
     "archive": "归档",
     "articleToc": "文章目录",

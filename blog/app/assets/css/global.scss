@@ -50,19 +50,13 @@ html {
   cursor: pointer;
 }
 
-// 主题切换按钮图标控制
-.theme-toggle .theme-icon-moon {
-  opacity: 1;
-}
-
-.theme-toggle .theme-icon-sun {
+// 图标表示用户选择的模式，自动模式的实际明暗由 data-theme 决定。
+.theme-toggle :is(.theme-icon-auto, .theme-icon-moon, .theme-icon-sun) {
   opacity: 0;
 }
 
-html[data-theme='dark'] .theme-toggle .theme-icon-moon {
-  opacity: 0;
-}
-
-html[data-theme='dark'] .theme-toggle .theme-icon-sun {
+html[data-theme-mode='auto'] .theme-toggle .theme-icon-auto,
+html[data-theme-mode='dark'] .theme-toggle .theme-icon-moon,
+html[data-theme-mode='light'] .theme-toggle .theme-icon-sun {
   opacity: 1;
 }

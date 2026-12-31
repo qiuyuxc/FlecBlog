@@ -27,10 +27,12 @@
           clearable
           style="width: 100%"
         >
-          <el-option :label="t('file.image')" value="image" />
-          <el-option :label="t('file.video')" value="video" />
-          <el-option :label="t('file.audio')" value="audio" />
-          <el-option :label="t('file.document')" value="application" />
+          <el-option
+            v-for="category in fileCategories"
+            :key="category"
+            :label="t(`file.${category}`)"
+            :value="category"
+          />
         </el-select>
       </el-form-item>
     </el-col>
@@ -57,6 +59,7 @@
           clearable
           style="width: 100%"
         >
+          <el-option :label="t('file.usage.generic')" value="generic" />
           <el-option-group :label="t('file.groupArticle')">
             <el-option :label="t('file.usage.article_cover')" value="article_cover" />
             <el-option :label="t('file.usage.article_image')" value="article_image" />
@@ -128,6 +131,7 @@ import { Search } from '@element-plus/icons-vue';
 import FilterPanel from '@/components/common/FilterPanel.vue';
 import type { FileListQuery } from '@/types/file';
 import { t } from '@/utils/i18n';
+import { fileCategories } from '@/types/file';
 
 /**
  * 防抖函数
@@ -186,7 +190,7 @@ watch(
 );
 
 const debouncedSearch = debounce(() => {
-  emit('update:modelValue', { ...filterForm.value });
+  emit('update:modelValue', { ...filterForm.value, page: 1 });
   emit('search');
 }, 500);
 
@@ -237,11 +241,9 @@ const handleReset = () => {
   dateRange.value = null;
   sizeRange.value = null;
 
-  const page = filterForm.value.page;
-  const pageSize = filterForm.value.page_size;
-  filterForm.value = { page, page_size: pageSize };
+  filterForm.value = { page: 1, page_size: filterForm.value.page_size };
 
-  emit('update:modelValue', { ...filterForm.value });
+  emit('update:modelValue', { ...filterForm.value, page: 1 });
   emit('search');
 
   setTimeout(() => {

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>人机验证</title>
+    <style>
+      :root { color-scheme: light dark; font: 16px system-ui, sans-serif; }
+      body { margin: 0; display: grid; place-items: center; min-height: 100vh; background: #10182880; }
+      main { padding: 18px; width: min(360px, 100vw - 54px); border-radius: 14px; background: Canvas; color: CanvasText; }
+      header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+      button { font: inherit; color: inherit; background: transparent; border: 0; cursor: pointer; }
+      #cancel { font-size: 24px; }
+      #retry { text-decoration: underline; }
+      #start { width: 100%; padding: 12px; color: white; background: #287bbd; border-radius: 7px; }
+      #widget { display: grid; place-items: center; min-height: 60px; }
+    </style>
+  </head>
+  <body>
+    <main role="dialog" aria-labelledby="title">
+      <header><strong id="title"></strong><button id="cancel" type="button">×</button></header>
+      <div id="widget"></div>
+      <button id="start" type="button" hidden></button>
+      <button id="retry" type="button" hidden></button>
+    </main>
+    <script>
+      const config = {{ . }};
+      const params = new URLSearchParams(location.search);
+      const parentOrigin = new URL(params.get('origin') || location.origin).origin;
+      const lang = params.get('lang');
+      const [label, retryLabel, cancelLabel] = ({
+        en: ['Human verification', 'Verification failed. Try again', 'Close'],
+        ja: ['人間による確認', '確認に失敗しました。再試行', '閉じる'],
+        'zh-TW': ['人機驗證', '驗證失敗，點擊重試', '關閉'],
+      })[lang] || ['人机验证', '验证失败，点击重试', '关闭'];
+      const cancel = document.getElementById('cancel');
+      const retry = document.getElementById('retry');
+      const start = document.getElementById('start');
+      const widget = document.getElementById('widget');
+      document.getElementById('title').textContent = label;
+      retry.textContent = retryLabel;
+      retry.onclick = () => location.reload();
+      cancel.ariaLabel = cancelLabel;
+      const finish = ticket => parent.postMessage({ type: 'flec-captcha', ticket }, parentOrigin);
+      cancel.onclick = () => finish(null);
+      document.addEventListener('keydown', event => { if (event.key === 'Escape') finish(null); });
+      const failed = () => { retry.hidden = false; start.hidden = true; };
+      let verifying = false;
+      async function verify(proof) {
+        if (verifying) return false;
+        verifying = true;
+        try {
+          const response = await fetch('./verify', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(proof), credentials: 'omit', signal: AbortSignal.timeout(12000),
+          });
+          const { data } = await response.json();
+          if (!response.ok || !data?.ticket) throw new Error();
+          finish(data.ticket);
+          return true;
+        } catch {
+          failed();
+          return false;
+        } finally { verifying = false; }
+      }
+      function load(src, init) {
+        const script = document.createElement('script');
+        script.src = src;
+        script.onerror = failed;
+        script.onload = () => { try { init(); } catch { failed(); } };
+        document.head.appendChild(script);
+      }
+      if (config.provider === 'cap') {
+        const cap = document.createElement('cap-widget');
+        cap.setAttribute('data-cap-api-endpoint', config.endpoint);
+        cap.addEventListener('solve', event => verify({ token: event.detail.token }));
+        cap.addEventListener('error', failed);
+        widget.appendChild(cap);
+        load('https://cdn.jsdelivr.net/npm/cap-widget@0.1.71', () => {});
+      } else if (config.provider === 'geetest') {
+        load('https://static.geetest.com/v4/gt4.js', () => {
+          initGeetest4({ captchaId: config.captchaId, product: 'popup', protocol: 'https://' }, instance => {
+            instance.appendTo('#widget');
+            instance.onError(failed);
+            instance.onSuccess(() => verify(instance.getValidate()));
+          });
+        });
+      } else if (config.provider === 'aliyun') {
+        window.AliyunCaptchaConfig = { region: config.region, prefix: config.prefix };
+        load('https://o.alicdn.com/captcha-frontend/aliyunCaptcha/AliyunCaptcha.js', () => {
+          start.textContent = ({ en: 'Verify', ja: '認証を開始', 'zh-TW': '開始驗證' })[lang] || '开始验证';
+          initAliyunCaptcha({
+            SceneId: config.scene, mode: 'popup', element: '#widget', button: '#start',
+            language: ({ en: 'en', 'zh-TW': 'tw' })[lang] || 'cn',
+            slideStyle: { width: 320, height: 40 },
+            getInstance: () => { start.hidden = false; },
+            captchaVerifyCallback: async token => ({ captchaResult: await verify({ token }) }),
+            onBizResultCallback: () => {}, onError: failed,
+          });
+        });
+      } else finish(null);
+    </script>
+  </body>
+</html>

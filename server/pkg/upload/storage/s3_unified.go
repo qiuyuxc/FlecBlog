@@ -93,7 +93,7 @@ func (s *S3UnifiedStorage) Save(reader io.Reader, filePath string) error {
 	}
 	objectKey := s.buildObjectKey(filePath)
 	_, err := s.client.PutObject(context.Background(), s.bucketName, objectKey, reader, -1, minio.PutObjectOptions{
-		ContentType: getContentType(filePath),
+		ContentType: ContentType(filePath),
 	})
 	return err
 }
@@ -146,8 +146,8 @@ func (s *S3UnifiedStorage) HealthCheck() error {
 	return nil
 }
 
-// getContentType 根据文件扩展名获取Content-Type
-func getContentType(filePath string) string {
+// ContentType 根据扩展名补全浏览器可能未识别的 MIME 类型。
+func ContentType(filePath string) string {
 	ext := strings.ToLower(filepath.Ext(filePath))
 
 	contentTypes := map[string]string{
@@ -160,6 +160,33 @@ func getContentType(filePath string) string {
 		".svg":  "image/svg+xml",
 		".mp4":  "video/mp4",
 		".webm": "video/webm",
+		".mp3":  "audio/mpeg",
+		".flac": "audio/flac",
+		".wav":  "audio/wav",
+		".ogg":  "audio/ogg",
+		".m4a":  "audio/mp4",
+		".mov":  "video/quicktime",
+		".mkv":  "video/x-matroska",
+		".apk":  "application/vnd.android.package-archive",
+		".zip":  "application/zip",
+		".7z":   "application/x-7z-compressed",
+		".rar":  "application/vnd.rar",
+		".tar":  "application/x-tar",
+		".gz":   "application/gzip",
+		".tgz":  "application/gzip",
+		".bz2":  "application/x-bzip2",
+		".xz":   "application/x-xz",
+		".zst":  "application/zstd",
+		".md":   "text/markdown",
+		".csv":  "text/csv",
+		".yaml": "application/yaml",
+		".yml":  "application/yaml",
+		".doc":  "application/msword",
+		".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+		".xls":  "application/vnd.ms-excel",
+		".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+		".ppt":  "application/vnd.ms-powerpoint",
+		".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 		".pdf":  "application/pdf",
 		".txt":  "text/plain",
 		".json": "application/json",

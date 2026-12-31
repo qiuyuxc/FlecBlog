@@ -10,6 +10,8 @@ const { title } = usePageSeo({
 });
 
 const { data: allGroups } = await useFriends();
+const failedImages = reactive(new Set<string>());
+const canShow = (src?: string) => !!src?.trim() && !failedImages.has(src);
 
 // 正常友链分组（is_invalid = false）
 const friendGroups = computed(() =>
@@ -56,13 +58,27 @@ const isEmpty = computed(() => (allGroups.value ?? []).every(group => group.frie
             :title="friend.description"
           >
             <!-- 网站截图 -->
-            <div class="friend-screenshot">
-              <NuxtImg :src="friend.screenshot" :alt="friend.name" loading="lazy" />
+            <div v-if="canShow(friend.screenshot)" class="friend-screenshot">
+              <NuxtImg
+                :src="friend.screenshot"
+                alt=""
+                loading="lazy"
+                @error="failedImages.add(friend.screenshot!)"
+              />
             </div>
 
             <!-- 网站信息 -->
             <div class="friend-content">
-              <NuxtImg :src="friend.avatar" :alt="friend.name" loading="lazy" />
+              <NuxtImg
+                v-if="canShow(friend.avatar)"
+                :src="friend.avatar"
+                alt=""
+                loading="lazy"
+                @error="failedImages.add(friend.avatar!)"
+              />
+              <span v-else class="friend-initial" aria-hidden="true">{{
+                Array.from(friend.name.trim())[0] || '↗'
+              }}</span>
               <div class="friend-info">
                 <div class="friend-name">{{ friend.name }}</div>
                 <div class="friend-description">{{ friend.description }}</div>
@@ -178,10 +194,22 @@ const isEmpty = computed(() => (allGroups.value ?? []).every(group => group.frie
 
     .friend-content {
       display: flex;
+      flex: 1;
+      align-items: center;
       gap: 12px;
       padding: 12px;
 
-      img {
+      .friend-initial {
+        display: grid;
+        place-items: center;
+        background: var(--flec-heavy-bg);
+        color: var(--theme-color);
+        font-size: 1.35rem;
+        font-weight: 600;
+      }
+
+      img,
+      .friend-initial {
         width: 45px;
         height: 45px;
         border-radius: 50%;
@@ -291,7 +319,8 @@ const isEmpty = computed(() => (allGroups.value ?? []).every(group => group.frie
         padding: 10px;
         gap: 10px;
 
-        img {
+        img,
+        .friend-initial {
           width: 40px;
           height: 40px;
         }

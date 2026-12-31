@@ -1,4 +1,47 @@
 {
+  "oidc": {
+    "invalidRedirect": "请填写完整的 HTTPS 回调地址，本地测试可使用 HTTP 回环地址。",
+    "secretOnce": "请立即保存 Client Secret，关闭后只能重新注册应用获取新的密钥。",
+    "revokeConfirm": "确认撤销「{name}」并立即停用它的授权码和访问令牌？",
+    "revoke": "撤销",
+    "redirect": "回调地址",
+    "name": "应用名称",
+    "create": "注册应用",
+    "clients": "已注册应用",
+    "discovery": "发现文档",
+    "enable": "对外提供登录",
+    "provider": "本站作为 OIDC 提供方"
+  },
+  "captcha": {
+    "endpoint": "Cap 地址（含站点密钥）",
+    "prefix": "身份标",
+    "region": "地域",
+    "hint": "启用后，前后台密码登录、注册、找回密码邮件及游客评论需通过验证。请为验证服务配置 API 所在域名。",
+    "geetest": "极验 4.0",
+    "aliyun": "阿里云验证码 2.0",
+    "off": "关闭",
+    "provider": "验证服务",
+    "title": "人机验证",
+    "invalidConfig": "请完整填写所选人机验证服务的配置",
+    "cancelled": "人机验证已取消或超时",
+    "required": "请先完成人机验证"
+  },
+  "page": {
+    "invalidPath": "路径无效或与系统路由冲突",
+    "duplicate": "该路径已有页面",
+    "confirmDelete": "确认删除「{title}」及其访问人数记录？",
+    "import": "导入 HTML 文件",
+    "actions": "操作",
+    "save": "保存",
+    "delete": "删除",
+    "edit": "编辑",
+    "create": "新增页面",
+    "updated": "更新时间",
+    "enabled": "启用",
+    "visitors": "访问人数",
+    "path": "访问路径",
+    "title": "页面标题"
+  },
   "error": {
     "accountDisabled": "该账号已被禁用，请联系管理员",
     "adminOperationForbidden": "无权限操作该账号",
@@ -127,6 +170,7 @@
     "closeDirtyTabConfirm": "关闭后将丢弃所有未保存的修改"
   },
   "nav": {
+    "pages": "自定义页面",
     "dashboard": "仪表盘",
     "content": "内容管理",
     "articles": "文章管理",
@@ -347,6 +391,15 @@
     "replyTo": "回复"
   },
   "file": {
+    "cleanResult": "已删除 {deleted} 张，跳过 {skipped} 张，失败 {failed} 张",
+    "cleanConfirm": "将检查全部未使用图片并永久删除站内未引用的图片，包括刚上传的图片。确认继续？",
+    "cleanImages": "清理未使用图片",
+    "uploadCount": "已上传 {count} 个文件",
+    "uploadFiles": "上传文件",
+    "other": "其他文件",
+    "apk": "APK 安装包",
+    "archive": "压缩包",
+    "text": "文本与配置",
     "pageTitle": "文件管理",
     "allTypes": "全部类型",
     "image": "图片",
@@ -397,7 +450,7 @@
       "owner_avatar": "站长头像",
       "theme_image": "主题图片",
       "menu_icon": "菜单图标",
-      "generic": "图片"
+      "generic": "通用文件"
     },
     "groupArticle": "文章板块",
     "groupMoment": "动态板块",
@@ -918,6 +971,7 @@
     "loadFailed": "加载失败"
   },
   "theme": {
+    "clearSection": "移除整组",
     "title": "主题配置",
     "saveConfig": "保存配置",
     "superAdminOnly": "仅超级管理员可修改主题配置",
@@ -987,6 +1041,9 @@
     }
   },
   "setting": {
+    "kumaUrl": "Uptime Kuma",
+    "commentLoginHint": "关闭后，访客填写昵称和邮箱即可评论，网址选填。",
+    "commentLogin": "评论需登录",
     "title": "系统设置",
     "saveConfig": "保存配置",
     "tabBasic": "基本配置",

@@ -1,4 +1,41 @@
 {
+  "oidc": {
+    "deny": "拒絕",
+    "allow": "同意並登入",
+    "account": "目前帳號為 {name}",
+    "email": "讀取電子郵件地址",
+    "profile": "讀取暱稱與頭像",
+    "openid": "使用本站帳號識別碼登入",
+    "invalid": "授權請求無效或本站暫未開放授權登入。",
+    "title": "授權登入"
+  },
+  "captcha": {
+    "cancelled": "人機驗證已取消或逾時",
+    "required": "請先完成人機驗證"
+  },
+  "status": {
+    "updated": "更新於",
+    "checked": "上次檢測",
+    "uptime": "24 小時可用率",
+    "unknown": "未知",
+    "maintenance": "維護中",
+    "pending": "檢測中",
+    "down": "故障",
+    "up": "正常",
+    "online": "正常運作",
+    "empty": "暫無公開監測項目",
+    "unavailable": "暫時無法讀取監控資料，請稍後重試。",
+    "refresh": "重新整理",
+    "history": "最近的監測記錄",
+    "description": "服務可用率與近期監測記錄",
+    "title": "服務狀態"
+  },
+  "outbound": {
+    "home": "回到首頁",
+    "invalid": "連結無效",
+    "continue": "繼續瀏覽",
+    "title": "即將離開本站"
+  },
   "about": {
     "aboutSite": "關於本站的介紹",
     "account": "帳號",
@@ -448,13 +485,14 @@
       },
       "s3": {
         "t1": "儲存的資料",
-        "t2": "：選擇的深色 / 淺色模式",
+        "t2": "記錄你選擇的自動、日間或夜間模式",
         "t3": "：登入後的訪問令牌，有效期 1 小時",
         "t4": "：未登入時評論填寫的暱稱、郵箱、網址",
         "t5": "：尚未提交的評論草稿，避免重新整理頁面丟失",
         "t6": "：播放器的音量、進度、播放順序等狀態",
         "t7": "：跳過繫結郵箱提醒的時間",
         "t8": "：功能提示是否已經展示過",
+        "announcement": "記錄你已關閉的首頁公告",
         "t9": "此外，頁面跳轉時會用 SessionStorage 臨時記錄滾動位置，用於返回列表時恢復瀏覽進度，關閉標籤頁即失效。"
       },
       "s4": {
@@ -953,7 +991,7 @@
     "pleaseEnter": "請輸入",
     "reEnterPassword": "請再次輸入密碼",
     "fieldRequired": "此項為必填",
-    "siteAvatarRequired": "網站頭像/Logo *",
+    "siteAvatar": "網站頭像/Logo",
     "siteDescriptionRequired": "網站描述 *",
     "siteNameRequired": "網站名稱 *",
     "websiteRequired": "網站地址 *"
@@ -1053,6 +1091,10 @@
     "videoType": "影片動態"
   },
   "nav": {
+    "themeMode": "目前為{current}模式，點擊切換至{next}",
+    "light": "日間",
+    "dark": "夜間",
+    "auto": "自動",
     "announcement": "公告",
     "archive": "歸檔",
     "articleToc": "文章目錄",

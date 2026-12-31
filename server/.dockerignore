@@ -20,6 +20,7 @@ uploads/
 *.db
 
 # 已编译文件（重新构建）
+dist/
 *.exe
 flec_blog
 vendor/

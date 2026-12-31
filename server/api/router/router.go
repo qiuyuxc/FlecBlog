@@ -46,8 +46,8 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 	feedbackRepo := repository.NewFeedbackRepository(db.DB)
 	subscriberRepo := repository.NewSubscriberRepository(db.DB)
 	rssFeedRepo := repository.NewRssFeedRepository(db.DB)
-	settingRepo := repository.NewSettingRepository(db.DB)
 	themeRepo := repository.NewThemeRepository(db.DB)
+	pageRepo := repository.NewPageRepository(db.DB)
 
 	// 初始化上传系统
 	uploadManager := upload.InitializeUploadSystem(conf)
@@ -67,8 +67,6 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 	// Swagger API文档
 	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 	fileService := service.NewFileService(fileRepo, uploadManager)
-	fileUsageChecker := service.NewFileUsageChecker(articleRepo, friendRepo, momentRepo, settingRepo, userRepo, themeRepo, feedbackRepo, commentRepo)
-	fileService.SetUsageChecker(fileUsageChecker)
 
 	// 初始化服务
 	emailClient := email.Initialize(conf)
@@ -108,12 +106,15 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 
 	// 初始化控制器
 	userController := v1.NewUserController(userService, verificationService, settingService, conf)
+	captcha := &v1.CaptchaController{Settings: settingService, Captcha: service.NewCaptchaService(db.DB)}
+	oidc := &v1.OIDCController{Provider: service.NewOIDCProvider(db.DB)}
 	articleController := v1.NewArticleController(articleService)
 	categoryController := v1.NewCategoryController(categoryService)
 	tagController := v1.NewTagController(tagService)
 	commentController := v1.NewCommentController(commentService)
 	fileController := v1.NewFileController(fileService)
 	statsHandler := v1.NewStatsHandler(statsService)
+	pageController := &v1.PageController{Pages: pageRepo, Stats: statsService}
 	friendController := v1.NewFriendController(friendService)
 	momentController := v1.NewMomentController(momentService)
 	themeHandler := v1.NewThemeHandler(themeService)
@@ -144,6 +145,22 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 	{
 		// ==================== 站点配置（公开接口）====================
 		frontendAPI.GET("/settings/:group", settingController.GetPublicSettingGroup)
+		frontendAPI.GET("/sitemap", articleController.Sitemap)
+		frontendAPI.GET("/status", settingController.Status)
+		frontendAPI.GET("/captcha/widget", captcha.Widget)
+		frontendAPI.POST("/captcha/verify", captcha.Verify)
+		provider := frontendAPI.Group("/oidc", oidc.Enabled)
+		{
+			provider.GET("/discovery", oidc.Discovery)
+			provider.GET("/jwks", oidc.Keys)
+			provider.POST("/request", oidc.Request)
+			provider.POST("/authorize", middleware.Auth(userService), middleware.IsUserOrAbove(), oidc.Authorize)
+			provider.POST("/token", oidc.Token)
+			provider.GET("/userinfo", oidc.UserInfo)
+			provider.POST("/userinfo", oidc.UserInfo)
+		}
+		frontendAPI.GET("/pages", pageController.Published)
+		frontendAPI.POST("/pages/:id/visit", pageController.Visit)
 
 		// ==================== 统计数据收集（公开接口）====================
 		frontendAPI.POST("/collect", statsHandler.Collect)
@@ -163,8 +180,8 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 			authGroup.GET("/:provider/callback", userController.AuthCallback)
 
 			// 公开接口
-			authGroup.POST("/register", userController.Register)
-			authGroup.POST("/login", userController.Login)
+			authGroup.POST("/register", captcha.Require, userController.Register)
+			authGroup.POST("/login", captcha.Require, userController.Login)
 			authGroup.POST("/wechat", userController.WechatLogin)
 			authGroup.GET("/wechat/qrcode", userController.GetWechatQRCode)
 			authGroup.GET("/wechat/scene/:scene", userController.PollWechatScene)
@@ -172,7 +189,7 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 			authGroup.POST("/refresh", userController.RefreshToken)
 
 			// 密码找回接口
-			authGroup.POST("/forgot-password", userController.ForgotPassword)
+			authGroup.POST("/forgot-password", captcha.Require, userController.ForgotPassword)
 			authGroup.POST("/reset-password", userController.ResetPassword)
 
 			// 需要登录的接口
@@ -251,8 +268,8 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 		commentGroup := frontendAPI.Group("/comments")
 		{
 			// 公开接口
-			commentGroup.GET("", commentController.ListForWeb)                                    // 获取评论列表
-			commentGroup.POST("", middleware.OptionalAuth(userService), commentController.Create) // 发表评论
+			commentGroup.GET("", commentController.ListForWeb) // 获取评论列表
+			commentGroup.POST("", middleware.CommentAuth(userService, settingService), captcha.Require, commentController.Create)
 
 			// 需要登录的接口
 			authComment := commentGroup.Group("")
@@ -328,6 +345,16 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 			articleManagement.GET("/:id/download/zip", articleController.DownloadZip) // 下载为 Markdown
 		}
 
+		pages := adminAPI.Group("/pages")
+		{
+			pages.GET("", pageController.List)
+			pages.GET("/:id", pageController.Get)
+			pages.POST("", pageController.Save)
+			pages.PUT("/:id", pageController.Save)
+			pages.PATCH("/:id", pageController.SetEnabled)
+			pages.DELETE("/:id", pageController.Delete)
+		}
+
 		// ==================== 标签管理 ====================
 		tagManagement := adminAPI.Group("/tags")
 		{
@@ -387,8 +414,9 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 		// ==================== 文件管理 ====================
 		fileManagement := adminAPI.Group("/files")
 		{
-			fileManagement.POST("", fileController.Upload)       // 上传文件
-			fileManagement.GET("", fileController.List)          // 获取文件列表
+			fileManagement.POST("", fileController.Upload) // 上传文件
+			fileManagement.GET("", fileController.List)    // 获取文件列表
+			fileManagement.DELETE("/unused-images", fileController.CleanImages)
 			fileManagement.DELETE("/:id", fileController.Delete) // 删除文件
 		}
 
@@ -430,6 +458,12 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 		}
 
 		// ==================== 配置管理 ====================
+		clients := adminAPI.Group("/oidc/clients", middleware.IsSuperAdmin())
+		{
+			clients.GET("", oidc.ListClients)
+			clients.POST("", oidc.CreateClient)
+			clients.DELETE("/:id", oidc.DeleteClient)
+		}
 		settingManagement := adminAPI.Group("/settings")
 		{
 			settingManagement.GET("/:group", settingController.GetGroup)                                               // 获取指定分组的配置

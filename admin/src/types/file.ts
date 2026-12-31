@@ -1,7 +1,7 @@
 // 文件信息
 export interface FileInfo {
   id: number;
-  filename: string;
+  file_name: string;
   original_name: string;
   file_url: string;
   file_type: string;
@@ -32,3 +32,14 @@ export interface FileListData {
   page: number;
   page_size: number;
 }
+
+export const fileCategories = [
+  'image',
+  'video',
+  'audio',
+  'document',
+  'text',
+  'archive',
+  'apk',
+  'other',
+] as const;

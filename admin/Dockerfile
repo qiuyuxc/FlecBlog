@@ -1,7 +1,7 @@
 # 多阶段构建 Dockerfile for Vue 3 + Vite
 
 # 阶段 1: 构建阶段
-FROM node:24-alpine AS builder
+FROM --platform=$BUILDPLATFORM node:24-alpine AS builder
 
 WORKDIR /app
 

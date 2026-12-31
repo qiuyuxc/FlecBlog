@@ -165,6 +165,9 @@ func (s *SettingService) GetByGroup(group string, isPublicOnly ...bool) (map[str
 
 // GetGroupForCaller 获取配置分组，根据调用者角色决定是否脱敏敏感字段
 func (s *SettingService) GetGroupForCaller(group string, callerRole string) (map[string]string, error) {
+	if group == model.SettingGroupCaptcha && callerRole != string(model.RoleSuperAdmin) {
+		return s.repo.GetByGroup(group, true)
+	}
 	settings, err := s.repo.GetByGroup(group)
 	if err != nil {
 		return nil, err
@@ -237,6 +240,20 @@ func (s *SettingService) ResetMCPSecret() (string, error) {
 
 // UpdateGroup 更新某个分组的配置（patch 方式），更新后自动重载
 func (s *SettingService) UpdateGroup(group string, updates map[string]string) error {
+	if group == model.SettingGroupCaptcha {
+		current, err := s.repo.GetByGroup(group)
+		if err != nil {
+			return err
+		}
+		for key, value := range updates {
+			current[key] = strings.TrimSpace(value)
+			updates[key] = current[key]
+		}
+		if !ValidCaptchaConfig(current) {
+			return ErrCaptchaConfig
+		}
+		return s.repo.UpdateGroup(group, updates)
+	}
 	var oldSettings map[string]string
 	if s.fileService != nil && (group == model.SettingGroupBasic || group == model.SettingGroupAdmin) {
 		settings, err := s.repo.GetByGroup(group)

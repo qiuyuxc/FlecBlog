@@ -4,12 +4,29 @@ import (
 	"crypto/subtle"
 	"strings"
 
+	"flec_blog/internal/model"
 	"flec_blog/internal/service"
 	"flec_blog/pkg/errcode"
 	"flec_blog/pkg/response"
 
 	"github.com/gin-gonic/gin"
 )
+
+// CommentAuth 携带登录凭据时必须验证，令牌失效由客户端刷新后重试。
+func CommentAuth(users *service.UserService, settings *service.SettingService) gin.HandlerFunc {
+	auth := Auth(users)
+	return func(c *gin.Context) {
+		if c.GetHeader("Authorization") != "" {
+			auth(c)
+			return
+		}
+		basic, err := settings.GetByGroup(model.SettingGroupBasic, true)
+		if err != nil || basic["comment_require_login"] != "false" {
+			response.Error(c, errcode.LoginRequired)
+			c.Abort()
+		}
+	}
+}
 
 // Auth JWT认证中间件
 // 验证请求头中的 Bearer Token，并将用户信息注入上下文

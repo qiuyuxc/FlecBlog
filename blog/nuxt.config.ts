@@ -1,3 +1,5 @@
+import { version } from './package.json';
+
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
@@ -17,6 +19,15 @@ export default defineNuxtConfig({
   // 启用 SSR
   ssr: true,
 
+  nitro: {
+    handlers: [
+      { route: '/.well-known/openid-configuration', handler: '~~/server/oidc.ts' },
+      { route: '/oidc/jwks', handler: '~~/server/oidc.ts' },
+      { route: '/oidc/token', handler: '~~/server/oidc.ts' },
+      { route: '/oidc/userinfo', handler: '~~/server/oidc.ts' },
+    ],
+  },
+
   // 内联 SSR 样式到 HTML
   features: {
     inlineStyles: true,
@@ -29,8 +40,11 @@ export default defineNuxtConfig({
         {
           innerHTML: `
             (function() {
-              var theme = localStorage.getItem('theme');
-              var isDark = theme === 'dark' || (!theme && window.matchMedia('(prefers-color-scheme: dark)').matches);
+              var mode;
+              try { mode = localStorage.getItem('theme-mode'); } catch {}
+              if (mode !== 'dark' && mode !== 'light') mode = 'auto';
+              var isDark = mode === 'dark' || (mode === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+              document.documentElement.setAttribute('data-theme-mode', mode);
               document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
             })();
           `,
@@ -76,6 +90,7 @@ export default defineNuxtConfig({
   // Sitemap 配置
   sitemap: {
     strictNuxtContentPaths: true,
+    sources: ['/api/sitemap-articles'],
   },
 
   // Robots 配置
@@ -99,7 +114,7 @@ export default defineNuxtConfig({
       apiUrl:
         process.env.NUXT_PUBLIC_API_URL ??
         (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:8080/api/v1'),
-      appVersion: process.env.FLECBLOG_VERSION || '1.0.0',
+      appVersion: (process.env.FLECBLOG_VERSION || version).replace(/^v/, ''),
     },
   },
 
@@ -235,6 +250,16 @@ export default defineNuxtConfig({
   // 路由规则
   routeRules: {
     '/oauth/**': { sitemap: false },
+    '/oidc/**': { sitemap: false },
+    '/oidc/authorize': {
+      sitemap: false,
+      headers: {
+        'Content-Security-Policy': "frame-ancestors 'none'",
+        'Referrer-Policy': 'no-referrer',
+        'Cache-Control': 'no-store',
+      },
+    },
+    '/go': { sitemap: false },
     '/profile': { sitemap: false },
     '/notifications': { sitemap: false },
     '/feedback': { sitemap: false },

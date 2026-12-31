@@ -27,6 +27,8 @@ export interface BasicForm {
   worker_proxy: string;
   site_language: string;
   site_timezone: string;
+  comment_require_login: string;
+  uptime_kuma_url: string;
 }
 
 // AdminForm 管理端配置表单
@@ -96,6 +98,7 @@ export interface OAuthForm {
   'wechat.appid': string;
   'wechat.secret': string;
   'oidc.enabled': string;
+  'oidc_provider.enabled': string;
   'oidc.issuer_url': string;
   'oidc.client_id': string;
   'oidc.client_secret': string;

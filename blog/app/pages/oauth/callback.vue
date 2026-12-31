@@ -23,8 +23,9 @@ onMounted(async () => {
     }
 
     // 跳转回原页面，如果有 redirect 参数则使用，否则回首页
-    if (redirect) {
-      router.push(decodeURIComponent(redirect));
+    if (typeof redirect === 'string' && /^\/(?![\\/])/.test(redirect)) {
+      // 路由已经解码过一层，保留 OIDC 请求中回调地址和 state 的编码。
+      router.replace(redirect);
     } else {
       router.push('/');
     }

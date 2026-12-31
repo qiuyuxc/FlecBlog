@@ -253,7 +253,7 @@ func (r *FriendRepository) GetAllForCheck(ctx context.Context) ([]model.Friend, 
 func (r *FriendRepository) ExistsByAvatarOrScreenshot(url string) (bool, error) {
 	var count int64
 	err := r.db.Model(&model.Friend{}).
-		Where("avatar = ? OR screenshot = ?", url, url).
+		Where("strpos(avatar, ?) > 0 OR strpos(screenshot, ?) > 0", url, url).
 		Count(&count).Error
 	return count > 0, err
 }

@@ -116,6 +116,23 @@
       </el-select>
     </el-form-item>
 
+    <el-form-item>
+      <template #label>
+        <span :class="{ 'field-modified': isFieldModified('comment_require_login') }">{{
+          t('setting.commentLogin')
+        }}</span>
+      </template>
+      <el-switch
+        v-model="form.comment_require_login"
+        active-value="true"
+        inactive-value="false"
+        :disabled="loading"
+      />
+      <span style="margin-left: 10px; color: var(--el-text-color-secondary)">{{
+        t('setting.commentLoginHint')
+      }}</span>
+    </el-form-item>
+
     <el-divider content-position="left">{{ t('setting.basic.divAuthor') }}</el-divider>
 
     <el-form-item>
@@ -287,6 +304,20 @@
         v-model="form.worker_proxy"
         :placeholder="t('setting.basic.workerProxyPlaceholder')"
         :disabled="loading"
+      />
+    </el-form-item>
+
+    <el-form-item>
+      <template #label>
+        <span :class="{ 'field-modified': isFieldModified('uptime_kuma_url') }">{{
+          t('setting.kumaUrl')
+        }}</span>
+      </template>
+      <el-input
+        v-model="form.uptime_kuma_url"
+        placeholder="https://status.example.com/status/blog"
+        :disabled="loading"
+        clearable
       />
     </el-form-item>
 

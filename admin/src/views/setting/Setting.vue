@@ -60,9 +60,14 @@
         <el-tab-pane :label="t('setting.tabOauth')" name="oauth">
           <OAuthSettingsTab
             v-model:form="oauthForm"
+            :blog-url="basicForm.blog_url"
             :is-field-modified="oauthIsFieldModified"
             :loading="loading || !canEditSettings"
           />
+        </el-tab-pane>
+
+        <el-tab-pane v-if="canEditSettings" :label="t('captcha.title')" name="captcha">
+          <CaptchaSettingsTab v-model:form="captchaForm" :loading="loading || !captchaLoaded" />
         </el-tab-pane>
 
         <!-- 后台配置标签页 -->
@@ -101,6 +106,7 @@ import NotificationSettingsTab from './components/NotificationSettingsTab.vue';
 import UploadSettingsTab from './components/UploadSettingsTab.vue';
 import AISettingsTab from './components/AISettingsTab.vue';
 import OAuthSettingsTab from './components/OAuthSettingsTab.vue';
+import CaptchaSettingsTab from './components/CaptchaSettingsTab.vue';
 import AdminSettingsTab from './components/AdminSettingsTab.vue';
 import ImportExportTab from './components/ImportExportTab.vue';
 import type {
@@ -133,6 +139,22 @@ const originalAiForm = ref<Record<string, string>>({});
 const originalOAuthForm = ref<Record<string, string>>({});
 const originalAdminForm = ref<Record<string, string>>({});
 
+const captchaForm = ref<Record<string, string>>({});
+const originalCaptchaForm = ref<Record<string, string>>({});
+const captchaLoaded = ref(false);
+
+async function loadCaptchaConfigs() {
+  if (!canEditSettings.value) return;
+  captchaLoaded.value = false;
+  try {
+    captchaForm.value = await getSettingGroup('captcha');
+    originalCaptchaForm.value = { ...captchaForm.value };
+    captchaLoaded.value = true;
+  } catch (error) {
+    ElMessage.error((error as Error).message);
+  }
+}
+
 // 基本配置表单
 const basicForm = ref<BasicForm>({
   author: '',
@@ -160,6 +182,8 @@ const basicForm = ref<BasicForm>({
   worker_proxy: '',
   site_language: 'zh',
   site_timezone: 'Asia/Shanghai',
+  comment_require_login: 'true',
+  uptime_kuma_url: '',
 });
 
 // 通知配置表单
@@ -220,6 +244,7 @@ const oauthForm = ref<OAuthForm>({
   'microsoft.client_secret': '',
   'microsoft.redirect_url': '',
   'oidc.enabled': 'false',
+  'oidc_provider.enabled': 'false',
   'oidc.issuer_url': '',
   'oidc.client_id': '',
   'oidc.client_secret': '',
@@ -280,6 +305,8 @@ const loadBasicConfigs = async () => {
       worker_proxy: configs.worker_proxy || '',
       site_language: configs.site_language || 'zh',
       site_timezone: configs.site_timezone || 'Asia/Shanghai',
+      comment_require_login: configs.comment_require_login || 'true',
+      uptime_kuma_url: configs.uptime_kuma_url || '',
     };
     Object.assign(basicForm.value, data);
     originalBasicForm.value = { ...data };
@@ -376,6 +403,7 @@ const loadOAuthConfigs = async () => {
       'microsoft.client_secret': configs['microsoft.client_secret'] || '',
       'microsoft.redirect_url': configs['microsoft.redirect_url'] || '',
       'oidc.enabled': configs['oidc.enabled'] || 'false',
+      'oidc_provider.enabled': configs['oidc_provider.enabled'] || 'false',
       'oidc.issuer_url': configs['oidc.issuer_url'] || '',
       'oidc.client_id': configs['oidc.client_id'] || '',
       'oidc.client_secret': configs['oidc.client_secret'] || '',
@@ -416,6 +444,7 @@ const loadAllConfigs = async () => {
       loadUploadConfigs(),
       loadAIConfigs(),
       loadOAuthConfigs(),
+      loadCaptchaConfigs(),
       loadAdminConfigs(),
     ]);
   } finally {
@@ -529,6 +558,8 @@ const handleSave = async () => {
       worker_proxy: basicForm.value.worker_proxy,
       site_language: basicForm.value.site_language,
       site_timezone: basicForm.value.site_timezone,
+      comment_require_login: basicForm.value.comment_require_login,
+      uptime_kuma_url: basicForm.value.uptime_kuma_url.trim(),
     };
 
     // 通知配置
@@ -588,6 +619,7 @@ const handleSave = async () => {
       'microsoft.client_secret': oauthForm.value['microsoft.client_secret'],
       'microsoft.redirect_url': oauthForm.value['microsoft.redirect_url'],
       'oidc.enabled': oauthForm.value['oidc.enabled'],
+      'oidc_provider.enabled': oauthForm.value['oidc_provider.enabled'],
       'oidc.issuer_url': oauthForm.value['oidc.issuer_url'],
       'oidc.client_id': oauthForm.value['oidc.client_id'],
       'oidc.client_secret': oauthForm.value['oidc.client_secret'],
@@ -613,6 +645,10 @@ const handleSave = async () => {
       updateSettingGroup('admin', adminPayload),
     ];
 
+    if (captchaLoaded.value && isFormDirty(captchaForm.value, originalCaptchaForm.value)) {
+      savePromises.push(updateSettingGroup('captcha', { ...captchaForm.value }));
+    }
+
     // 并行保存所有配置组
     await Promise.all(savePromises);
 
@@ -622,6 +658,7 @@ const handleSave = async () => {
     originalUploadForm.value = { ...uploadForm.value };
     originalAiForm.value = { ...aiForm.value };
     originalOAuthForm.value = { ...oauthForm.value };
+    originalCaptchaForm.value = { ...captchaForm.value };
     originalAdminForm.value = { ...adminForm.value };
 
     const meta = {
@@ -646,6 +683,7 @@ const validTabs = new Set<SettingGroupType | 'import-export'>([
   'upload',
   'ai',
   'oauth',
+  'captcha',
   'admin',
   'import-export',
 ]);
@@ -682,6 +720,7 @@ const hasUnsavedChanges = computed(() => {
     isFormDirty(uploadForm.value, originalUploadForm.value) ||
     isFormDirty(aiForm.value, originalAiForm.value) ||
     isFormDirty(oauthForm.value, originalOAuthForm.value) ||
+    isFormDirty(captchaForm.value, originalCaptchaForm.value) ||
     isFormDirty(adminForm.value, originalAdminForm.value)
   );
 });

@@ -143,7 +143,7 @@ type ApplyFriendRequest struct {
 	Name        string `json:"name" binding:"required,max=50"`             // 网站名称
 	URL         string `json:"url" binding:"required,url,max=255"`         // 网站链接
 	Description string `json:"description" binding:"required,max=500"`     // 网站描述
-	Avatar      string `json:"avatar" binding:"required,url,max=255"`      // 网站头像/logo
+	Avatar      string `json:"avatar" binding:"omitempty,url,max=255"`     // 网站头像/logo
 	Screenshot  string `json:"screenshot" binding:"omitempty,url,max=255"` // 网站截图（可选）
 }
 

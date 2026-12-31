@@ -5,9 +5,6 @@ FROM node:24-alpine AS builder
 
 WORKDIR /app
 
-# 构建参数
-ARG APP_VERSION=dev
-
 # 复制 package 文件
 COPY package*.json ./
 
@@ -18,6 +15,7 @@ RUN npm ci
 COPY . .
 
 # 设置版本号环境变量
+ARG APP_VERSION
 ENV FLECBLOG_VERSION=${APP_VERSION}
 
 # 构建应用

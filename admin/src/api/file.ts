@@ -23,6 +23,7 @@ export function uploadFile(file: File, type = 'generic'): Promise<UploadResponse
   formData.append('type', type);
   return request.post('/admin/files', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 300_000,
   });
 }
 
@@ -42,4 +43,12 @@ export function getFileList(params: FileListQuery): Promise<FileListData> {
  */
 export function deleteFile(id: number): Promise<void> {
   return request.delete(`/admin/files/${id}`);
+}
+
+export function deleteUnusedImages(): Promise<{
+  deleted: number;
+  skipped: number;
+  failed: number;
+}> {
+  return request.delete('/admin/files/unused-images', { timeout: 300_000 });
 }

@@ -27,6 +27,15 @@ func NewArticleController(articleService *service.ArticleService) *ArticleContro
 
 // ============ 前台接口 ============
 
+func (c *ArticleController) Sitemap(ctx *gin.Context) {
+	articles, err := c.articleService.Sitemap(ctx.Request.Context())
+	if err != nil {
+		response.Error(ctx, err)
+		return
+	}
+	response.Success(ctx, articles)
+}
+
 // ListForWeb 文章列表
 //
 //	@Summary		获取文章列表

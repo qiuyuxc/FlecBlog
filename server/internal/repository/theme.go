@@ -53,7 +53,7 @@ func (r *ThemeRepository) Upsert(key string, value string) error {
 func (r *ThemeRepository) ExistsByFileURL(url string) (bool, error) {
 	var count int64
 	err := r.db.Model(&model.ThemeConfig{}).
-		Where("value LIKE ?", "%"+url+"%").
+		Where("strpos(value, ?) > 0", url).
 		Count(&count).Error
 	return count > 0, err
 }

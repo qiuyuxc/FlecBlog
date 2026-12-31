@@ -79,6 +79,7 @@ const route = useRoute();
 const routeToGroup: Record<string, string> = {
   '/articles': 'nav.content',
   '/moments': 'nav.content',
+  '/pages': 'nav.content',
   '/friends': 'nav.interaction',
   '/comments': 'nav.interaction',
   '/rssfeed': 'nav.interaction',

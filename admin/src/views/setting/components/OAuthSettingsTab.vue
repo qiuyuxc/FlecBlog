@@ -301,16 +301,38 @@
         :disabled="loading"
       />
     </el-form-item>
+    <el-divider content-position="left">{{ t('oidc.provider') }}</el-divider>
+    <el-form-item :label="t('oidc.enable')">
+      <el-switch
+        v-model="form['oidc_provider.enabled']"
+        active-value="true"
+        inactive-value="false"
+        :disabled="loading"
+      />
+    </el-form-item>
+    <el-form-item label="Issuer">
+      <el-input :model-value="blogUrl.replace(/\/+$/, '')" readonly />
+    </el-form-item>
+    <el-form-item :label="t('oidc.discovery')">
+      <el-input
+        :model-value="`${blogUrl.replace(/\/+$/, '')}/.well-known/openid-configuration`"
+        readonly
+      />
+    </el-form-item>
+    <OIDCClients v-if="isSuperAdmin()" />
   </el-form>
 </template>
 
 <script setup lang="ts">
 import { t } from '@/utils/i18n';
 import type { OAuthForm } from '@/types/setting';
+import { isSuperAdmin } from '@/utils/auth';
+import OIDCClients from './OIDCClients.vue';
 
 const form = defineModel<OAuthForm>('form', { required: true });
 
 defineProps<{
+  blogUrl: string;
   loading?: boolean;
   isFieldModified: (key: string) => boolean;
 }>();

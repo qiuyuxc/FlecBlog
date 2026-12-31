@@ -57,57 +57,130 @@ const renderAnnouncementHtml = (content: string) => {
   );
 };
 
-const hasVisibleAnnouncementContent = (html: string) =>
-  DOMPurify.sanitize(html, { ALLOWED_TAGS: [], ALLOWED_ATTR: [] })
-    .replace(/&nbsp;|\u00a0/gi, ' ')
-    .trim().length > 0;
-
+const props = defineProps<{ banner?: boolean }>();
 const { themeConfig } = useTheme();
-
 const announcementHtml = computed(() =>
   renderAnnouncementHtml(themeConfig.value.announcement?.trim() || '')
 );
+const preview = computed(() =>
+  DOMPurify.sanitize(announcementHtml.value.replace(/<br\s*\/?>|<\/p>/gi, ' '), {
+    ALLOWED_TAGS: [],
+    ALLOWED_ATTR: [],
+  })
+    .replace(/&nbsp;|\u00a0/gi, ' ')
+    .trim()
+);
+const open = ref(false);
+const readKey = 'read-announcement';
 
-const showAnnouncement = computed(() => hasVisibleAnnouncementContent(announcementHtml.value));
+onMounted(() => {
+  if (!props.banner) return;
+  watch(
+    announcementHtml,
+    html => {
+      try {
+        open.value = !!preview.value && localStorage.getItem(readKey) !== html;
+      } catch {
+        open.value = !!preview.value;
+      }
+    },
+    { immediate: true }
+  );
+});
+
+function close() {
+  open.value = false;
+  try {
+    localStorage.setItem(readKey, announcementHtml.value);
+  } catch {
+    // 浏览器可能禁用了本地存储。
+  }
+}
 </script>
 
 <template>
-  <div v-if="showAnnouncement" class="card-widget card-announcement">
+  <div v-if="preview && banner" class="home-announcement">
+    <button type="button" class="announcement-banner" @click="open = true">
+      <i class="ri-megaphone-line announcement-icon" />
+      <strong>{{ $t('nav.announcement') }}</strong>
+      <!-- eslint-disable-next-line vue/no-v-html -- 预览已移除所有标签 -->
+      <span v-html="preview" />
+      <i class="ri-arrow-right-s-line" />
+    </button>
+    <UiBaseDialog
+      :model-value="open"
+      :title="$t('nav.announcement')"
+      @update:model-value="close"
+      @confirm="close"
+    >
+      <!-- eslint-disable-next-line vue/no-v-html -- 使用公告标签和样式白名单 -->
+      <div class="announcement-content" v-html="announcementHtml" />
+    </UiBaseDialog>
+  </div>
+  <div v-else-if="preview" class="card-widget">
     <div class="item-headline">
       <i class="ri-megaphone-line announcement-icon" />
       <span>{{ $t('nav.announcement') }}</span>
     </div>
-    <!-- eslint-disable-next-line vue/no-v-html -- 公告内容来自后台配置，为可信内容 -->
+    <!-- eslint-disable-next-line vue/no-v-html -- 使用公告标签和样式白名单 -->
     <div class="announcement-content" v-html="announcementHtml" />
   </div>
 </template>
 
 <style lang="scss" scoped>
-.card-announcement {
-  .announcement-icon {
-    color: #e03131;
+@use '@/assets/css/mixins' as *;
+
+.home-announcement {
+  margin: 0 auto 20px;
+  padding: 0 15px;
+  max-width: 1200px;
+
+  @media (max-width: 900px) {
+    padding: 0 12px;
   }
+}
 
-  .announcement-content {
-    line-height: 1.8;
-    color: var(--font-color);
-    opacity: 0.85;
-    white-space: pre-line;
-    word-break: break-word;
+.announcement-banner {
+  @extend .cardHover;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px;
+  width: 100%;
+  font: inherit;
+  cursor: pointer;
+  color: var(--font-color);
 
-    :deep(p) {
-      margin: 0;
-    }
+  span {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: left;
+  }
+}
 
-    :deep(p + p) {
-      margin-top: 0.45rem;
-    }
+.announcement-icon {
+  color: #e03131;
+  font-size: 1.2em;
+}
 
-    :deep(a) {
-      color: var(--theme-color);
-      text-decoration: underline;
-      text-underline-offset: 2px;
-    }
+.announcement-content {
+  line-height: 1.8;
+  color: var(--font-color);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+
+  :deep(p) {
+    margin: 0;
+  }
+  :deep(p + p) {
+    margin-top: 0.45rem;
+  }
+  :deep(a) {
+    color: var(--theme-color);
+    text-decoration: underline;
+    text-underline-offset: 2px;
   }
 }
 </style>

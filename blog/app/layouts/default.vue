@@ -4,11 +4,9 @@ import Header from '@/components/layouts/header/index.vue';
 import Sidebar from '@/components/layouts/sidebar/index.vue';
 import Footer from '@/components/layouts/footer/index.vue';
 import FloatButton from '@/components/ui/FloatButton.vue';
-import MomentWidget from '@/components/features/moment/MomentWidget.vue';
 
 const route = useRoute();
 const showSidebar = computed(() => (route.meta.showSidebar as boolean | undefined) ?? true);
-const showMomentWidget = computed(() => route.path == '/');
 </script>
 
 <template>
@@ -16,7 +14,7 @@ const showMomentWidget = computed(() => route.path == '/');
     <Navbar />
     <Header />
     <main class="page-main">
-      <MomentWidget v-if="showMomentWidget" />
+      <LayoutsSidebarAnnouncementCard v-if="route.path === '/'" banner />
       <div class="main-layout">
         <div class="main-content" :class="!showSidebar ? 'full-width' : ''">
           <slot />

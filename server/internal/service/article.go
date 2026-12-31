@@ -65,6 +65,10 @@ func (s *ArticleService) SetSubscriberService(subscriberService *SubscriberServi
 
 // ============ 前台服务 ============
 
+func (s *ArticleService) Sitemap(ctx context.Context) ([]dto.SitemapArticle, error) {
+	return s.articleRepo.Sitemap(ctx)
+}
+
 // ListForWeb 获取前台文章列表
 func (s *ArticleService) ListForWeb(ctx context.Context, req *dto.ListArticlesForWebRequest) ([]dto.ArticleWebResponse, int64, error) {
 	articles, total, err := s.articleRepo.ListForWeb(req.Page, req.PageSize, req.Year, req.Month, req.Category, req.Tag)

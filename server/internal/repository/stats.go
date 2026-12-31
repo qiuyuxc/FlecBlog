@@ -28,6 +28,11 @@ func (r *StatsRepository) CreateVisitLog(log *model.Visit) error {
 	return r.db.Create(log).Error
 }
 
+func (r *StatsRepository) RecordPageVisitor(pageID uint, visitorID string) error {
+	return r.db.Exec(`INSERT INTO custom_page_visitors (page_id, visitor_id)
+		SELECT id, ? FROM custom_pages WHERE id = ? AND enabled ON CONFLICT DO NOTHING`, visitorID, pageID).Error
+}
+
 // visitDayRange 返回相对今天偏移 offset 天的站点时区日区间 [start, end)
 func visitDayRange(offset int) (time.Time, time.Time) {
 	start := utils.StartOfDay(utils.SiteNow()).AddDate(0, 0, offset)

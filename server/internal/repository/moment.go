@@ -145,7 +145,7 @@ func (r *MomentRepository) Update(ctx context.Context, moment *model.Moment) err
 // ExistsByContentURL 检查是否有动态内容引用该文件
 func (r *MomentRepository) ExistsByContentURL(url string) (bool, error) {
 	var count int64
-	err := r.db.Model(&model.Moment{}).Where("content LIKE ?", "%"+url+"%").Count(&count).Error
+	err := r.db.Model(&model.Moment{}).Where("strpos(content::text, ?) > 0", url).Count(&count).Error
 	return count > 0, err
 }
 

@@ -182,37 +182,43 @@ func (v *FileValidator) Validate(file *multipart.FileHeader, cfg *config.UploadC
 		return fmt.Errorf("文件大小超出限制，最大允许: %dMB", cfg.MaxFileSize)
 	}
 
+	ext := strings.ToLower(filepath.Ext(file.Filename))
+	if ext == "" || ext == "." {
+		return errors.New("文件必须有扩展名")
+	}
+	dangerousExts := []string{".exe", ".bat", ".cmd", ".com", ".pif", ".scr", ".vbs", ".js", ".mjs", ".jar", ".sh", ".html", ".htm", ".xhtml", ".php", ".asp", ".aspx", ".jsp"}
+	if slices.Contains(dangerousExts, ext) {
+		return fmt.Errorf("不允许上传可执行文件: %s", ext)
+	}
+
 	// 验证文件类型
 	contentType := file.Header.Get("Content-Type")
 	if contentType == "" {
 		return errors.New("无法确定文件类型")
 	}
 
-	allowed := false
-	for _, allowedType := range AllowedFileTypes {
-		if contentType == allowedType {
-			allowed = true
-			break
-		}
-	}
-
-	if !allowed {
+	if !slices.Contains(AllowedFileTypes, contentType) && !(skipSizeValidation && slices.Contains(attachmentTypes, contentType)) {
 		return fmt.Errorf("不支持的文件类型: %s", contentType)
 	}
 
-	ext := strings.ToLower(filepath.Ext(file.Filename))
-	if ext == "" {
-		return errors.New("文件必须有扩展名")
-	}
-
-	dangerousExts := []string{".exe", ".bat", ".cmd", ".com", ".pif", ".scr", ".vbs", ".js", ".jar", ".sh"}
-	for _, dangerous := range dangerousExts {
-		if ext == dangerous {
-			return fmt.Errorf("不允许上传可执行文件: %s", ext)
-		}
-	}
-
 	return nil
+}
+
+var attachmentTypes = []string{
+	"application/octet-stream", "application/vnd.android.package-archive", "application/vnd.rar",
+	"application/x-bzip2", "application/x-xz", "application/zstd", "application/xml", "text/css",
+}
+
+// NormalizeAttachment 在后台使用扩展名识别安装包和压缩包，未知二进制文件作为下载附件保存。
+func NormalizeAttachment(file *multipart.FileHeader) {
+	if file == nil {
+		return
+	}
+	contentType := storage.ContentType(file.Filename)
+	if contentType == "application/octet-stream" && slices.Contains(AllowedFileTypes, file.Header.Get("Content-Type")) {
+		return
+	}
+	file.Header.Set("Content-Type", contentType)
 }
 
 // ============================================

@@ -119,7 +119,7 @@ API_URL=https://api.yourdomain.com/api/v1
 ```yaml
 services:
   server:
-    image: talen8/flec-server:latest
+    image: ghcr.io/qiuyuxc/flec-server:latest
     container_name: flec_server
     restart: unless-stopped
     environment:
@@ -138,7 +138,7 @@ services:
       - flec-network
 
   blog:
-    image: talen8/flec-blog:latest
+    image: ghcr.io/qiuyuxc/flec-blog:latest
     container_name: flec_blog
     restart: unless-stopped
     environment:
@@ -151,7 +151,7 @@ services:
       - server
 
   admin:
-    image: talen8/flec-admin:latest
+    image: ghcr.io/qiuyuxc/flec-admin:latest
     container_name: flec_admin
     restart: unless-stopped
     environment:
@@ -192,7 +192,7 @@ services:
       retries: 5
 
   server:
-    image: talen8/flec-server:latest
+    image: ghcr.io/qiuyuxc/flec-server:latest
     container_name: flec_server
     restart: unless-stopped
     environment:
@@ -214,7 +214,7 @@ services:
         condition: service_healthy
 
   blog:
-    image: talen8/flec-blog:latest
+    image: ghcr.io/qiuyuxc/flec-blog:latest
     container_name: flec_blog
     restart: unless-stopped
     environment:
@@ -227,7 +227,7 @@ services:
       - server
 
   admin:
-    image: talen8/flec-admin:latest
+    image: ghcr.io/qiuyuxc/flec-admin:latest
     container_name: flec_admin
     restart: unless-stopped
     environment:

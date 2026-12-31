@@ -2,7 +2,13 @@ package dto
 
 import (
 	"flec_blog/pkg/utils"
+	"time"
 )
+
+type SitemapArticle struct {
+	Slug    string    `json:"slug"`
+	Lastmod time.Time `json:"lastmod"`
+}
 
 // ============ 通用文章响应 ============
 

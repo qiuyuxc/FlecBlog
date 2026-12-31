@@ -30,8 +30,8 @@ import (
 
 const panelSyncInterval = 5 * time.Minute
 
-// AppVersion 由构建参数注入，默认 dev
-var AppVersion = "dev"
+// AppVersion 默认使用源码版本，发布构建通过 -ldflags 注入版本标签。
+var AppVersion = "1.5.0"
 
 // VersionStatus 版本检测状态
 type VersionStatus struct {

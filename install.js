@@ -79,7 +79,7 @@ const INSTALL_SCRIPT =
   '      retries: 5\n' +
   '\n' +
   '  server:\n' +
-  '    image: talen8/flec-server:latest\n' +
+  '    image: ghcr.io/qiuyuxc/flec-server:${FLECBLOG_VERSION:-latest}\n' +
   '    container_name: flec_server\n' +
   '    restart: unless-stopped\n' +
   '    environment:\n' +
@@ -101,7 +101,7 @@ const INSTALL_SCRIPT =
   '        condition: service_healthy\n' +
   '\n' +
   '  blog:\n' +
-  '    image: talen8/flec-blog:latest\n' +
+  '    image: ghcr.io/qiuyuxc/flec-blog:${FLECBLOG_VERSION:-latest}\n' +
   '    container_name: flec_blog\n' +
   '    restart: unless-stopped\n' +
   '    environment:\n' +
@@ -114,7 +114,7 @@ const INSTALL_SCRIPT =
   '      - server\n' +
   '\n' +
   '  admin:\n' +
-  '    image: talen8/flec-admin:latest\n' +
+  '    image: ghcr.io/qiuyuxc/flec-admin:${FLECBLOG_VERSION:-latest}\n' +
   '    container_name: flec_admin\n' +
   '    restart: unless-stopped\n' +
   '    environment:\n' +

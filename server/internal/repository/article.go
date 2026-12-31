@@ -1,6 +1,9 @@
 package repository
 
 import (
+	"context"
+
+	"flec_blog/internal/dto"
 	"flec_blog/internal/model"
 
 	"gorm.io/gorm"
@@ -17,6 +20,16 @@ func NewArticleRepository(db *gorm.DB) *ArticleRepository {
 }
 
 // ============ 查询方法 ============
+
+// Sitemap 只读取公开文章路径和修改时间，避免加载正文、标签和评论数。
+func (r *ArticleRepository) Sitemap(ctx context.Context) ([]dto.SitemapArticle, error) {
+	var articles []dto.SitemapArticle
+	err := r.db.WithContext(ctx).Model(&model.Article{}).
+		Select("slug, COALESCE(update_time, publish_time, created_at) AS lastmod").
+		Where("is_publish AND slug <> '' AND (publish_time IS NULL OR publish_time <= NOW())").
+		Order("id").Find(&articles).Error
+	return articles, err
+}
 
 // ListForWeb 获取文章列表（前台）
 func (r *ArticleRepository) ListForWeb(page, pageSize int, year, month, categorySlug, tagSlug string) ([]model.Article, int64, error) {
@@ -336,14 +349,14 @@ func (r *ArticleRepository) Delete(id uint) error {
 // ExistsByCover 检查是否有文章使用该封面
 func (r *ArticleRepository) ExistsByCover(url string) (bool, error) {
 	var count int64
-	err := r.db.Model(&model.Article{}).Where("cover = ?", url).Count(&count).Error
+	err := r.db.Model(&model.Article{}).Where("strpos(cover, ?) > 0", url).Count(&count).Error
 	return count > 0, err
 }
 
 // ExistsByContentURL 检查是否有文章正文引用该文件
 func (r *ArticleRepository) ExistsByContentURL(url string) (bool, error) {
 	var count int64
-	err := r.db.Model(&model.Article{}).Where("content LIKE ?", "%"+url+"%").Count(&count).Error
+	err := r.db.Model(&model.Article{}).Where("strpos(content, ?) > 0", url).Count(&count).Error
 	return count > 0, err
 }
 

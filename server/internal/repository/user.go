@@ -181,7 +181,7 @@ func (r *UserRepository) List(
 // ExistsByAvatar 检查是否有用户头像引用该文件
 func (r *UserRepository) ExistsByAvatar(url string) (bool, error) {
 	var count int64
-	err := r.db.Model(&model.User{}).Where("avatar = ?", url).Count(&count).Error
+	err := r.db.Model(&model.User{}).Where("strpos(avatar, ?) > 0", url).Count(&count).Error
 	return count > 0, err
 }
 

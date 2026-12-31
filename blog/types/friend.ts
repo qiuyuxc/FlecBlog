@@ -107,6 +107,6 @@ export interface FriendApplyRequest {
   name: string; // 网站名称
   url: string; // 网站链接
   description: string; // 网站描述
-  avatar: string; // 网站头像/logo
+  avatar?: string; // 网站头像/logo
   screenshot?: string; // 网站截图（可选）
 }

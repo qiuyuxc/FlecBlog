@@ -183,6 +183,15 @@ func (ctrl *FileController) List(c *gin.Context) {
 	response.PageSuccess(c, fileList, total, req.Page, req.PageSize)
 }
 
+func (ctrl *FileController) CleanImages(c *gin.Context) {
+	result, err := ctrl.fileService.DeleteUnusedImages(c.Request.Context())
+	if err != nil {
+		response.Error(c, err)
+		return
+	}
+	response.Success(c, result)
+}
+
 // Delete 删除文件
 //
 //	@Summary		删除文件

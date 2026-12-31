@@ -351,13 +351,12 @@ watch(showForm, newValue => {
       </div>
 
       <div class="form-group">
-        <label for="site-avatar">{{ $t('form.siteAvatarRequired') }}</label>
+        <label for="site-avatar">{{ $t('form.siteAvatar') }}</label>
         <input
           id="site-avatar"
           v-model="formData.avatar"
           type="url"
           :placeholder="$t('friend.siteAvatarPlaceholder')"
-          required
         />
       </div>
 

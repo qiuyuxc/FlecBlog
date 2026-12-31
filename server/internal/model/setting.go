@@ -21,4 +21,5 @@ const (
 	SettingGroupAI           = "ai"
 	SettingGroupOAuth        = "oauth"
 	SettingGroupAdmin        = "admin"
+	SettingGroupCaptcha      = "captcha"
 )

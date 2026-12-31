@@ -2,6 +2,7 @@ package v1
 
 import (
 	"io"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -89,9 +90,19 @@ func (c *CommentController) Create(ctx *gin.Context) {
 	}
 
 	// 游客评论需要验证游客信息
-	if uid == 0 && (strings.TrimSpace(req.Email) == "" || req.Nickname == "") {
-		response.Error(ctx, errcode.GuestCommentIdentityRequired)
-		return
+	if uid == 0 {
+		req.Nickname = strings.TrimSpace(req.Nickname)
+		if strings.TrimSpace(req.Email) == "" || len([]rune(req.Nickname)) < 2 {
+			response.Error(ctx, errcode.GuestCommentIdentityRequired)
+			return
+		}
+		if req.Website != "" {
+			u, err := url.Parse(req.Website)
+			if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil {
+				response.Error(ctx, errcode.InvalidParams)
+				return
+			}
+		}
 	}
 
 	comment, err := c.commentService.Create(ctx.Request.Context(), &req, uid)

@@ -15,6 +15,7 @@ import (
 
 // SettingController 配置控制器
 type SettingController struct {
+	status         *service.StatusService
 	settingService *service.SettingService
 	db             *gorm.DB
 	uploadManager  *upload.Manager // 上传管理器（用于热重载上传配置）
@@ -23,10 +24,26 @@ type SettingController struct {
 // NewSettingController 创建配置控制器
 func NewSettingController(settingService *service.SettingService, db *gorm.DB, uploadManager *upload.Manager) *SettingController {
 	return &SettingController{
+		status:         service.NewStatusService(),
 		settingService: settingService,
 		db:             db,
 		uploadManager:  uploadManager,
 	}
+}
+
+func (c *SettingController) Status(ctx *gin.Context) {
+	basic, err := c.settingService.GetByGroup(model.SettingGroupBasic)
+	if err != nil {
+		response.Error(ctx, err)
+		return
+	}
+	page, err := c.status.Get(ctx.Request.Context(), basic["uptime_kuma_url"])
+	if err != nil {
+		ctx.JSON(502, response.Response{Code: 502, Message: "暂时无法读取监控数据"})
+		return
+	}
+	ctx.Header("Cache-Control", "public, max-age=30")
+	response.Success(ctx, page)
 }
 
 // ============ 后台管理接口 ============
@@ -106,9 +123,19 @@ func (c *SettingController) UpdateGroup(ctx *gin.Context) {
 		response.Error(ctx, errcode.SettingContentRequired)
 		return
 	}
+	if group == model.SettingGroupBasic && settings["uptime_kuma_url"] != "" {
+		if _, _, err := service.KumaEndpoint(settings["uptime_kuma_url"]); err != nil {
+			response.ValidateFailed(ctx, err.Error())
+			return
+		}
+	}
 
 	// 调用 service 更新配置
 	if err := c.settingService.UpdateGroup(group, settings); err != nil {
+		if err == service.ErrCaptchaConfig {
+			response.Error(ctx, errcode.InvalidParams.WithKey("captcha.invalidConfig").WithMsg(err.Error()))
+			return
+		}
 		slog.ErrorContext(ctx.Request.Context(), "更新配置失败", slog.String("group", group), slog.Any("err", err))
 		response.Error(ctx, errcode.UpdateSettingFailed)
 		return

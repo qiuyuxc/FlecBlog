@@ -43,6 +43,18 @@
                   <span :class="{ 'field-modified': isFieldModified(String(key)) }">{{
                     fieldTitle(field) || String(key)
                   }}</span>
+                  <el-button
+                    v-if="
+                      String(key).startsWith('about_') &&
+                      field.type === 'array' &&
+                      configValues[String(key)]?.length
+                    "
+                    link
+                    type="danger"
+                    size="small"
+                    @click="configValues[String(key)] = []"
+                    >{{ t('theme.clearSection') }}</el-button
+                  >
                   <div v-if="field.description" class="field-desc">
                     {{ field.description }}
                   </div>
@@ -61,6 +73,7 @@
                 <el-select
                   v-else-if="field.type === 'string' && field.enum"
                   v-model="configValues[String(key)]"
+                  :value-on-clear="key === 'about_personality' ? '' : undefined"
                   :placeholder="
                     fieldPlaceholder(field.placeholder) || t('theme.placeholder.select')
                   "

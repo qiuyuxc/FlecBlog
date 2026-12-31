@@ -36,7 +36,8 @@ const personalityMap: Record<string, { name: string; color: string; image: strin
 
 const getPersonalityInfo = (code: string) => {
   const baseType = code.substring(0, 4).toUpperCase();
-  const info = personalityMap[baseType]!;
+  const info = personalityMap[baseType];
+  if (!info) return null;
 
   return {
     name: info.name,
@@ -50,9 +51,19 @@ const { siteStats } = useStats();
 const { basicConfig } = useSysConfig();
 const { themeConfig } = useTheme();
 
+function sectionItems<T>(value?: string): T[] {
+  const items = parseJSON<T[]>(value, []);
+  return Array.isArray(items) ? items : [];
+}
+
+const links = (value?: string) =>
+  sectionItems<{ name: string; url: string }>(value).filter(
+    item => item?.name?.trim() && item.url?.trim()
+  );
+
 const info = computed(() => {
   const theme = themeConfig.value;
-  const personalityCode = theme.about_personality || 'INFJ-A';
+  const personalityCode = theme.about_personality || '';
   const personality = getPersonalityInfo(personalityCode);
 
   return {
@@ -61,28 +72,28 @@ const info = computed(() => {
     describeTips: theme.about_describe_tips || '',
     photo: theme.author_photo || '',
     exhibitionImg: theme.about_exhibition || '',
-    profile: parseJSON<Array<{ label: string; value: string; color: string }>>(
-      theme.about_profile,
-      []
-    ),
-    personality: {
-      type: personalityCode,
-      name: personality.name,
-      color: personality.color,
-      image: personality.image,
-      url: personality.url,
-    },
+    profile: sectionItems<{ label: string; value: string; color: string }>(
+      theme.about_profile
+    ).filter(item => item?.label?.trim() || item?.value?.trim()),
+    personality: personality && { ...personality, type: personalityCode },
     motto: {
-      main: parseJSON<Array<{ value: string }>>(theme.about_motto_main, []).map(m => m.value),
-      sub: theme.about_motto_sub || '',
+      main: sectionItems<{ value: string }>(theme.about_motto_main)
+        .map(m => m?.value?.trim())
+        .filter(Boolean),
+      sub: theme.about_motto_sub?.trim() || '',
     },
-    socialize: parseJSON<Array<{ name: string; url: string }>>(theme.about_socialize, []),
-    creation: parseJSON<Array<{ name: string; url: string }>>(theme.about_creation, []),
-    versions: parseJSON<Array<{ name: string; version: string }>>(theme.about_versions, []),
-    union: parseJSON<Array<{ name: string; url: string }>>(theme.about_unions, []),
-    story: theme.about_story || '',
+    socialize: links(theme.about_socialize),
+    creation: links(theme.about_creation),
+    versions: sectionItems<{ name: string; version: string }>(theme.about_versions).filter(item =>
+      item?.name?.trim()
+    ),
+    union: links(theme.about_unions),
+    story: theme.about_story?.trim() || '',
   };
 });
+
+const hasProfile = computed(() => info.value.profile.length || info.value.exhibitionImg);
+const hasMotto = computed(() => info.value.motto.main.length || info.value.motto.sub);
 
 const runningDays = computed(() => getRunningDays(basicConfig.value.established));
 const runTime = computed(() =>
@@ -105,17 +116,17 @@ const formatWords = (words: string) => {
         <div v-if="info.describe" class="describe">{{ info.describe }}</div>
         <span v-if="info.describeTips" class="describe-tips">{{ info.describeTips }}</span>
         <div class="PI-button">
-          <a href="#one">{{ $t('about.bloggerInfo') }}</a>
+          <a v-if="hasProfile" href="#one">{{ $t('about.bloggerInfo') }}</a>
           <a href="#two">{{ $t('about.siteInfo') }}</a>
         </div>
       </div>
-      <div class="PI-box-right">
+      <div v-if="info.photo" class="PI-box-right">
         <NuxtImg :src="info.photo" :alt="$t('about.personalPhoto')" loading="lazy" />
       </div>
     </div>
 
     <!-- 博主信息 -->
-    <div id="one">
+    <div v-if="hasProfile" id="one">
       <div class="h1-box">
         <div class="box-top">
           <span>01</span>
@@ -124,7 +135,7 @@ const formatWords = (words: string) => {
         <div class="about-layout box-bottom">{{ info.author }}</div>
       </div>
       <div class="information">
-        <div class="about-layout Introduction">
+        <div v-if="info.profile.length" class="about-layout Introduction">
           <div v-for="n in Math.ceil(info.profile.length / 3)" :key="n" class="bar-box-row">
             <div
               v-for="item in info.profile.slice((n - 1) * 3, n * 3)"
@@ -145,8 +156,8 @@ const formatWords = (words: string) => {
     </div>
 
     <!-- 性格与座右铭 -->
-    <div class="Philosophical">
-      <div class="about-layout P-box-left">
+    <div v-if="info.personality || hasMotto" class="Philosophical">
+      <div v-if="info.personality" class="about-layout P-box-left">
         <div class="tips">{{ $t('about.personality') }}</div>
         <div class="title">{{ info.personality.name }}</div>
         <div class="title" :style="{ color: info.personality.color }">
@@ -166,7 +177,7 @@ const formatWords = (words: string) => {
           {{ $t('about.moreAboutType') }}
         </div>
       </div>
-      <div class="about-layout P-box-right">
+      <div v-if="hasMotto" class="about-layout P-box-right">
         <div class="tips">{{ $t('about.motto') }}</div>
         <span
           v-for="(text, index) in info.motto.main"
@@ -184,8 +195,8 @@ const formatWords = (words: string) => {
     </div>
 
     <!-- 联系方式与创作平台 -->
-    <div class="Platform">
-      <div class="about-layout Socialize">
+    <div v-if="info.socialize.length || info.creation.length" class="Platform">
+      <div v-if="info.socialize.length" class="about-layout Socialize">
         <div class="tips">{{ $t('about.account') }}</div>
         <div class="title">{{ $t('about.contact') }}</div>
         <div class="S-box">
@@ -199,7 +210,7 @@ const formatWords = (words: string) => {
           >
         </div>
       </div>
-      <div class="about-layout Creation">
+      <div v-if="info.creation.length" class="about-layout Creation">
         <div class="tips">{{ $t('about.subscription') }}</div>
         <div class="title">{{ $t('about.creationPlatform') }}</div>
         <div class="S-box">
@@ -225,7 +236,7 @@ const formatWords = (words: string) => {
         <div v-if="runTime" class="about-layout box-bottom">{{ runTime }}</div>
       </div>
       <div class="information">
-        <div class="about-layout Version">
+        <div v-if="info.versions.length" class="about-layout Version">
           <div v-for="v in info.versions" :key="v.name" class="V-box">
             <div class="title">{{ v.name }}</div>
             <div class="tips-v">V{{ v.version }}</div>
@@ -271,7 +282,7 @@ const formatWords = (words: string) => {
         </div>
         <a class="T-btn" href="/statistics">{{ $t('nav.moreStats') }}</a>
       </div>
-      <div class="about-layout union">
+      <div v-if="info.union.length" class="about-layout union">
         <div class="tips">{{ $t('about.coCreation') }}</div>
         <div class="title">{{ $t('about.bloggerAlliance') }}</div>
         <div class="U-box">
@@ -302,6 +313,11 @@ const formatWords = (words: string) => {
 #about-page {
   @extend .cardHover;
   padding: 40px;
+
+  > div > .about-layout:only-child,
+  .PI-box-left:only-child {
+    width: 100%;
+  }
 
   .about-layout {
     @extend .cardHover;

@@ -34,10 +34,12 @@
             style="width: 120px"
             @change="handleQuickFilterChange"
           >
-            <el-option :label="t('file.image')" value="image" />
-            <el-option :label="t('file.video')" value="video" />
-            <el-option :label="t('file.audio')" value="audio" />
-            <el-option :label="t('file.document')" value="application" />
+            <el-option
+              v-for="category in fileCategories"
+              :key="category"
+              :label="t(`file.${category}`)"
+              :value="category"
+            />
           </el-select>
           <el-select
             v-model="quickFilters.status"
@@ -53,6 +55,31 @@
         </template>
       </template>
 
+      <template #toolbar-after>
+        <input ref="picker" type="file" hidden multiple @change="uploadSelected" />
+        <el-button
+          type="primary"
+          :loading="uploading"
+          :disabled="cleaning"
+          :title="t('file.uploadFiles')"
+          @click="picker?.click()"
+        >
+          <i class="ri-upload-2-line" /><span class="action-text">{{ t('file.uploadFiles') }}</span>
+        </el-button>
+        <el-button
+          type="danger"
+          plain
+          :loading="cleaning"
+          :disabled="uploading"
+          :title="t('file.cleanImages')"
+          @click="cleanImages"
+        >
+          <i class="ri-delete-bin-line" /><span class="action-text">{{
+            t('file.cleanImages')
+          }}</span>
+        </el-button>
+      </template>
+
       <el-table-column :label="t('file.previewColumn')" width="80" align="center">
         <template #default="{ row }">
           <el-image
@@ -64,6 +91,16 @@
             preview-teleported
             hide-on-click-modal
           />
+          <a
+            v-else
+            :href="row.file_url"
+            :download="row.original_name"
+            :title="row.original_name"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <i class="ri-file-download-line ri-2x" />
+          </a>
         </template>
       </el-table-column>
 
@@ -83,7 +120,13 @@
         show-overflow-tooltip
       />
 
-      <el-table-column prop="file_type" :label="t('file.typeColumn')" width="120" align="center" />
+      <el-table-column
+        prop="file_type"
+        :label="t('file.typeColumn')"
+        show-overflow-tooltip
+        width="160"
+        align="center"
+      />
 
       <el-table-column :label="t('file.statusColumn')" width="100" align="center">
         <template #default="{ row }">
@@ -131,10 +174,11 @@ import { ref, reactive, onMounted, computed } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import CommonList from '@/components/common/CommonList.vue';
 import FileFilter from './components/FileFilter.vue';
-import { getFileList, deleteFile } from '@/api/file';
+import { getFileList, deleteFile, deleteUnusedImages, uploadFile } from '@/api/file';
 import type { FileInfo, FileListQuery } from '@/types/file';
 import { formatDateTime } from '@/utils/date';
-import { t } from '@/utils/i18n';
+import { hasMessage, t } from '@/utils/i18n';
+import { fileCategories } from '@/types/file';
 
 const query = ref<FileListQuery>({ page: 1, page_size: 20 });
 const fileList = ref<FileInfo[]>([]);
@@ -205,6 +249,53 @@ const loadList = async () => {
   }
 };
 
+const picker = ref<HTMLInputElement>();
+const uploading = ref(false);
+const cleaning = ref(false);
+
+async function uploadSelected() {
+  const files = Array.from(picker.value?.files ?? []);
+  if (!files.length || uploading.value) return;
+  uploading.value = true;
+  let uploaded = 0;
+  try {
+    for (const file of files) {
+      try {
+        await uploadFile(file);
+        uploaded++;
+      } catch (error) {
+        ElMessage.error(`${file.name} — ${(error as Error).message}`);
+      }
+    }
+    if (uploaded) {
+      ElMessage.success(t('file.uploadCount', { count: uploaded }));
+      query.value.page = 1;
+      await loadList();
+    }
+  } finally {
+    if (picker.value) picker.value.value = '';
+    uploading.value = false;
+  }
+}
+
+async function cleanImages() {
+  try {
+    await ElMessageBox.confirm(t('file.cleanConfirm'), t('file.cleanImages'), { type: 'warning' });
+    cleaning.value = true;
+    const result = await deleteUnusedImages();
+    ElMessage({
+      type: result.failed ? 'warning' : 'success',
+      message: t('file.cleanResult', result),
+    });
+    query.value.page = 1;
+  } catch (error) {
+    if (error instanceof Error) ElMessage.error(error.message);
+  } finally {
+    if (cleaning.value) await loadList();
+    cleaning.value = false;
+  }
+}
+
 const copyUrl = async (file: FileInfo) => {
   try {
     await navigator.clipboard.writeText(file.file_url);
@@ -242,10 +333,9 @@ const getStatusText = (status: number) => {
   return status === 1 ? t('file.inUse') : t('file.unused');
 };
 
-const getUploadTypeLabel = (code: string) => {
+const getUploadTypeLabel = (code = '') => {
   const key = `file.usage.${code}`;
-  const label = t(key);
-  return label === key ? code : label;
+  return hasMessage(key) ? t(key) : code || '—';
 };
 
 onMounted(() => {
@@ -255,6 +345,20 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.file-list-page a[download] {
+  display: inline-flex;
+  color: var(--el-color-primary);
+  text-decoration: none;
+}
+.action-text {
+  margin-left: 6px;
+}
+@media (max-width: 1024px) {
+  .action-text {
+    display: none;
+  }
+}
+
 .file-list-page {
   height: 100%;
   display: flex;

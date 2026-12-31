@@ -1,4 +1,47 @@
 {
+  "oidc": {
+    "invalidRedirect": "請填寫完整的 HTTPS 回呼網址，本機測試可使用 HTTP 回送位址。",
+    "secretOnce": "請立即儲存 Client Secret，關閉後只能重新註冊應用程式取得新金鑰。",
+    "revokeConfirm": "確定撤銷「{name}」並立即停用它的授權碼和存取權杖？",
+    "revoke": "撤銷",
+    "redirect": "回呼網址",
+    "name": "應用程式名稱",
+    "create": "註冊應用程式",
+    "clients": "已註冊應用程式",
+    "discovery": "探索文件",
+    "enable": "對外提供登入",
+    "provider": "本站作為 OIDC 提供者"
+  },
+  "captcha": {
+    "endpoint": "Cap 位址（含網站金鑰）",
+    "prefix": "身分標",
+    "region": "地區",
+    "hint": "啟用後，前後台密碼登入、註冊、忘記密碼郵件及訪客評論需通過驗證。請為驗證服務設定 API 所在網域。",
+    "geetest": "極驗 4.0",
+    "aliyun": "阿里雲驗證碼 2.0",
+    "off": "關閉",
+    "provider": "驗證服務",
+    "title": "人機驗證",
+    "invalidConfig": "請完整填寫所選人機驗證服務的設定",
+    "cancelled": "人機驗證已取消或逾時",
+    "required": "請先完成人機驗證"
+  },
+  "page": {
+    "invalidPath": "路徑無效或與系統路由衝突",
+    "duplicate": "該路徑已有頁面",
+    "confirmDelete": "確認刪除「{title}」及其訪客紀錄？",
+    "import": "匯入 HTML 檔案",
+    "actions": "操作",
+    "save": "儲存",
+    "delete": "刪除",
+    "edit": "編輯",
+    "create": "新增頁面",
+    "updated": "更新時間",
+    "enabled": "啟用",
+    "visitors": "訪客人數",
+    "path": "存取路徑",
+    "title": "頁面標題"
+  },
   "error": {
     "accountDisabled": "該帳號已被禁用，請聯絡管理員",
     "adminOperationForbidden": "無權限操作該帳號",
@@ -127,6 +170,7 @@
     "closeDirtyTabConfirm": "關閉後將丟棄所有未儲存的修改"
   },
   "nav": {
+    "pages": "自訂頁面",
     "dashboard": "儀表盤",
     "content": "內容管理",
     "articles": "文章管理",
@@ -347,6 +391,15 @@
     "replyTo": "回覆"
   },
   "file": {
+    "cleanResult": "已刪除 {deleted} 張，略過 {skipped} 張，失敗 {failed} 張",
+    "cleanConfirm": "將檢查全部未使用圖片並永久刪除站內未引用的圖片，包括剛上傳的圖片。確定繼續？",
+    "cleanImages": "清理未使用圖片",
+    "uploadCount": "已上傳 {count} 個檔案",
+    "uploadFiles": "上傳檔案",
+    "other": "其他檔案",
+    "apk": "APK 安裝檔",
+    "archive": "壓縮檔",
+    "text": "文字與設定",
     "pageTitle": "檔案管理",
     "allTypes": "全部型別",
     "image": "圖片",
@@ -397,7 +450,7 @@
       "owner_avatar": "站長頭像",
       "theme_image": "主題圖片",
       "menu_icon": "選單圖示",
-      "generic": "圖片"
+      "generic": "一般檔案"
     },
     "groupArticle": "文章板塊",
     "groupMoment": "動態板塊",
@@ -918,6 +971,7 @@
     "loadFailed": "載入失敗"
   },
   "theme": {
+    "clearSection": "移除整組",
     "title": "主題配置",
     "saveConfig": "儲存配置",
     "superAdminOnly": "僅超級管理員可修改主題配置",
@@ -987,6 +1041,9 @@
     }
   },
   "setting": {
+    "kumaUrl": "Uptime Kuma",
+    "commentLoginHint": "關閉後，訪客填寫暱稱和信箱即可評論，網址選填。",
+    "commentLogin": "評論需登入",
     "title": "系統設定",
     "saveConfig": "儲存配置",
     "tabBasic": "基本配置",

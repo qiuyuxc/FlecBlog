@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { requestCaptcha } from './captcha';
 import type { AxiosError, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 import { getAccessToken, setAccessToken, redirectToLogin } from '@/utils/auth';
 import { hasMessage, t } from '@/utils/i18n';
@@ -97,8 +98,21 @@ request.interceptors.response.use(
       }
     }
 
+    if (
+      error.response?.status === 428 &&
+      (error.response.data as ApiResponse)?.code === 10428 &&
+      !originalRequest.headers.has('X-Captcha-Ticket')
+    ) {
+      originalRequest.headers.set('X-Captcha-Ticket', await requestCaptcha(getApiUrl()));
+      return request(originalRequest);
+    }
+
     // 处理401未授权 - 尝试刷新token
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    if (
+      error.response?.status === 401 &&
+      !originalRequest._retry &&
+      !originalRequest.url?.startsWith('/auth/')
+    ) {
       if (isRefreshing) {
         // 如果正在刷新，将请求加入队列
         return new Promise((resolve, reject) => {

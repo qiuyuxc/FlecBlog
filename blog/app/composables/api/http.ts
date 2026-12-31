@@ -72,8 +72,22 @@ async function apiRequest<T = any>(
 
     return response;
   } catch (error: any) {
+    if (
+      import.meta.client &&
+      error?.response?.status === 428 &&
+      error.data?.code === 10428 &&
+      !headers['X-Captcha-Ticket']
+    ) {
+      headers['X-Captcha-Ticket'] = await requestCaptcha(config.public.apiUrl);
+      return apiRequest<T>(url, { ...options, headers });
+    }
     // 401 自动刷新 token
-    if (error?.response?.status === 401 && !options._retry) {
+    if (
+      error?.response?.status === 401 &&
+      !options._retry &&
+      accessToken.value &&
+      !url.startsWith('/auth/')
+    ) {
       // 避免并发刷新
       if (!isRefreshing) {
         isRefreshing = true;

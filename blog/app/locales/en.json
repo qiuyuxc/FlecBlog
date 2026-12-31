@@ -1,4 +1,41 @@
 {
+  "oidc": {
+    "deny": "Deny",
+    "allow": "Allow and sign in",
+    "account": "Signed in as {name}",
+    "email": "Read your email address",
+    "profile": "Read your name and avatar",
+    "openid": "Sign in with your account ID",
+    "invalid": "Invalid request or sign-in is unavailable.",
+    "title": "Authorize sign-in"
+  },
+  "captcha": {
+    "cancelled": "Verification cancelled or timed out",
+    "required": "Complete the verification to continue"
+  },
+  "status": {
+    "updated": "Updated",
+    "checked": "Last checked",
+    "uptime": "24h uptime",
+    "unknown": "Unknown",
+    "maintenance": "Maintenance",
+    "pending": "Pending",
+    "down": "Down",
+    "up": "Operational",
+    "online": "Operational",
+    "empty": "No public monitors yet",
+    "unavailable": "Status data is unavailable. Try again later.",
+    "refresh": "Refresh",
+    "history": "Recent checks",
+    "description": "Service availability and recent checks",
+    "title": "Service status"
+  },
+  "outbound": {
+    "home": "Back home",
+    "invalid": "Invalid destination",
+    "continue": "Continue",
+    "title": "You’re leaving this site"
+  },
   "about": {
     "aboutSite": "About this site",
     "account": "Account",
@@ -448,13 +485,14 @@
       },
       "s3": {
         "t1": "Data stored",
-        "t2": ": your selected dark or light theme",
+        "t2": "stores your choice of automatic, light or dark mode",
         "t3": ": access token issued after sign-in, valid for 1 hour",
         "t4": ": nickname, email, and website entered for guest comments",
         "t5": ": unsent comment drafts, so they survive a page refresh",
         "t6": ": player state such as volume, progress, and play order",
         "t7": ": when the email-binding reminder was dismissed",
         "t8": ": whether a feature tip has already been shown",
+        "announcement": "stores the home page announcement you dismissed",
         "t9": "In addition, SessionStorage briefly records the scroll position when navigating away, so it can be restored when you return to a list; it expires when the tab is closed."
       },
       "s4": {
@@ -953,7 +991,7 @@
     "pleaseEnter": "Please enter",
     "reEnterPassword": "Please re-enter your password",
     "fieldRequired": "This field is required",
-    "siteAvatarRequired": "Website avatar / logo *",
+    "siteAvatar": "Website avatar / logo",
     "siteDescriptionRequired": "Website description *",
     "siteNameRequired": "Website name *",
     "websiteRequired": "Website *"
@@ -1053,6 +1091,10 @@
     "videoType": "Video post"
   },
   "nav": {
+    "themeMode": "{current} mode. Switch to {next}",
+    "light": "Light",
+    "dark": "Dark",
+    "auto": "Automatic",
     "announcement": "Announcement",
     "archive": "Archives",
     "articleToc": "Article contents",

@@ -1,4 +1,47 @@
 {
+  "oidc": {
+    "invalidRedirect": "HTTPS の完全な URI を指定してください。ローカルテストは HTTP のループバックアドレスも使用できます。",
+    "secretOnce": "クライアントシークレットは一度だけ表示されます。今すぐ保存してください。",
+    "revokeConfirm": "「{name}」の登録を取り消し、認可コードとアクセストークンを無効にしますか？",
+    "revoke": "取り消す",
+    "redirect": "リダイレクト URI",
+    "name": "アプリ名",
+    "create": "アプリを登録",
+    "clients": "登録済みアプリ",
+    "discovery": "検出 URL",
+    "enable": "外部ログインを有効化",
+    "provider": "このサイトを OIDC プロバイダーにする"
+  },
+  "captcha": {
+    "endpoint": "サイトキー付き Cap URL",
+    "prefix": "プレフィックス",
+    "region": "リージョン",
+    "hint": "両サイトのパスワードログイン、登録、パスワード再発行メール、ゲストコメントを保護します。API のドメインを検証サービスに登録してください。",
+    "geetest": "GeeTest 4.0",
+    "aliyun": "Alibaba Cloud CAPTCHA 2.0",
+    "off": "オフ",
+    "provider": "サービス",
+    "title": "ボット対策",
+    "invalidConfig": "選択したサービスの設定をすべて入力してください。",
+    "cancelled": "認証がキャンセルまたはタイムアウトしました",
+    "required": "認証を完了してください"
+  },
+  "page": {
+    "invalidPath": "無効なパスまたは予約済みのパスです。",
+    "duplicate": "このパスは使用中です。",
+    "confirmDelete": "「{title}」と訪問者数を削除しますか？",
+    "import": "HTML ファイルを読み込む",
+    "actions": "操作",
+    "save": "保存",
+    "delete": "削除",
+    "edit": "編集",
+    "create": "ページを追加",
+    "updated": "更新日時",
+    "enabled": "有効",
+    "visitors": "訪問者数",
+    "path": "パス",
+    "title": "ページタイトル"
+  },
   "error": {
     "accountDisabled": "このアカウントは無効化されています。管理者にお問い合わせください",
     "adminOperationForbidden": "このアカウントを操作する権限がありません",
@@ -127,6 +170,7 @@
     "closeDirtyTabConfirm": "閉じると保存されていない変更はすべて破棄されます"
   },
   "nav": {
+    "pages": "カスタムページ",
     "dashboard": "ダッシュボード",
     "content": "コンテンツ管理",
     "articles": "記事管理",
@@ -347,6 +391,15 @@
     "replyTo": "返信"
   },
   "file": {
+    "cleanResult": "削除 {deleted} 件、スキップ {skipped} 件、失敗 {failed} 件",
+    "cleanConfirm": "アップロード直後の画像も含め、サイト内で参照されていない未使用画像をすべて削除しますか？",
+    "cleanImages": "未使用画像を削除",
+    "uploadCount": "{count} 件アップロードしました",
+    "uploadFiles": "アップロード",
+    "other": "その他",
+    "apk": "APK ファイル",
+    "archive": "圧縮ファイル",
+    "text": "テキスト・設定",
     "pageTitle": "ファイル管理",
     "allTypes": "すべての種類",
     "image": "画像",
@@ -397,7 +450,7 @@
       "owner_avatar": "管理者のアバター",
       "theme_image": "テーマ画像",
       "menu_icon": "メニューアイコン",
-      "generic": "画像"
+      "generic": "汎用ファイル"
     },
     "groupArticle": "記事セクション",
     "groupMoment": "投稿セクション",
@@ -918,6 +971,7 @@
     "loadFailed": "読み込みに失敗しました"
   },
   "theme": {
+    "clearSection": "セクションを削除",
     "title": "テーマ設定",
     "saveConfig": "設定を保存",
     "superAdminOnly": "テーマ設定はスーパー管理者のみ変更できます",
@@ -987,6 +1041,9 @@
     }
   },
   "setting": {
+    "kumaUrl": "Uptime Kuma",
+    "commentLoginHint": "オフにすると名前とメールアドレスでコメントできます。サイトは任意です。",
+    "commentLogin": "コメントにログインが必要",
     "title": "システム設定",
     "saveConfig": "設定を保存",
     "tabBasic": "基本設定",

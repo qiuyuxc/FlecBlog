@@ -42,9 +42,7 @@ onMounted(() => {
 
 const isSubmitting = ref(false);
 const showPreview = ref(false);
-const showExpandedBtn = ref(false);
 const textareaRef = ref<HTMLTextAreaElement | null>(null);
-const buttonGroupRef = ref<HTMLElement | null>(null);
 const fileInputRef = ref<HTMLInputElement | null>(null);
 
 // 错误提示
@@ -58,8 +56,11 @@ const errors = ref({
 // 计算属性
 const isLoggedIn = useAuth();
 const isReplyMode = computed(() => !!props.replyTo);
-const isUserInfoFilled = computed(() => nickname.value.trim() && email.value.trim());
-const shouldShowSend = computed(() => isLoggedIn.value || isUserInfoFilled.value);
+const { basicConfig } = useSysConfig();
+const guestMode = computed(
+  () => !isLoggedIn.value && basicConfig.value.comment_require_login === 'false'
+);
+const shouldShowSend = computed(() => isLoggedIn.value || guestMode.value);
 const mainBtn = computed(() => {
   if (isSubmitting.value) return { text: $t('common.sending'), icon: 'ri-loader-4-line rotating' };
   return shouldShowSend.value
@@ -67,11 +68,6 @@ const mainBtn = computed(() => {
     : { text: $t('auth.login'), icon: 'ri-login-box-line' };
 });
 
-const secondaryBtn = computed(() =>
-  isUserInfoFilled.value
-    ? { text: $t('auth.login'), icon: 'ri-login-box-line' }
-    : { text: $t('comment.send'), icon: 'ri-send-plane-fill' }
-);
 const renderedMarkdown = computed(() => renderSimpleMarkdown(commentContent.value));
 const guestPrivacyNotice = [
   $t('comment.guestNotice1'),
@@ -175,11 +171,6 @@ const handleSubmitComment = async () => {
         }
       : undefined;
 
-    commentContent.value = '';
-    honeypot.value = '';
-    localStorage.removeItem('comment_draft');
-    resetToDefaultHeight();
-
     if (isReplyMode.value && props.commentId) {
       await context.addReply(props.commentId, content, guestInfo);
       // 回复成功后关闭回复输入框
@@ -187,6 +178,11 @@ const handleSubmitComment = async () => {
     } else {
       await context.addComment(content, guestInfo);
     }
+
+    commentContent.value = '';
+    honeypot.value = '';
+    localStorage.removeItem('comment_draft');
+    resetToDefaultHeight();
 
     if (!isLoggedIn.value) {
       localStorage.setItem(
@@ -211,19 +207,6 @@ const handleSubmitComment = async () => {
 
 const handleLogin = () => context.showLogin();
 const handleMainAction = () => (shouldShowSend.value ? handleSubmitComment() : handleLogin());
-const handleSecondaryAction = (event: Event) => {
-  event.stopPropagation();
-  showExpandedBtn.value = false;
-  if (isUserInfoFilled.value) {
-    handleLogin();
-  } else {
-    handleSubmitComment();
-  }
-};
-const toggleExpandedBtn = (event: Event) => {
-  event.stopPropagation();
-  showExpandedBtn.value = !showExpandedBtn.value;
-};
 const togglePreview = () => (showPreview.value = !showPreview.value);
 
 const handleCancelReply = () => {
@@ -352,11 +335,6 @@ watch(commentContent, newContent => {
   }
 });
 
-// 点击外部关闭扩展按钮
-onClickOutside(buttonGroupRef, () => {
-  showExpandedBtn.value = false;
-});
-
 // 点击外部关闭表情选择器
 onClickOutside(
   emojiButtonRef,
@@ -379,7 +357,7 @@ onUnmounted(() => {
     <div class="honeypot-field" aria-hidden="true">
       <input v-model="honeypot" type="text" name="site_url" tabindex="-1" autocomplete="off" />
     </div>
-    <template v-if="!isLoggedIn">
+    <template v-if="guestMode">
       <div class="user-info-row">
         <div class="input-wrapper">
           <input
@@ -532,7 +510,10 @@ onUnmounted(() => {
           <i :class="showPreview ? 'ri-edit-line' : 'ri-eye-line'" />
         </button>
       </div>
-      <div ref="buttonGroupRef" class="button-group">
+      <div class="button-group">
+        <button v-if="guestMode" class="login-btn" :disabled="isSubmitting" @click="handleLogin">
+          {{ $t('auth.login') }}
+        </button>
         <button
           class="submit-btn main-btn"
           :disabled="isSubmitting"
@@ -541,27 +522,6 @@ onUnmounted(() => {
         >
           <i :class="mainBtn.icon" />{{ mainBtn.text }}
         </button>
-        <template v-if="!isLoggedIn">
-          <button
-            class="submit-btn expand-btn"
-            :disabled="isSubmitting"
-            :aria-label="$t('common.moreOptions')"
-            @click="toggleExpandedBtn"
-          >
-            <i class="ri-more-2-fill" />
-          </button>
-          <transition name="slide-fade">
-            <button
-              v-if="showExpandedBtn"
-              class="submit-btn secondary-btn"
-              :disabled="isSubmitting"
-              :aria-label="secondaryBtn.text"
-              @click="handleSecondaryAction"
-            >
-              <i :class="secondaryBtn.icon" />{{ secondaryBtn.text }}
-            </button>
-          </transition>
-        </template>
       </div>
     </div>
   </div>
@@ -1038,40 +998,14 @@ textarea {
     padding: 6px 20px;
     min-width: max-content;
   }
-
-  &.expand-btn {
-    padding: 6px 8px;
-
-    i {
-      font-size: 1.1rem;
-    }
-  }
-
-  &.secondary-btn {
-    padding: 6px 16px;
-    position: absolute;
-    right: 0;
-    top: calc(100% + 4px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-    z-index: 10;
-  }
 }
 
-.slide-fade {
-  &-enter-active,
-  &-leave-active {
-    transition: all 0.2s;
-  }
-
-  &-enter-from {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
-
-  &-leave-to {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
+.login-btn {
+  background: transparent;
+  border: 0;
+  color: var(--theme-color);
+  padding: 6px 12px;
+  cursor: pointer;
 }
 
 @media screen and (max-width: 768px) {
@@ -1133,14 +1067,6 @@ textarea {
       flex: 1;
       justify-content: center;
       min-width: auto;
-    }
-
-    &.expand-btn {
-      flex-shrink: 0;
-    }
-
-    &.secondary-btn {
-      width: calc(100% - 4px);
     }
   }
 }

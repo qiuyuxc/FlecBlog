@@ -14,7 +14,7 @@ const { userAvatar, userNickname, userEmail, fetchUserInfo, clearUserInfo } = us
 
 // 通知相关
 const { unreadCount, clearNotifications, fetchUnreadCount } = useNotifications();
-const { toggleTheme } = useDarkMode();
+const { toggleTheme, themeLabel } = useDarkMode();
 
 let pollingTimer: number | null = null;
 
@@ -98,7 +98,14 @@ const handleLogout = () => {
       <i class="ri-shuffle-line ri-xl" />
     </button>
     <!-- 主题切换按钮 - 使用 CSS 控制图标显示，避免 SSR 闪烁 -->
-    <button class="brighten theme-toggle" :aria-label="$t('nav.themeToggle')" @click="toggleTheme">
+    <button
+      class="brighten theme-toggle"
+      data-allow-mismatch="attribute"
+      :title="themeLabel"
+      :aria-label="themeLabel"
+      @click="toggleTheme"
+    >
+      <i class="ri-contrast-2-line ri-xl theme-icon-auto" />
       <i class="ri-moon-line ri-xl theme-icon-moon" />
       <i class="ri-sun-line ri-xl theme-icon-sun" />
     </button>
@@ -187,6 +194,7 @@ const handleLogout = () => {
     align-items: center;
     justify-content: center;
 
+    .theme-icon-auto,
     .theme-icon-moon,
     .theme-icon-sun {
       position: absolute;

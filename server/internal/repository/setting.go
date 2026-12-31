@@ -61,13 +61,9 @@ func (r *SettingRepository) UpdateGroup(group string, updates map[string]string)
 	})
 }
 
-// ExistsByValueAndKeys 检查指定配置键中是否引用该文件
-func (r *SettingRepository) ExistsByValueAndKeys(value string, keys []string) (bool, error) {
-	var count int64
-	query := r.db.Model(&model.Setting{}).Where("value = ?", value)
-	if len(keys) > 0 {
-		query = query.Where("\"key\" IN ?", keys)
-	}
-	err := query.Count(&count).Error
-	return count > 0, err
+// ExistsByFileURL 同时覆盖单值图片、表情配置和自定义 HTML。
+func (r *SettingRepository) ExistsByFileURL(value string) (bool, error) {
+	var exists bool
+	err := r.db.Raw("SELECT EXISTS (SELECT 1 FROM settings WHERE strpos(value, ?) > 0)", value).Scan(&exists).Error
+	return exists, err
 }
