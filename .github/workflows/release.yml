@@ -2,7 +2,8 @@ name: Release to GHCR
 
 on:
   push:
-    tags: ["v[0-9]*"]
+    branches: [main]
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -26,7 +27,7 @@ jobs:
             version=${GITHUB_REF_NAME#v}
           else
             version=$(jq -er '.version' blog/package.json)
-            if [[ "$GITHUB_REF_NAME" != "$DEFAULT_BRANCH" ]]; then
+            if [[ "$GITHUB_EVENT_NAME" == push || "$GITHUB_REF_NAME" != "$DEFAULT_BRANCH" ]]; then
               version="${version}-dev.${GITHUB_SHA:0:7}"
             fi
           fi
@@ -152,6 +153,7 @@ jobs:
             org.opencontainers.image.version=${{ env.APP_VERSION }}
 
       - name: 构建并推送 GHCR 镜像
+        id: publish
         uses: docker/build-push-action@v7
         with:
           context: ${{ matrix.context }}
@@ -163,6 +165,16 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.image_name }}
           cache-to: type=gha,scope=${{ matrix.image_name }},mode=max
 
+      - name: 核对 GHCR 双架构镜像
+        env:
+          IMAGE: ${{ needs.metadata.outputs.registry }}/${{ matrix.image_name }}
+          DIGEST: ${{ steps.publish.outputs.digest }}
+        run: |
+          docker buildx imagetools inspect "$IMAGE@$DIGEST" --raw | jq -e '
+            [.manifests[].platform | select(.os == "linux") | .architecture]
+            | contains(["amd64", "arm64"])'
+          echo "\`$IMAGE:$APP_VERSION\` · linux/amd64, linux/arm64 · \`$DIGEST\`" >> "$GITHUB_STEP_SUMMARY"
+
       - name: 上传 Server 构建产物
         if: matrix.target == 'server'
         uses: actions/upload-artifact@v7
@@ -172,7 +184,7 @@ jobs:
           retention-days: 1
 
   release:
-    if: github.event_name == 'push' && github.ref_type == 'tag'
+    if: github.ref_type == 'tag'
     needs: [metadata, build]
     runs-on: ubuntu-latest
     permissions:
