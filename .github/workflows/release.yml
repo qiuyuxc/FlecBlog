@@ -108,25 +108,19 @@ jobs:
           go-version: "1.27.1"
           cache-dependency-path: server/go.sum
 
-      - name: 交叉编译多平台二进制文件
+      - name: 构建 Linux AMD64 服务端安装包
         if: matrix.target == 'server'
         working-directory: server
         run: |
-          mkdir -p dist
-          for arch in amd64 arm64; do
-            pkg_dir="$RUNNER_TEMP/linux_$arch"
-            mkdir -p "$pkg_dir"
-            GOOS=linux GOARCH="$arch" CGO_ENABLED=0 go build \
-              -ldflags="-s -w -X flec_blog/internal/service.AppVersion=$APP_VERSION" \
-              -o "$pkg_dir/flec-server" ./cmd
-            cp -r templates .env.example "$pkg_dir/"
-            echo "请将 .env.example 复制为 .env 并配置相关参数" > "$pkg_dir/README.txt"
-            tar -czf "dist/flec-server_linux_$arch.tar.gz" -C "$RUNNER_TEMP" "linux_$arch"
-          done
+          pkg_dir="$RUNNER_TEMP/linux_amd64"
+          mkdir -p dist "$pkg_dir"
+          GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build \
+            -ldflags="-s -w -X flec_blog/internal/service.AppVersion=$APP_VERSION" \
+            -o "$pkg_dir/flec-server" ./cmd
+          cp -r templates .env.example "$pkg_dir/"
+          echo "请将 .env.example 复制为 .env 并配置相关参数" > "$pkg_dir/README.txt"
+          tar -czf dist/flec-server_linux_amd64.tar.gz -C "$RUNNER_TEMP" linux_amd64
 
-      - uses: docker/setup-qemu-action@v4
-        with:
-          platforms: arm64
       - uses: docker/setup-buildx-action@v4
 
       - name: 登录 GitHub Container Registry
@@ -153,7 +147,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: ${{ matrix.context }}
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/amd64
           push: true
           tags: ${{ steps.image.outputs.tags }}
           labels: ${{ steps.image.outputs.labels }}
@@ -161,22 +155,23 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.image_name }}
           cache-to: type=gha,scope=${{ matrix.image_name }},mode=max
 
-      - name: 核对 GHCR 双架构镜像
+      - name: 核对 GHCR 镜像仅支持 Linux AMD64
         env:
           IMAGE: ${{ needs.metadata.outputs.registry }}/${{ matrix.image_name }}
           DIGEST: ${{ steps.publish.outputs.digest }}
         run: |
-          docker buildx imagetools inspect "$IMAGE@$DIGEST" --raw | jq -e '
-            [.manifests[].platform | select(.os == "linux") | .architecture]
-            | contains(["amd64", "arm64"])'
-          echo "\`$IMAGE:$APP_VERSION\` · linux/amd64, linux/arm64 · \`$DIGEST\`" >> "$GITHUB_STEP_SUMMARY"
+          # Buildx 对单平台镜像返回配置对象，对多平台镜像返回按平台分组的映射。
+          docker buildx imagetools inspect "$IMAGE@$DIGEST" --format '{{json .Image}}' \
+            | jq -e '.os == "linux" and .architecture == "amd64"'
+          echo "\`$IMAGE:$APP_VERSION\` · linux/amd64 · \`$DIGEST\`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: 上传 Server 构建产物
         if: matrix.target == 'server'
         uses: actions/upload-artifact@v7
         with:
           name: server-dist
-          path: server/dist/
+          path: server/dist/flec-server_linux_amd64.tar.gz
+          if-no-files-found: error
           retention-days: 1
 
   release:
@@ -224,6 +219,7 @@ jobs:
 
           ### 📋 构建信息
           - **版本**: v${VERSION}
+          - **镜像和服务端安装包平台**: \`linux/amd64\`
           - **Commit**: ${GITHUB_SHA:0:7}
           - **构建时间**: $(date -u +"%Y-%m-%dT%H:%M:%SZ")
 
@@ -243,5 +239,4 @@ jobs:
           draft: false
           prerelease: ${{ needs.metadata.outputs.prerelease == 'true' }}
           generate_release_notes: false
-          files: |
-            server/dist/*.tar.gz
+          files: server/dist/flec-server_linux_amd64.tar.gz
