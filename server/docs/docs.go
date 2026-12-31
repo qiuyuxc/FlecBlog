@@ -1716,7 +1716,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "获取已上传的所有文件",
+                "description": "默认获取正常文件，传入 trash=true 可查看回收站及到期时间",
                 "consumes": [
                     "application/json"
                 ],
@@ -1744,6 +1744,12 @@ const docTemplate = `{
                         "type": "integer",
                         "description": "状态（0=未使用 1=使用中）",
                         "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "仅查询回收站",
+                        "name": "trash",
                         "in": "query"
                     },
                     {
@@ -1904,7 +1910,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "删除指定文件，不可恢复，若支持也将同步删除存储桶文件",
+                "description": "保留文件直至到期或管理员彻底删除",
                 "consumes": [
                     "application/json"
                 ],
@@ -1914,7 +1920,121 @@ const docTemplate = `{
                 "tags": [
                     "文件管理"
                 ],
-                "summary": "删除文件",
+                "summary": "移入回收站",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "文件 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/files/{id}/permanent": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "文件管理"
+                ],
+                "summary": "彻底删除回收站文件",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "文件 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/files/{id}/restore": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "文件管理"
+                ],
+                "summary": "还原文件",
                 "parameters": [
                     {
                         "type": "integer",
@@ -9469,6 +9589,12 @@ const docTemplate = `{
         "dto.FileResponse": {
             "type": "object",
             "properties": {
+                "deleted_at": {
+                    "$ref": "#/definitions/utils.JSONTime"
+                },
+                "expires_at": {
+                    "$ref": "#/definitions/utils.JSONTime"
+                },
                 "file_name": {
                     "type": "string"
                 },

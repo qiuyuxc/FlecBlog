@@ -204,6 +204,7 @@ const notificationForm = ref<NotificationForm>({
 const uploadForm = ref<UploadForm>({
   storage_type: 'local',
   max_file_size: 10,
+  trash_retention_days: 7,
   path_pattern: '{timestamp}_{random}{ext}',
   access_key: '',
   secret_key: '',
@@ -345,6 +346,7 @@ const loadUploadConfigs = async () => {
     const data = {
       storage_type: configs.storage_type || 'local',
       max_file_size: Number(configs.max_file_size || 10),
+      trash_retention_days: Number(configs.trash_retention_days || 7),
       path_pattern: configs.path_pattern || '{timestamp}_{random}{ext}',
       access_key: configs.access_key || '',
       secret_key: configs.secret_key || '',
@@ -487,6 +489,11 @@ const handleSave = async () => {
     ElMessage.warning(t('setting.superAdminOnly'));
     return;
   }
+  const days = uploadForm.value.trash_retention_days;
+  if (!Number.isInteger(days) || days < 1 || days > 3650) {
+    ElMessage.warning(t('setting.upload.invalidRetention'));
+    return;
+  }
 
   saving.value = true;
   try {
@@ -580,6 +587,7 @@ const handleSave = async () => {
     const uploadPayload: Record<string, string> = {
       storage_type: uploadForm.value.storage_type,
       max_file_size: String(uploadForm.value.max_file_size),
+      trash_retention_days: String(uploadForm.value.trash_retention_days),
       path_pattern: uploadForm.value.path_pattern,
       access_key: uploadForm.value.access_key,
       secret_key: uploadForm.value.secret_key,

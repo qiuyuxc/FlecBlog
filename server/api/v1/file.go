@@ -1,8 +1,10 @@
 package v1
 
 import (
+	"context"
+	"errors"
+	"log/slog"
 	"strconv"
-	"strings"
 
 	"flec_blog/internal/dto"
 	"flec_blog/internal/service"
@@ -11,6 +13,7 @@ import (
 	"flec_blog/pkg/upload"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 // FileController 文件控制器
@@ -146,7 +149,7 @@ func (ctrl *FileController) Upload(c *gin.Context) {
 // List 获取文件列表
 //
 //	@Summary		文件列表
-//	@Description	获取已上传的所有文件
+//	@Description	默认获取正常文件，传入 trash=true 可查看回收站及到期时间
 //	@Tags			文件管理
 //	@Accept			json
 //	@Produce		json
@@ -154,6 +157,7 @@ func (ctrl *FileController) Upload(c *gin.Context) {
 //	@Param			keyword		query		string	false	"关键词搜索（文件名）"
 //	@Param			file_type	query		string	false	"文件类型（image/video/audio/document等）"
 //	@Param			status		query		int		false	"状态（0=未使用 1=使用中）"
+//	@Param			trash		query		bool	false	"仅查询回收站"
 //	@Param			upload_type	query		string	false	"上传用途 code"
 //	@Param			min_size	query		int		false	"最小文件大小（字节）"
 //	@Param			max_size	query		int		false	"最大文件大小（字节）"
@@ -192,10 +196,10 @@ func (ctrl *FileController) CleanImages(c *gin.Context) {
 	response.Success(c, result)
 }
 
-// Delete 删除文件
+// Delete 移入回收站
 //
-//	@Summary		删除文件
-//	@Description	删除指定文件，不可恢复，若支持也将同步删除存储桶文件
+//	@Summary		移入回收站
+//	@Description	保留文件直至到期或管理员彻底删除
 //	@Tags			文件管理
 //	@Accept			json
 //	@Produce		json
@@ -208,17 +212,50 @@ func (ctrl *FileController) CleanImages(c *gin.Context) {
 //	@Failure		404	{object}	response.Response
 //	@Router			/admin/files/{id} [delete]
 func (ctrl *FileController) Delete(c *gin.Context) {
-	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
-	if err != nil {
+	fileAction(c, ctrl.fileService.Delete)
+}
+
+// Restore 还原回收站中的文件
+//
+//	@Summary	还原文件
+//	@Tags		文件管理
+//	@Produce	json
+//	@Security	BearerAuth
+//	@Param		id	path		int	true	"文件 ID"
+//	@Success	200	{object}	response.Response
+//	@Failure	400,401,403,404	{object}	response.Response
+//	@Router		/admin/files/{id}/restore [post]
+func (ctrl *FileController) Restore(c *gin.Context) {
+	fileAction(c, ctrl.fileService.Restore)
+}
+
+// Purge 彻底删除回收站中的文件
+//
+//	@Summary	彻底删除回收站文件
+//	@Tags		文件管理
+//	@Produce	json
+//	@Security	BearerAuth
+//	@Param		id	path		int	true	"文件 ID"
+//	@Success	200	{object}	response.Response
+//	@Failure	400,401,403,404	{object}	response.Response
+//	@Router		/admin/files/{id}/permanent [delete]
+func (ctrl *FileController) Purge(c *gin.Context) {
+	fileAction(c, ctrl.fileService.Purge)
+}
+
+func fileAction(c *gin.Context, action func(context.Context, uint) error) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 63)
+	if err != nil || id == 0 {
 		response.Error(c, errcode.InvalidParams)
 		return
 	}
 
-	if err := ctrl.fileService.Delete(c.Request.Context(), uint(id)); err != nil {
-		if strings.Contains(err.Error(), "文件不存在") {
+	if err := action(c.Request.Context(), uint(id)); err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
 			response.Error(c, errcode.FileNotFound)
 			return
 		}
+		slog.ErrorContext(c.Request.Context(), "文件操作失败", slog.Uint64("id", id), slog.Any("err", err))
 		response.Error(c, errcode.FileProcessError)
 		return
 	}

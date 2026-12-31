@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -13,6 +14,7 @@ import (
 	"flec_blog/internal/repository"
 	"flec_blog/pkg/upload"
 	"flec_blog/pkg/utils"
+	"gorm.io/gorm"
 )
 
 // FileService 文件服务
@@ -40,7 +42,7 @@ func (s *FileService) UploadFromReader(reader io.Reader, originalName, fileType 
 	}
 
 	// 保存文件数据（使用相对路径）
-	fileInfo, err := s.uploadManager.SaveFileData(data, fileHash, originalName, fileType, uploadType, userID, host)
+	fileInfo, err := s.uploadManager.SaveFileData(data, fileHash, originalName, fileType, uploadType, userID, host, s.fileRepo.PathInTrash)
 	if err != nil {
 		return "", fmt.Errorf("保存文件失败: %w", err)
 	}
@@ -50,11 +52,7 @@ func (s *FileService) UploadFromReader(reader io.Reader, originalName, fileType 
 	file.Status = 0 // 默认未使用
 
 	if err := s.fileRepo.Create(file); err != nil {
-		_ = s.uploadManager.DeleteFile(upload.DeleteTarget{
-			FilePath:    fileInfo.FilePath,
-			StorageType: fileInfo.StorageType,
-			FileURL:     fileInfo.FileURL,
-		})
+		_ = s.removeFile(*file)
 		return "", fmt.Errorf("保存记录失败: %w", err)
 	}
 
@@ -135,7 +133,12 @@ func (s *FileService) Upload(req *upload.Request, host string) (*dto.FileRespons
 		return nil, err
 	}
 
-	return &dto.FileResponse{
+	result := fileResponse(*file)
+	return &result, nil
+}
+
+func fileResponse(file model.File) dto.FileResponse {
+	result := dto.FileResponse{
 		ID:           file.ID,
 		OriginalName: file.OriginalName,
 		FileName:     file.FileName,
@@ -146,7 +149,12 @@ func (s *FileService) Upload(req *upload.Request, host string) (*dto.FileRespons
 		UserID:       file.UserID,
 		Status:       file.Status,
 		UploadTime:   utils.NewJSONTime(file.CreatedAt),
-	}, nil
+	}
+	if file.DeletedAt.Valid {
+		result.DeletedAt = utils.ToJSONTime(&file.DeletedAt.Time)
+		result.ExpiresAt = utils.ToJSONTime(file.ExpiresAt)
+	}
+	return result
 }
 
 // List 获取文件列表
@@ -160,6 +168,7 @@ func (s *FileService) List(req *dto.ListFilesRequest) ([]dto.FileResponse, int64
 		req.UploadType,
 		req.MinSize, req.MaxSize,
 		req.StartTime, req.EndTime,
+		req.Trash,
 	)
 	if err != nil {
 		return nil, 0, fmt.Errorf("获取文件列表失败: %w", err)
@@ -167,56 +176,37 @@ func (s *FileService) List(req *dto.ListFilesRequest) ([]dto.FileResponse, int64
 
 	fileResponses := make([]dto.FileResponse, len(files))
 	for i, file := range files {
-		fileResponses[i] = dto.FileResponse{
-			ID:           file.ID,
-			OriginalName: file.OriginalName,
-			FileName:     file.FileName,
-			FileSize:     file.FileSize,
-			FileType:     file.FileType,
-			FileURL:      file.FileURL,
-			UploadType:   upload.Type(file.UploadType),
-			UserID:       file.UserID,
-			Status:       file.Status,
-			UploadTime:   utils.NewJSONTime(file.CreatedAt),
-		}
+		fileResponses[i] = fileResponse(file)
 	}
 
 	return fileResponses, total, nil
 }
 
-// Delete 删除文件
+// Delete 将文件移入回收站，保留原始存储对象和访问地址。
 func (s *FileService) Delete(ctx context.Context, id uint) error {
-	file, err := s.fileRepo.Get(id)
-	if err != nil {
-		return fmt.Errorf("文件不存在: %w", err)
-	}
+	return s.fileRepo.Delete(ctx, id)
+}
 
-	// 删除数据库记录
-	if err := s.fileRepo.Delete(id); err != nil {
-		return fmt.Errorf("删除文件记录失败: %w", err)
-	}
+func (s *FileService) Restore(ctx context.Context, id uint) error {
+	return s.fileRepo.Restore(ctx, id)
+}
 
-	// 删除物理文件
-	if err := s.uploadManager.DeleteFile(upload.DeleteTarget{
-		FilePath:    file.FilePath,
-		StorageType: file.StorageType,
-		FileURL:     file.FileURL,
-	}); err != nil {
-		slog.ErrorContext(ctx, "删除物理文件失败",
-			slog.String("path", file.FilePath),
-			slog.String("storage", file.StorageType),
-			slog.Any("err", err),
-		)
-	}
+func (s *FileService) Purge(ctx context.Context, id uint) error {
+	// 删除对象后，即使浏览器断开也要完成数据库事务。
+	return s.fileRepo.Purge(context.WithoutCancel(ctx), id, false, s.removeFile)
+}
 
-	return nil
+func (s *FileService) removeFile(file model.File) error {
+	return s.uploadManager.DeleteFile(upload.DeleteTarget{
+		FilePath: file.FilePath, StorageType: file.StorageType, FileURL: file.FileURL,
+	})
 }
 
 // ============ 辅助方法 ============
 
 // handleUpload 处理文件上传
 func (s *FileService) handleUpload(req *upload.Request, host string) (*model.File, error) {
-	result, err := s.uploadManager.HandleUpload(req, host)
+	result, err := s.uploadManager.HandleUpload(req, host, s.fileRepo.PathInTrash)
 	if err != nil {
 		return nil, fmt.Errorf("文件上传失败: %w", err)
 	}
@@ -233,11 +223,7 @@ func (s *FileService) handleUpload(req *upload.Request, host string) (*model.Fil
 	}
 
 	if err := s.fileRepo.Create(file); err != nil {
-		_ = s.uploadManager.DeleteFile(upload.DeleteTarget{
-			FilePath:    result.FileInfo.FilePath,
-			StorageType: result.FileInfo.StorageType,
-			FileURL:     result.FileInfo.FileURL,
-		})
+		_ = s.removeFile(*file)
 		return nil, fmt.Errorf("保存记录失败: %w", err)
 	}
 
@@ -271,7 +257,7 @@ type CleanupResult struct {
 	Failed  int `json:"failed"`
 }
 
-// DeleteUnusedFiles 定时纠正误标，清理超过 15 天的未引用文件。
+// DeleteUnusedFiles 定时纠正误标，把超过 15 天的未引用文件移入回收站。
 func (s *FileService) DeleteUnusedFiles() error {
 	_, err := s.cleanUnused(context.Background(), false, time.Now().AddDate(0, 0, -15))
 	return err
@@ -287,16 +273,11 @@ func (s *FileService) cleanUnused(ctx context.Context, imagesOnly bool, before t
 	if err != nil {
 		return result, err
 	}
-	remove := func(file model.File) error {
-		return s.uploadManager.DeleteFile(upload.DeleteTarget{
-			FilePath: file.FilePath, StorageType: file.StorageType, FileURL: file.FileURL,
-		})
-	}
 	for _, id := range ids {
 		if err := ctx.Err(); err != nil {
 			return result, err
 		}
-		deleted, err := s.fileRepo.CleanUnused(ctx, id, before, remove)
+		deleted, err := s.fileRepo.CleanUnused(ctx, id, before)
 		switch {
 		case err != nil:
 			result.Failed++
@@ -308,4 +289,25 @@ func (s *FileService) cleanUnused(ctx context.Context, imagesOnly bool, before t
 		}
 	}
 	return result, nil
+}
+
+// PurgeExpiredFiles 存储失败的条目留在回收站，下一轮继续重试。
+func (s *FileService) PurgeExpiredFiles() error {
+	ctx := context.Background()
+	ids, err := s.fileRepo.ExpiredIDs(ctx)
+	if err != nil {
+		return err
+	}
+	failed := 0
+	for _, id := range ids {
+		err := s.fileRepo.Purge(ctx, id, true, s.removeFile)
+		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			failed++
+			slog.WarnContext(ctx, "清理回收站文件失败", slog.Uint64("id", uint64(id)), slog.Any("err", err))
+		}
+	}
+	if failed > 0 {
+		return fmt.Errorf("有 %d 个回收站文件清理失败", failed)
+	}
+	return nil
 }

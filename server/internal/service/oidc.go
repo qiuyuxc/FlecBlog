@@ -24,6 +24,7 @@ import (
 	"github.com/golang-jwt/jwt/v4"
 	"golang.org/x/oauth2"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 	"gorm.io/gorm/logger"
 )
 
@@ -40,6 +41,7 @@ type OIDCClient struct {
 	ClientID    string `json:"client_id" gorm:"primaryKey"`
 	Name        string `json:"name"`
 	RedirectURI string `json:"redirect_uri"`
+	IsPublic    bool   `json:"is_public"`
 	SecretHash  []byte `json:"-"`
 }
 
@@ -104,13 +106,51 @@ func digest(value string) []byte {
 	return sum[:]
 }
 
-func (p *OIDCProvider) CreateClient(ctx context.Context, name, redirect string) (*OIDCClient, string, error) {
-	if strings.TrimSpace(name) == "" || !validOIDCURL(redirect) {
-		return nil, "", ErrOIDCClient
+func (p *OIDCProvider) SaveClient(ctx context.Context, client *OIDCClient) (string, error) {
+	client.Name = strings.TrimSpace(client.Name)
+	if client.Name == "" || !validOIDCURL(client.RedirectURI) {
+		return "", ErrOIDCClient
 	}
+	db := p.db.WithContext(ctx)
+	if client.ClientID == "" {
+		client.ClientID = rand.Text()
+		client.SecretHash = []byte{}
+		var secret string
+		if !client.IsPublic {
+			secret = rand.Text() + rand.Text()
+			client.SecretHash = digest(secret)
+		}
+		return secret, db.Create(client).Error
+	}
+
+	// 编辑只能修改名称和回调地址。回调变更时作废尚未兑换的授权码。
+	return "", db.Transaction(func(tx *gorm.DB) error {
+		var old OIDCClient
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("redirect_uri").
+			Where("client_id = ?", client.ClientID).Take(&old).Error; err != nil {
+			return err
+		}
+		if err := tx.Model(client).Select("name", "redirect_uri").Updates(client).Error; err != nil {
+			return err
+		}
+		if old.RedirectURI != client.RedirectURI {
+			return tx.Exec(`DELETE FROM oidc_grants WHERE client_id = ? AND code_hash IS NOT NULL`, client.ClientID).Error
+		}
+		return nil
+	})
+}
+
+func (p *OIDCProvider) RotateClientSecret(ctx context.Context, id string) (string, error) {
 	secret := rand.Text() + rand.Text()
-	client := &OIDCClient{ClientID: rand.Text(), Name: strings.TrimSpace(name), RedirectURI: redirect, SecretHash: digest(secret)}
-	return client, secret, p.db.WithContext(ctx).Create(client).Error
+	res := p.db.WithContext(ctx).Model(&OIDCClient{}).
+		Where("client_id = ? AND NOT is_public", id).Update("secret_hash", digest(secret))
+	if res.Error != nil {
+		return "", res.Error
+	}
+	if res.RowsAffected == 0 {
+		return "", gorm.ErrRecordNotFound
+	}
+	return secret, nil
 }
 
 func (p *OIDCProvider) RevokeClient(ctx context.Context, id string) error {
@@ -133,7 +173,7 @@ func (p *OIDCProvider) ValidateRequest(ctx context.Context, req OIDCRequest) (*O
 			return nil, ErrOIDCClient
 		}
 	}
-	if req.Challenge != "" || req.ChallengeMethod != "" {
+	if client.IsPublic || req.Challenge != "" || req.ChallengeMethod != "" {
 		if req.ChallengeMethod != "S256" || !pkceChallenge.MatchString(req.Challenge) {
 			return nil, ErrOIDCClient
 		}
@@ -163,12 +203,17 @@ func (p *OIDCProvider) Authorize(ctx context.Context, issuer string, req OIDCReq
 		return "", ErrOIDCGrant
 	default:
 		code := rand.Text() + rand.Text()
-		err := p.db.WithContext(ctx).Exec(`WITH expired AS (DELETE FROM oidc_grants WHERE expires_at <= NOW())
+		// 与修改回调地址互斥，避免验证后用旧地址签发新授权码。
+		res := p.db.WithContext(ctx).Exec(`WITH expired AS (DELETE FROM oidc_grants WHERE expires_at <= NOW())
 			INSERT INTO oidc_grants(client_id,user_id,token_version,issuer,scope,nonce,challenge,code_hash,expires_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW() + INTERVAL '90 seconds')`,
-			req.ClientID, user.ID, user.TokenVersion, issuer, req.Scope, req.Nonce, req.Challenge, digest(code)).Error
-		if err != nil {
-			return "", err
+			SELECT client_id, ?, ?, ?, ?, ?, ?, ?, NOW() + INTERVAL '90 seconds'
+			FROM oidc_clients WHERE client_id = ? AND redirect_uri = ? FOR SHARE`,
+			user.ID, user.TokenVersion, issuer, req.Scope, req.Nonce, req.Challenge, digest(code), req.ClientID, req.RedirectURI)
+		if res.Error != nil {
+			return "", res.Error
+		}
+		if res.RowsAffected != 1 {
+			return "", ErrOIDCClient
 		}
 		q.Set("code", code)
 	}
@@ -244,14 +289,8 @@ func oidcClaims(db *gorm.DB, grant oidcGrant) (jwt.MapClaims, error) {
 }
 
 func (p *OIDCProvider) Exchange(ctx context.Context, issuer, id, secret string, form url.Values) (map[string]any, error) {
-	db := p.db.WithContext(ctx)
-	var client OIDCClient
-	if id == "" || secret == "" || db.Where("client_id = ?", id).First(&client).Error != nil ||
-		subtle.ConstantTimeCompare(client.SecretHash, digest(secret)) != 1 {
+	if id == "" {
 		return nil, ErrOIDCClient
-	}
-	if form.Get("redirect_uri") != client.RedirectURI || form.Get("code") == "" {
-		return nil, ErrOIDCGrant
 	}
 	var challenge string
 	if verifier := form.Get("code_verifier"); verifier != "" {
@@ -266,7 +305,29 @@ func (p *OIDCProvider) Exchange(ctx context.Context, issuer, id, secret string, 
 	}
 	accessToken := rand.Text() + rand.Text()
 	var tokens map[string]any
-	err = db.Transaction(func(tx *gorm.DB) error {
+	err = p.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// 保持共享锁直到兑换完成，密钥轮换和回调修改在同一客户端上按顺序生效。
+		var client OIDCClient
+		err := tx.Clauses(clause.Locking{Strength: "SHARE"}).Where("client_id = ?", id).Take(&client).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return ErrOIDCClient
+		}
+		if err != nil {
+			return err
+		}
+		if client.IsPublic {
+			if secret != "" || form.Get("client_id") != id {
+				return ErrOIDCClient
+			}
+			if challenge == "" {
+				return ErrOIDCGrant
+			}
+		} else if secret == "" || subtle.ConstantTimeCompare(client.SecretHash, digest(secret)) != 1 {
+			return ErrOIDCClient
+		}
+		if form.Get("redirect_uri") != client.RedirectURI || form.Get("code") == "" {
+			return ErrOIDCGrant
+		}
 		// 匹配并原子消费授权码。签名或用户检查失败时回滚。
 		var grant oidcGrant
 		res := tx.Raw(`UPDATE oidc_grants SET code_hash = NULL, access_hash = ?, expires_at = NOW() + INTERVAL '1 hour'

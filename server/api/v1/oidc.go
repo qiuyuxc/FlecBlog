@@ -10,6 +10,7 @@ import (
 	"flec_blog/pkg/errcode"
 	"flec_blog/pkg/response"
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 type OIDCController struct{ Provider *service.OIDCProvider }
@@ -37,7 +38,7 @@ func (c *OIDCController) Discovery(ctx *gin.Context) {
 		"response_modes_supported": []string{"query"}, "grant_types_supported": []string{"authorization_code"},
 		"subject_types_supported": []string{"public"}, "id_token_signing_alg_values_supported": []string{"RS256"},
 		"code_challenge_methods_supported":      []string{"S256"},
-		"token_endpoint_auth_methods_supported": []string{"client_secret_basic", "client_secret_post"},
+		"token_endpoint_auth_methods_supported": []string{"client_secret_basic", "client_secret_post", "none"},
 		"scopes_supported":                      []string{"openid", "profile", "email"},
 		"claims_supported":                      []string{"iss", "sub", "aud", "exp", "iat", "nonce", "name", "preferred_username", "picture", "email", "email_verified"},
 		"request_uri_parameter_supported":       false,
@@ -157,18 +158,49 @@ func (c *OIDCController) ListClients(ctx *gin.Context) {
 	response.Success(ctx, clients)
 }
 
-func (c *OIDCController) CreateClient(ctx *gin.Context) {
+func (c *OIDCController) SaveClient(ctx *gin.Context) {
 	var input struct {
 		Name        string `json:"name" binding:"required,max=100"`
 		RedirectURI string `json:"redirect_uri" binding:"required,max=2048"`
+		IsPublic    bool   `json:"is_public"`
 	}
-	if ctx.ShouldBindJSON(&input) != nil {
+	if ctx.ShouldBindJSON(&input) != nil || strings.TrimSpace(input.Name) == "" {
 		response.Error(ctx, errcode.InvalidParams)
 		return
 	}
-	client, secret, err := c.Provider.CreateClient(ctx.Request.Context(), input.Name, input.RedirectURI)
+	client := service.OIDCClient{
+		ClientID: ctx.Param("id"), Name: input.Name, RedirectURI: input.RedirectURI, IsPublic: input.IsPublic,
+	}
+	secret, err := c.Provider.SaveClient(ctx.Request.Context(), &client)
 	if errors.Is(err, service.ErrOIDCClient) {
 		response.Error(ctx, errcode.InvalidParams.WithKey("oidc.invalidRedirect").WithMsg("请填写有效的 HTTPS 回调地址"))
+		return
+	}
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		response.Error(ctx, errcode.NotFound)
+		return
+	}
+	if err != nil {
+		response.Error(ctx, err)
+		return
+	}
+	if ctx.Param("id") != "" {
+		response.Success(ctx, nil)
+		return
+	}
+	credentials := gin.H{"client_id": client.ClientID}
+	if secret != "" {
+		credentials["client_secret"] = secret
+	}
+	ctx.Header("Cache-Control", "no-store")
+	response.Created(ctx, credentials)
+}
+
+func (c *OIDCController) RotateClientSecret(ctx *gin.Context) {
+	id := ctx.Param("id")
+	secret, err := c.Provider.RotateClientSecret(ctx.Request.Context(), id)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		response.Error(ctx, errcode.NotFound)
 		return
 	}
 	if err != nil {
@@ -176,7 +208,7 @@ func (c *OIDCController) CreateClient(ctx *gin.Context) {
 		return
 	}
 	ctx.Header("Cache-Control", "no-store")
-	response.Created(ctx, gin.H{"client_id": client.ClientID, "client_secret": secret})
+	response.Success(ctx, gin.H{"client_id": id, "client_secret": secret})
 }
 
 func (c *OIDCController) DeleteClient(ctx *gin.Context) {

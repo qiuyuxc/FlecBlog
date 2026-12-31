@@ -55,6 +55,7 @@ export interface NotificationForm {
 export interface UploadForm {
   storage_type: string;
   max_file_size: number;
+  trash_retention_days: number;
   path_pattern: string;
   access_key: string;
   secret_key: string;

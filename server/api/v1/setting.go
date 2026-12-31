@@ -2,6 +2,7 @@ package v1
 
 import (
 	"log/slog"
+	"strconv"
 
 	"flec_blog/internal/model"
 	"flec_blog/internal/service"
@@ -128,6 +129,14 @@ func (c *SettingController) UpdateGroup(ctx *gin.Context) {
 			response.ValidateFailed(ctx, err.Error())
 			return
 		}
+	}
+	if value, ok := settings["trash_retention_days"]; group == model.SettingGroupUpload && ok {
+		days, err := strconv.Atoi(value)
+		if err != nil || days < 1 || days > 3650 {
+			response.Error(ctx, errcode.InvalidParams.WithKey("setting.upload.invalidRetention").WithMsg("回收站保留天数应为 1 到 3650 之间的整数"))
+			return
+		}
+		settings["trash_retention_days"] = strconv.Itoa(days)
 	}
 
 	// 调用 service 更新配置

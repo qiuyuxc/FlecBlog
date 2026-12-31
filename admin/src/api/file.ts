@@ -37,12 +37,20 @@ export function getFileList(params: FileListQuery): Promise<FileListData> {
 }
 
 /**
- * 删除文件
+ * 将文件移入回收站
  * @param id 文件ID
  * @returns Promise<void>
  */
 export function deleteFile(id: number): Promise<void> {
   return request.delete(`/admin/files/${id}`);
+}
+
+export function restoreFile(id: number): Promise<void> {
+  return request.post(`/admin/files/${id}/restore`);
+}
+
+export function purgeFile(id: number): Promise<void> {
+  return request.delete(`/admin/files/${id}/permanent`);
 }
 
 export function deleteUnusedImages(): Promise<{

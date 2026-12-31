@@ -10,7 +10,7 @@
     </transition>
 
     <common-list
-      :title="t('file.pageTitle')"
+      :title="t(trash ? 'file.trash' : 'file.pageTitle')"
       :data="fileList"
       :loading="loading"
       :total="total"
@@ -56,27 +56,38 @@
       </template>
 
       <template #toolbar-after>
-        <input ref="picker" type="file" hidden multiple @change="uploadSelected" />
+        <template v-if="!trash">
+          <input ref="picker" type="file" hidden multiple @change="uploadSelected" />
+          <el-button
+            type="primary"
+            :loading="uploading"
+            :disabled="cleaning || changing"
+            :title="t('file.uploadFiles')"
+            @click="picker?.click()"
+          >
+            <i class="ri-upload-2-line" /><span class="action-text">{{
+              t('file.uploadFiles')
+            }}</span>
+          </el-button>
+          <el-button
+            type="danger"
+            plain
+            :loading="cleaning"
+            :disabled="uploading || changing"
+            :title="t('file.cleanImages')"
+            @click="cleanImages"
+          >
+            <i class="ri-brush-line" /><span class="action-text">{{ t('file.cleanImages') }}</span>
+          </el-button>
+        </template>
         <el-button
-          type="primary"
-          :loading="uploading"
-          :disabled="cleaning"
-          :title="t('file.uploadFiles')"
-          @click="picker?.click()"
+          :disabled="uploading || cleaning || changing"
+          :title="t(trash ? 'file.back' : 'file.trash')"
+          :aria-label="t(trash ? 'file.back' : 'file.trash')"
+          @click="toggleTrash"
         >
-          <i class="ri-upload-2-line" /><span class="action-text">{{ t('file.uploadFiles') }}</span>
-        </el-button>
-        <el-button
-          type="danger"
-          plain
-          :loading="cleaning"
-          :disabled="uploading"
-          :title="t('file.cleanImages')"
-          @click="cleanImages"
-        >
-          <i class="ri-delete-bin-line" /><span class="action-text">{{
-            t('file.cleanImages')
-          }}</span>
+          <i :class="trash ? 'ri-arrow-left-line' : 'ri-delete-bin-line'" />
+          <span class="action-text">{{ t(trash ? 'file.back' : 'file.trash') }}</span>
         </el-button>
       </template>
 
@@ -147,7 +158,13 @@
         </template>
       </el-table-column>
 
-      <el-table-column :label="t('file.uploadTime')" width="180" align="center">
+      <el-table-column v-if="trash" :label="t('file.deletedAt')" width="180" align="center">
+        <template #default="{ row }">{{ formatDateTime(row.deleted_at) }}</template>
+      </el-table-column>
+      <el-table-column v-if="trash" :label="t('file.expiresAt')" width="180" align="center">
+        <template #default="{ row }">{{ formatDateTime(row.expires_at) }}</template>
+      </el-table-column>
+      <el-table-column v-else :label="t('file.uploadTime')" width="180" align="center">
         <template #default="{ row }">
           {{ formatDateTime(row.upload_time) }}
         </template>
@@ -155,11 +172,27 @@
 
       <el-table-column :label="t('file.actionColumn')" width="180" align="center" fixed="right">
         <template #default="{ row }">
-          <el-button link type="primary" size="small" @click="copyUrl(row)">
+          <el-button
+            v-if="trash"
+            link
+            type="primary"
+            size="small"
+            :disabled="changing"
+            @click="changeFile(row, 'restore')"
+          >
+            {{ t('file.restore') }}
+          </el-button>
+          <el-button v-else link type="primary" size="small" @click="copyUrl(row)">
             {{ t('file.copyLink') }}
           </el-button>
-          <el-button link type="danger" size="small" @click="handleDelete(row.id)">
-            {{ t('file.delete') }}
+          <el-button
+            link
+            type="danger"
+            size="small"
+            :disabled="changing || cleaning"
+            @click="changeFile(row, trash ? 'purge' : 'delete')"
+          >
+            {{ t(trash ? 'file.purge' : 'file.delete') }}
           </el-button>
         </template>
       </el-table-column>
@@ -170,11 +203,18 @@
 <script setup lang="ts">
 defineOptions({ name: 'Files' });
 
-import { ref, reactive, onMounted, computed } from 'vue';
+import { ref, reactive, onActivated, onMounted, computed } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import CommonList from '@/components/common/CommonList.vue';
 import FileFilter from './components/FileFilter.vue';
-import { getFileList, deleteFile, deleteUnusedImages, uploadFile } from '@/api/file';
+import {
+  getFileList,
+  deleteFile,
+  restoreFile,
+  purgeFile,
+  deleteUnusedImages,
+  uploadFile,
+} from '@/api/file';
 import type { FileInfo, FileListQuery } from '@/types/file';
 import { formatDateTime } from '@/utils/date';
 import { hasMessage, t } from '@/utils/i18n';
@@ -185,6 +225,8 @@ const fileList = ref<FileInfo[]>([]);
 const total = ref(0);
 const loading = ref(false);
 const showFilter = ref(false);
+const trash = ref(false);
+const changing = ref(false);
 
 const quickFilters = reactive({
   file_type: undefined as string | undefined,
@@ -233,21 +275,35 @@ const handleQuickFilterChange = () => {
   loadList();
 };
 
+let latestRequest = 0;
 const loadList = async () => {
+  const request = ++latestRequest;
   loading.value = true;
   try {
-    const [data] = await Promise.all([
-      getFileList(query.value),
-      new Promise(resolve => setTimeout(resolve, 300)),
-    ]);
+    const data = await getFileList({ ...query.value, trash: trash.value });
+    if (request !== latestRequest) return;
+    const lastPage = Math.max(1, Math.ceil(data.total / data.page_size));
+    if (data.page > lastPage) {
+      query.value.page = lastPage;
+      await loadList();
+      return;
+    }
     fileList.value = data.list;
     total.value = data.total;
   } catch {
-    ElMessage.error(t('file.fetchFailed'));
+    if (request === latestRequest) ElMessage.error(t('file.fetchFailed'));
   } finally {
-    loading.value = false;
+    if (request === latestRequest) loading.value = false;
   }
 };
+
+function toggleTrash() {
+  trash.value = !trash.value;
+  fileList.value = [];
+  total.value = 0;
+  query.value.page = 1;
+  loadList();
+}
 
 const picker = ref<HTMLInputElement>();
 const uploading = ref(false);
@@ -305,17 +361,29 @@ const copyUrl = async (file: FileInfo) => {
   }
 };
 
-const handleDelete = async (id: number) => {
+const fileActions = { delete: deleteFile, restore: restoreFile, purge: purgeFile };
+
+async function changeFile(file: FileInfo, action: keyof typeof fileActions) {
+  if (changing.value) return;
+  changing.value = true;
   try {
-    await ElMessageBox.confirm(t('file.deleteConfirm'), t('file.tipTitle'), {
-      type: 'warning',
-    });
-    await deleteFile(id);
-    loadList();
+    if (action !== 'restore') {
+      const message = t(`file.${action}Confirm`, { name: file.original_name });
+      await ElMessageBox.confirm(message, t(`file.${action}`), {
+        type: 'warning',
+        confirmButtonText: t(`file.${action}`),
+        confirmButtonClass: action === 'purge' ? 'el-button--danger' : '',
+      });
+    }
+    await fileActions[action](file.id);
+    ElMessage.success(t(`file.${action}Success`));
+    await loadList();
   } catch (error) {
-    if (error !== 'cancel' && error instanceof Error) ElMessage.error(error.message);
+    if (error instanceof Error) ElMessage.error(error.message);
+  } finally {
+    changing.value = false;
   }
-};
+}
 
 const isImage = (file: FileInfo) => file.file_type?.startsWith('image/');
 
@@ -342,6 +410,10 @@ onMounted(() => {
   syncQuickFiltersFromQuery();
   loadList();
 });
+
+onActivated(() => {
+  if (trash.value) loadList();
+});
 </script>
 
 <style scoped>
@@ -353,7 +425,7 @@ onMounted(() => {
 .action-text {
   margin-left: 6px;
 }
-@media (max-width: 1024px) {
+@media (max-width: 1200px) {
   .action-text {
     display: none;
   }

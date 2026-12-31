@@ -722,6 +722,10 @@ definitions:
     type: object
   dto.FileResponse:
     properties:
+      deleted_at:
+        $ref: '#/definitions/utils.JSONTime'
+      expires_at:
+        $ref: '#/definitions/utils.JSONTime'
       file_name:
         type: string
       file_size:
@@ -2741,7 +2745,7 @@ paths:
     get:
       consumes:
       - application/json
-      description: 获取已上传的所有文件
+      description: 默认获取正常文件，传入 trash=true 可查看回收站及到期时间
       parameters:
       - description: 关键词搜索（文件名）
         in: query
@@ -2755,6 +2759,10 @@ paths:
         in: query
         name: status
         type: integer
+      - description: 仅查询回收站
+        in: query
+        name: trash
+        type: boolean
       - description: 上传用途 code
         in: query
         name: upload_type
@@ -2861,7 +2869,7 @@ paths:
     delete:
       consumes:
       - application/json
-      description: 删除指定文件，不可恢复，若支持也将同步删除存储桶文件
+      description: 保留文件直至到期或管理员彻底删除
       parameters:
       - description: 文件 ID
         in: path
@@ -2893,7 +2901,79 @@ paths:
             $ref: '#/definitions/response.Response'
       security:
       - BearerAuth: []
-      summary: 删除文件
+      summary: 移入回收站
+      tags:
+      - 文件管理
+  /admin/files/{id}/permanent:
+    delete:
+      parameters:
+      - description: 文件 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - BearerAuth: []
+      summary: 彻底删除回收站文件
+      tags:
+      - 文件管理
+  /admin/files/{id}/restore:
+    post:
+      parameters:
+      - description: 文件 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/response.Response'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - BearerAuth: []
+      summary: 还原文件
       tags:
       - 文件管理
   /admin/friends:

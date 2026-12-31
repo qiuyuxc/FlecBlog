@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"mime/multipart"
+	"net/url"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -269,8 +270,10 @@ func (m *Manager) ReloadStorage() error {
 	return nil
 }
 
+type PathReserved func(storageType, path string) (bool, error)
+
 // HandleUpload 处理文件上传
-func (m *Manager) HandleUpload(req *Request, host string) (*Response, error) {
+func (m *Manager) HandleUpload(req *Request, host string, reserved PathReserved) (*Response, error) {
 	// 1. 验证文件
 	if err := m.validator.Validate(req.File, &m.config.Upload, req.SkipSizeValidation); err != nil {
 		return m.createErrorResponse(fmt.Sprintf("文件验证失败: %v", err)), nil
@@ -283,7 +286,10 @@ func (m *Manager) HandleUpload(req *Request, host string) (*Response, error) {
 	}
 
 	// 3. 生成文件路径
-	filePath := m.generateFilePath(req.UploadType, req.UserID, req.File.Filename)
+	filePath, err := m.generateFilePath(req.UploadType, req.UserID, req.File.Filename, reserved)
+	if err != nil {
+		return nil, err
+	}
 
 	// 4. 打开上传文件
 	file, err := req.File.Open()
@@ -334,9 +340,12 @@ func (m *Manager) HandleUploadFromReader(reader io.Reader) ([]byte, string, erro
 }
 
 // SaveFileData 保存文件数据
-func (m *Manager) SaveFileData(data []byte, fileHash string, originalName string, fileType string, uploadType Type, userID uint, host string) (*FileInfo, error) {
+func (m *Manager) SaveFileData(data []byte, fileHash string, originalName string, fileType string, uploadType Type, userID uint, host string, reserved PathReserved) (*FileInfo, error) {
 	// 1. 生成文件路径
-	filePath := m.generateFilePath(uploadType, userID, originalName)
+	filePath, err := m.generateFilePath(uploadType, userID, originalName, reserved)
+	if err != nil {
+		return nil, err
+	}
 
 	// 2. 保存文件（托管存储返回元数据）
 	var meta storage.SaveMetadata
@@ -361,6 +370,7 @@ func (m *Manager) SaveFileData(data []byte, fileHash string, originalName string
 		FileType:     fileType,
 		FileHash:     fileHash,
 		UploadType:   uploadType,
+		StorageType:  m.config.Upload.StorageType,
 		UserID:       userID,
 		UploadTime:   time.Now().UTC(),
 		FileURL:      m.storage.GetURL(filePath, host),
@@ -379,6 +389,20 @@ type DeleteTarget struct {
 
 // DeleteFile 根据存储类型删除文件
 func (m *Manager) DeleteFile(target DeleteTarget) error {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+
+	// 早期通过 Reader 导入的图片缺失存储类型，只在能匹配原地址时补全。
+	if target.StorageType == "" {
+		u, err := url.Parse(target.FileURL)
+		if err == nil && u.Path == "/uploads/"+target.FilePath {
+			target.StorageType = StorageTypeLocal
+		} else if target.FileURL != "" && m.storage.GetURL(target.FilePath, "") == target.FileURL {
+			target.StorageType = m.config.Upload.StorageType
+		} else {
+			return errors.New("无法识别原文件的存储类型")
+		}
+	}
 	// 托管存储按访问 URL 删除索引
 	if target.StorageType == StorageTypePanel {
 		if target.StorageType == m.config.Upload.StorageType {
@@ -412,9 +436,18 @@ func (m *Manager) DeleteFile(target DeleteTarget) error {
 	return targetStorage.Delete(target.FilePath)
 }
 
-// generateFilePath 生成文件路径（内部方法）
-func (m *Manager) generateFilePath(uploadType Type, userID uint, originalName string) string {
-	return GenerateFilePath(uploadType, userID, originalName, m.config.Upload.PathPattern)
+// 使用自定义命名规则时，同名上传也要保留回收站中的原始内容。
+func (m *Manager) generateFilePath(uploadType Type, userID uint, originalName string, reserved PathReserved) (string, error) {
+	path := GenerateFilePath(uploadType, userID, originalName, m.config.Upload.PathPattern)
+	inTrash, err := reserved(m.config.Upload.StorageType, path)
+	if err != nil {
+		return "", fmt.Errorf("检查文件路径失败: %w", err)
+	}
+	if inTrash {
+		ext := filepath.Ext(path)
+		path = strings.TrimSuffix(path, ext) + "_" + random.Code(8) + ext
+	}
+	return path, nil
 }
 
 // GenerateFilePath 生成文件路径

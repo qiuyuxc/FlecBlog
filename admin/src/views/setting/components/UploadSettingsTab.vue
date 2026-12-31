@@ -30,6 +30,23 @@
       <span class="unit-tip">MB</span>
     </el-form-item>
 
+    <el-form-item>
+      <template #label>
+        <span :class="{ 'field-modified': isFieldModified('trash_retention_days') }">{{
+          t('setting.upload.trashRetention')
+        }}</span>
+      </template>
+      <el-input-number
+        v-model="form.trash_retention_days"
+        :min="1"
+        :max="3650"
+        :precision="0"
+        :value-on-clear="7"
+        :disabled="loading"
+      />
+      <span class="unit-tip">{{ t('setting.upload.trashRetentionHint') }}</span>
+    </el-form-item>
+
     <el-form-item v-if="form.storage_type !== 'panel'">
       <template #label>
         <span :class="{ 'field-modified': isFieldModified('path_pattern') }">{{

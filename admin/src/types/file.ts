@@ -8,6 +8,8 @@ export interface FileInfo {
   file_size: number;
   upload_type: string;
   upload_time: string;
+  deleted_at?: string;
+  expires_at?: string;
   status: number; // 0:未使用 1:使用中
 }
 
@@ -23,6 +25,7 @@ export interface FileListQuery {
   max_size?: number;
   start_time?: string;
   end_time?: string;
+  trash?: boolean;
 }
 
 // 文件列表响应

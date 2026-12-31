@@ -432,7 +432,9 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 			fileManagement.POST("", fileController.Upload) // 上传文件
 			fileManagement.GET("", fileController.List)    // 获取文件列表
 			fileManagement.DELETE("/unused-images", fileController.CleanImages)
-			fileManagement.DELETE("/:id", fileController.Delete) // 删除文件
+			fileManagement.DELETE("/:id", fileController.Delete) // 移入回收站
+			fileManagement.POST("/:id/restore", fileController.Restore)
+			fileManagement.DELETE("/:id/permanent", fileController.Purge)
 		}
 
 		// ==================== 统计管理 ====================
@@ -476,7 +478,9 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 		clients := adminAPI.Group("/oidc/clients", middleware.IsSuperAdmin())
 		{
 			clients.GET("", oidc.ListClients)
-			clients.POST("", oidc.CreateClient)
+			clients.POST("", oidc.SaveClient)
+			clients.PUT("/:id", oidc.SaveClient)
+			clients.POST("/:id/rotate-secret", oidc.RotateClientSecret)
 			clients.DELETE("/:id", oidc.DeleteClient)
 		}
 		settingManagement := adminAPI.Group("/settings")
@@ -534,6 +538,7 @@ func initScheduler(fileService *service.FileService, userService *service.UserSe
 	// 注册清理任务
 	_ = s.AddJob(scheduler.NewJob("清理过期验证码", "0 0 2 * * *", verificationService.CleanExpiredVerifications))
 	_ = s.AddJob(scheduler.NewJob("清理未使用文件", "0 0 3 * * *", fileService.DeleteUnusedFiles))
+	_ = s.AddJob(scheduler.NewJob("清理回收站过期文件", "0 15 * * * *", fileService.PurgeExpiredFiles))
 	_ = s.AddJob(scheduler.NewJob("清理过期Token黑名单", "0 0 4 * * *", userService.CleanupExpiredTokens))
 
 	// RSS订阅相关任务
