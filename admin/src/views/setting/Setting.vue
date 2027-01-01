@@ -8,12 +8,14 @@
           <el-button
             type="primary"
             :loading="saving"
-            :disabled="!canEditSettings"
+            :disabled="loading || !canEditSettings"
             @click="handleSave"
           >
             {{ t('setting.saveConfig') }}
           </el-button>
-          <el-button @click="loadAllConfigs">{{ t('common.reset') }}</el-button>
+          <el-button :disabled="loading || saving" @click="loadAllConfigs">{{
+            t('common.reset')
+          }}</el-button>
         </div>
       </div>
 
@@ -35,6 +37,24 @@
             v-model:form="notificationForm"
             :is-field-modified="notificationIsFieldModified"
             :loading="loading || !canEditSettings"
+          />
+        </el-tab-pane>
+
+        <el-tab-pane v-if="canEditSettings" :label="t('setting.indexing.title')" name="indexing">
+          <IndexingSettingsTab
+            v-if="indexingForm"
+            ref="indexingTabRef"
+            v-model:form="indexingForm"
+            :blog-url="basicForm.blog_url"
+            :original="originalIndexingForm"
+            :original-blog-url="originalBasicForm.blog_url"
+            :loading="loading || saving"
+          />
+          <el-alert
+            v-else-if="!loading"
+            type="error"
+            :closable="false"
+            :title="t('setting.indexing.loadFailed')"
           />
         </el-tab-pane>
 
@@ -104,6 +124,7 @@ import { setTimezone } from '@/utils/timezone';
 import { applyMeta } from '@/utils/meta';
 import BasicSettingsTab from './components/BasicSettingsTab.vue';
 import NotificationSettingsTab from './components/NotificationSettingsTab.vue';
+import IndexingSettingsTab from './components/IndexingSettingsTab.vue';
 import UploadSettingsTab from './components/UploadSettingsTab.vue';
 import AISettingsTab from './components/AISettingsTab.vue';
 import OAuthSettingsTab from './components/OAuthSettingsTab.vue';
@@ -132,6 +153,7 @@ const canEditSettings = computed(() => isSuperAdmin());
 const basicTabRef = ref<InstanceType<typeof BasicSettingsTab>>();
 const oauthTabRef = ref<InstanceType<typeof OAuthSettingsTab>>();
 const adminTabRef = ref<InstanceType<typeof AdminSettingsTab>>();
+const indexingTabRef = ref<InstanceType<typeof IndexingSettingsTab>>();
 
 // 原始配置快照（用于比较修改）
 const originalBasicForm = ref<Record<string, string>>({});
@@ -140,6 +162,23 @@ const originalUploadForm = ref<Record<string, string | number | boolean>>({});
 const originalAiForm = ref<Record<string, string>>({});
 const originalOAuthForm = ref<Record<string, string>>({});
 const originalAdminForm = ref<Record<string, string>>({});
+
+const indexingForm = ref<Record<string, string>>();
+const originalIndexingForm = ref<Record<string, string>>({});
+
+async function loadIndexingConfigs() {
+  if (!canEditSettings.value) return;
+  indexingForm.value = undefined;
+  try {
+    const data = await getSettingGroup('indexing');
+    if ('indexnow.enabled' in data && 'baidu.enabled' in data) {
+      indexingForm.value = data;
+      originalIndexingForm.value = { ...data };
+    }
+  } catch (error) {
+    ElMessage.error((error as Error).message);
+  }
+}
 
 const captchaForm = ref<Record<string, string>>({});
 const originalCaptchaForm = ref<Record<string, string>>({});
@@ -436,6 +475,7 @@ const loadAllConfigs = async () => {
     await Promise.all([
       loadBasicConfigs(),
       loadNotificationConfigs(),
+      loadIndexingConfigs(),
       loadUploadConfigs(),
       loadAIConfigs(),
       loadOAuthConfigs(),
@@ -485,6 +525,12 @@ const handleSave = async () => {
   const days = uploadForm.value.trash_retention_days;
   if (!Number.isInteger(days) || days < 1 || days > 3650) {
     ElMessage.warning(t('setting.upload.invalidRetention'));
+    return;
+  }
+  const indexingError = indexingTabRef.value?.validationError();
+  if (indexingError) {
+    activeTab.value = 'indexing';
+    ElMessage.warning(indexingError);
     return;
   }
 
@@ -623,22 +669,30 @@ const handleSave = async () => {
       admin_favicon: adminForm.value.admin_favicon,
     };
 
-    // 构建需要保存的配置组列表
-    const savePromises = [
-      updateSettingGroup('basic', basicPayload),
-      updateSettingGroup('notification', notificationPayload),
-      updateSettingGroup('upload', uploadPayload),
-      updateSettingGroup('ai', aiPayload),
-      updateSettingGroup('oauth', oauthPayload),
-      updateSettingGroup('admin', adminPayload),
+    // 只提交变更的分组，单独配置推送时无需重写邮件、登录等凭据。
+    const groups: [SettingGroupType, Record<string, string>, Record<string, unknown>][] = [
+      ['basic', basicPayload, originalBasicForm.value],
+      ['notification', notificationPayload, originalNotificationForm.value],
+      ['upload', uploadPayload, originalUploadForm.value],
+      ['ai', aiPayload, originalAiForm.value],
+      ['oauth', oauthPayload, originalOAuthForm.value],
+      ['admin', adminPayload, originalAdminForm.value],
     ];
-
-    if (captchaLoaded.value && isFormDirty(captchaForm.value, originalCaptchaForm.value)) {
-      savePromises.push(updateSettingGroup('captcha', { ...captchaForm.value }));
+    if (captchaLoaded.value) {
+      groups.push(['captcha', { ...captchaForm.value }, originalCaptchaForm.value]);
     }
-
-    // 并行保存所有配置组
-    await Promise.all(savePromises);
+    await Promise.all(
+      groups
+        .filter(([, data, original]) =>
+          Object.keys(data).some(key => key in original && data[key] !== String(original[key]))
+        )
+        .map(([group, data]) => updateSettingGroup(group, data))
+    );
+    // 服务端按已保存的博客地址校验推送配置。
+    if (indexingForm.value && isFormDirty(indexingForm.value, originalIndexingForm.value)) {
+      await updateSettingGroup('indexing', { ...indexingForm.value });
+      originalIndexingForm.value = { ...indexingForm.value };
+    }
 
     // 更新原始值快照
     originalBasicForm.value = { ...basicForm.value };
@@ -668,6 +722,7 @@ const handleSave = async () => {
 const validTabs = new Set<SettingGroupType | 'import-export'>([
   'basic',
   'notification',
+  'indexing',
   'upload',
   'ai',
   'oauth',
@@ -679,6 +734,7 @@ const validTabs = new Set<SettingGroupType | 'import-export'>([
 watch(
   () => route.query.tab,
   tab => {
+    if (tab === 'indexing' && !canEditSettings.value) return;
     if (typeof tab === 'string' && validTabs.has(tab as SettingGroupType | 'import-export')) {
       activeTab.value = tab;
     }
@@ -705,6 +761,7 @@ const hasUnsavedChanges = computed(() => {
   return (
     isFormDirty(basicForm.value, originalBasicForm.value) ||
     isFormDirty(notificationForm.value, originalNotificationForm.value) ||
+    (indexingForm.value && isFormDirty(indexingForm.value, originalIndexingForm.value)) ||
     isFormDirty(uploadForm.value, originalUploadForm.value) ||
     isFormDirty(aiForm.value, originalAiForm.value) ||
     isFormDirty(oauthForm.value, originalOAuthForm.value) ||

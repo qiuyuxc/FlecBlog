@@ -36,6 +36,8 @@ type ArticleService struct {
 	subscriberService *SubscriberService
 	db                *gorm.DB
 	httpClient        *http.Client
+	indexingClient    *http.Client
+	indexingMu        sync.Mutex
 }
 
 // NewArticleService 创建文章服务实例
@@ -47,6 +49,12 @@ func NewArticleService(articleRepo *repository.ArticleRepository, tagRepo *repos
 		commentRepo:  commentRepo,
 		fileService:  fileService,
 		db:           db,
+		indexingClient: &http.Client{
+			Timeout: 8 * time.Second,
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
+		},
 		httpClient: &http.Client{
 			Timeout: 60 * time.Second,
 			Transport: &http.Transport{
@@ -476,16 +484,8 @@ func (s *ArticleService) Create(ctx context.Context, req *dto.CreateArticleReque
 	// 标记内容中的文件为使用中
 	s.markContentFilesAsUsed(req.Content)
 
-	// 如果是发布状态，异步发送订阅推送
-	if article.IsPublish && s.subscriberService != nil {
-		s.pushArticleAsync(ctx, article)
-	}
-
 	if article.IsPublish {
-		slog.InfoContext(ctx, "文章发布成功",
-			slog.Any("article_id", article.ID),
-			slog.String("title", article.Title),
-		)
+		s.afterPublish(ctx, article)
 	}
 
 	return s.Get(ctx, article.ID)
@@ -568,20 +568,27 @@ func (s *ArticleService) Update(ctx context.Context, id uint, req *dto.UpdateArt
 		s.updateContentFileStatus(oldContent, req.Content)
 	}
 
-	// 如果从草稿变为发布状态，异步发送订阅推送
-	if !oldIsPublish && article.IsPublish && s.subscriberService != nil {
-		s.pushArticleAsync(ctx, article)
-	}
-
-	// 从草稿变为发布状态时记一条发布成功
 	if !oldIsPublish && article.IsPublish {
-		slog.InfoContext(ctx, "文章发布成功",
-			slog.Any("article_id", article.ID),
-			slog.String("title", article.Title),
-		)
+		s.afterPublish(ctx, article)
 	}
 
 	return s.Get(ctx, id)
+}
+
+func (s *ArticleService) afterPublish(ctx context.Context, article *model.Article) {
+	slog.InfoContext(ctx, "文章发布成功", slog.Any("article_id", article.ID), slog.String("title", article.Title))
+	if s.subscriberService != nil {
+		s.pushArticleAsync(ctx, article)
+	}
+	if article.PublishTime != nil && article.PublishTime.After(time.Now()) {
+		return
+	}
+	go func() {
+		defer logsetup.RecoverContext(ctx, "文章链接自动推送")
+		if err := s.pushPendingURLs(context.WithoutCancel(ctx)); err != nil {
+			slog.WarnContext(ctx, "处理文章推送队列失败", slog.Any("err", err))
+		}
+	}()
 }
 
 // pushArticleAsync 异步把文章推送给订阅者

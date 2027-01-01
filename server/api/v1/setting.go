@@ -2,6 +2,7 @@ package v1
 
 import (
 	"log/slog"
+	"net/http"
 	"strconv"
 
 	"flec_blog/internal/model"
@@ -52,12 +53,12 @@ func (c *SettingController) Status(ctx *gin.Context) {
 // GetGroup 获取某个分组的所有配置
 //
 //	@Summary		获取配置分组
-//	@Description	获取指定分组的配置键值对。仅超级管理员可查看完整的人机验证配置
+//	@Description	获取指定分组的配置键值对。仅超级管理员可查看完整的人机验证和自动推送配置
 //	@Tags			配置管理
 //	@Accept			json
 //	@Produce		json
 //	@Security		BearerAuth
-//	@Param			group	path		string	true	"配置分组"	Enums(basic, notification, upload, ai, oauth, admin, captcha)
+//	@Param			group	path		string	true	"配置分组"	Enums(basic, notification, upload, ai, oauth, admin, captcha, indexing)
 //	@Success		200		{object}	response.Response{data=map[string]string}
 //	@Failure		400		{object}	response.Response
 //	@Failure		401		{object}	response.Response
@@ -94,12 +95,12 @@ func (c *SettingController) GetGroup(ctx *gin.Context) {
 // UpdateGroup 更新某个分组的配置
 //
 //	@Summary		更新配置分组
-//	@Description	批量更新指定分组的配置项，限超级管理员。captcha 分组的 cap.widget_url 为备用控件脚本的完整 HTTPS 地址，留空仅使用自托管资源
+//	@Description	批量更新指定分组的配置项，限超级管理员。captcha 分组的 cap.widget_url 为备用控件脚本的完整 HTTPS 地址，留空仅使用自托管资源。indexing 分组的 site_url 为推送用的公网博客地址，留空使用 basic 分组的 blog_url。
 //	@Tags			配置管理
 //	@Accept			json
 //	@Produce		json
 //	@Security		BearerAuth
-//	@Param			group	path		string				true	"配置分组"	Enums(basic, notification, upload, ai, oauth, admin, captcha)
+//	@Param			group	path		string				true	"配置分组"	Enums(basic, notification, upload, ai, oauth, admin, captcha, indexing)
 //	@Param			request	body		map[string]string	true	"配置更新内容"
 //	@Success		200		{object}	response.Response
 //	@Failure		400		{object}	response.Response
@@ -149,6 +150,10 @@ func (c *SettingController) UpdateGroup(ctx *gin.Context) {
 
 	// 调用 service 更新配置
 	if err := c.settingService.UpdateGroup(group, settings); err != nil {
+		if _, ok := err.(*errcode.Error); ok {
+			response.Error(ctx, err)
+			return
+		}
 		if err == service.ErrCapWidgetURL {
 			response.Error(ctx, errcode.InvalidParams.WithKey("captcha.invalidWidgetUrl").WithMsg(err.Error()))
 			return
@@ -195,6 +200,21 @@ func (c *SettingController) ResetMCPSecret(ctx *gin.Context) {
 }
 
 // ============ 前台公开接口 ============
+
+// CheckIndexNowKey 仅验证博客前台收到的文件名，密钥不出现在公开配置或请求日志中。
+func (c *SettingController) CheckIndexNowKey(ctx *gin.Context) {
+	ctx.Header("Cache-Control", "no-store")
+	valid, err := c.settingService.CheckIndexNowKey(ctx.GetHeader("X-IndexNow-Key"))
+	if err != nil {
+		response.Error(ctx, err)
+		return
+	}
+	if !valid {
+		ctx.Status(http.StatusNotFound)
+		return
+	}
+	ctx.Status(http.StatusNoContent)
+}
 
 // GetPublicSettingGroup 获取公开的配置分组
 //

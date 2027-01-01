@@ -180,7 +180,7 @@ func (s *SettingService) GetByGroup(group string, isPublicOnly ...bool) (map[str
 
 // GetGroupForCaller 获取配置分组，根据调用者角色决定是否脱敏敏感字段
 func (s *SettingService) GetGroupForCaller(group string, callerRole string) (map[string]string, error) {
-	if group == model.SettingGroupCaptcha && callerRole != string(model.RoleSuperAdmin) {
+	if (group == model.SettingGroupCaptcha || group == model.SettingGroupIndexing) && callerRole != string(model.RoleSuperAdmin) {
 		return s.repo.GetByGroup(group, true)
 	}
 	settings, err := s.repo.GetByGroup(group)
@@ -255,7 +255,9 @@ func (s *SettingService) ResetMCPSecret() (string, error) {
 
 // UpdateGroup 更新某个分组的配置（patch 方式），更新后自动重载
 func (s *SettingService) UpdateGroup(group string, updates map[string]string) error {
-	if group == model.SettingGroupCaptcha {
+	if group == model.SettingGroupCaptcha || group == model.SettingGroupIndexing {
+		s.mu.Lock()
+		defer s.mu.Unlock()
 		current, err := s.repo.GetByGroup(group)
 		if err != nil {
 			return err
@@ -264,7 +266,11 @@ func (s *SettingService) UpdateGroup(group string, updates map[string]string) er
 			current[key] = strings.TrimSpace(value)
 			updates[key] = current[key]
 		}
-		if !ValidCaptchaConfig(current) {
+		if group == model.SettingGroupIndexing {
+			if err := s.validateIndexingConfig(current); err != nil {
+				return err
+			}
+		} else if !ValidCaptchaConfig(current) {
 			if current["provider"] == "cap" && !validCapWidgetURL(current["cap.widget_url"]) {
 				return ErrCapWidgetURL
 			}

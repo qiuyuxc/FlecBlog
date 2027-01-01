@@ -3376,7 +3376,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "获取指定分组的配置键值对。仅超级管理员可查看完整的人机验证配置",
+                "description": "获取指定分组的配置键值对。仅超级管理员可查看完整的人机验证和自动推送配置",
                 "consumes": [
                     "application/json"
                 ],
@@ -3396,7 +3396,8 @@ const docTemplate = `{
                             "ai",
                             "oauth",
                             "admin",
-                            "captcha"
+                            "captcha",
+                            "indexing"
                         ],
                         "type": "string",
                         "description": "配置分组",
@@ -3459,7 +3460,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "批量更新指定分组的配置项，限超级管理员。captcha 分组的 cap.widget_url 为备用控件脚本的完整 HTTPS 地址，留空仅使用自托管资源",
+                "description": "批量更新指定分组的配置项，限超级管理员。captcha 分组的 cap.widget_url 为备用控件脚本的完整 HTTPS 地址，留空仅使用自托管资源。indexing 分组的 site_url 为推送用的公网博客地址，留空使用 basic 分组的 blog_url。",
                 "consumes": [
                     "application/json"
                 ],
@@ -3479,7 +3480,8 @@ const docTemplate = `{
                             "ai",
                             "oauth",
                             "admin",
-                            "captcha"
+                            "captcha",
+                            "indexing"
                         ],
                         "type": "string",
                         "description": "配置分组",

@@ -1230,6 +1230,24 @@
       "commentImportPartial": "导入完成：成功 {success} 条，失败 {failed} 条",
       "importFailedCheckFormat": "导入失败，请检查文件格式"
     },
+    "indexing": {
+      "title": "自动推送",
+      "siteHint": "留空时使用基本配置中的博客地址。手动填写的地址仅用于搜索引擎推送。",
+      "summary": "文章首次发布时，自动将链接提交给已启用的搜索引擎。定时文章在发布后提交。",
+      "enable": "启用推送",
+      "bing": "必应（IndexNow）",
+      "bingHint": "一次提交即可通知必应、Yandex 等支持 IndexNow 的搜索引擎。",
+      "siteKey": "站点验证密钥",
+      "keyHint": "必应用它验证博客归属。首次启用时自动填写，也可粘贴已有的 IndexNow 密钥。保存后博客会自动提供验证文件。",
+      "verify": "查看验证文件",
+      "baidu": "百度普通收录",
+      "baiduHint": "使用博客地址对应的站点 Token。百度的 HTTP 接口会明文传输 Token。",
+      "getToken": "前往百度搜索资源平台获取 Token",
+      "invalidKey": "IndexNow 密钥须为 8 到 128 位字母、数字或连字符",
+      "invalidToken": "请填写百度普通收录的推送 Token",
+      "invalidSite": "请填写以 https:// 或 http:// 开头的公网博客地址",
+      "loadFailed": "自动推送配置加载失败，请点击重置重新加载"
+    },
     "notification": {
       "divEmail": "邮件通知",
       "host": "主机名",

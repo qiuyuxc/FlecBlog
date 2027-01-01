@@ -1230,6 +1230,24 @@
       "commentImportPartial": "匯入完成：成功 {success} 條，失敗 {failed} 條",
       "importFailedCheckFormat": "匯入失敗，請檢查檔案格式"
     },
+    "indexing": {
+      "title": "自動推送",
+      "siteHint": "留空時使用基本設定中的部落格網址。手動填寫的網址僅用於搜尋引擎推送。",
+      "summary": "文章首次發佈時，自動將連結提交給已啟用的搜尋引擎。排程文章會在發佈後提交。",
+      "enable": "啟用推送",
+      "bing": "必應（IndexNow）",
+      "bingHint": "提交一次即可通知 Bing、Yandex 等支援 IndexNow 的搜尋引擎。",
+      "siteKey": "網站驗證金鑰",
+      "keyHint": "Bing 透過此金鑰驗證部落格擁有權。首次啟用時會自動填入，也可貼上已有的 IndexNow 金鑰。儲存後部落格會自動提供驗證檔案。",
+      "verify": "查看驗證檔案",
+      "baidu": "百度普通收錄",
+      "baiduHint": "使用部落格網址對應的網站 Token。百度的 HTTP 介面會以明文傳輸 Token。",
+      "getToken": "前往百度搜尋資源平台取得 Token",
+      "invalidKey": "IndexNow 金鑰須為 8 到 128 個英文字母、數字或連字號",
+      "invalidToken": "請填寫百度普通收錄的推送 Token",
+      "invalidSite": "請填寫以 https:// 或 http:// 開頭、可從公網存取的部落格網址",
+      "loadFailed": "自動推送配置載入失敗，請點選重置以重新載入"
+    },
     "notification": {
       "divEmail": "郵件通知",
       "host": "主機名",

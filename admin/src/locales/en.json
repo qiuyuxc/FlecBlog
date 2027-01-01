@@ -1230,6 +1230,24 @@
       "commentImportPartial": "Import completed: {success} succeeded, {failed} failed",
       "importFailedCheckFormat": "Import failed. Please check the file format"
     },
+    "indexing": {
+      "title": "URL Submission",
+      "siteHint": "Leave blank to use the blog URL from Basic settings. A custom URL applies only to search engine submissions.",
+      "summary": "Submit each article URL to the selected search engines when it first goes live, including scheduled posts.",
+      "enable": "Auto-submit",
+      "bing": "Bing (IndexNow)",
+      "bingHint": "One submission notifies Bing, Yandex and other search engines that support IndexNow.",
+      "siteKey": "Site verification key",
+      "keyHint": "Bing uses this key to verify site ownership. Keep the prefilled value or paste your existing IndexNow key. The blog hosts the verification file after you save.",
+      "verify": "View verification file",
+      "baidu": "Baidu URL Submission",
+      "baiduHint": "Use the token for your blog URL. Baidu’s HTTP endpoint transmits the token in plain text.",
+      "getToken": "Get a token from Baidu Search Resource Platform",
+      "invalidKey": "Use 8 to 128 letters, digits or hyphens for the IndexNow key",
+      "invalidToken": "Enter your Baidu URL submission token",
+      "invalidSite": "Enter a public blog URL starting with https:// or http://",
+      "loadFailed": "Unable to load URL submission settings. Click Reset to reload."
+    },
     "notification": {
       "divEmail": "Email Notification",
       "host": "Host",

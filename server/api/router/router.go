@@ -94,7 +94,7 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 	systemService.StartRegistration()
 
 	// 初始化并启动定时任务调度器
-	s := initScheduler(fileService, userService, verificationService, rssFeedService, friendService)
+	s := initScheduler(fileService, userService, verificationService, rssFeedService, friendService, articleService)
 
 	// 站点时区变更后异步重建调度器，避免等待运行中的任务阻塞配置保存
 	settingService.SetOnTimezoneChange(func() {
@@ -147,6 +147,7 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 	{
 		// ==================== 站点配置（公开接口）====================
 		frontendAPI.GET("/settings/:group", settingController.GetPublicSettingGroup)
+		frontendAPI.GET("/indexnow", settingController.CheckIndexNowKey)
 		frontendAPI.GET("/sitemap", articleController.Sitemap)
 		frontendAPI.GET("/sitemap/collections", articleController.SitemapCollections)
 		frontendAPI.GET("/status", settingController.Status)
@@ -553,8 +554,9 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 }
 
 // initScheduler 初始化并启动定时任务调度器
-func initScheduler(fileService *service.FileService, userService *service.UserService, verificationService *service.VerificationService, rssFeedService *service.RssFeedService, friendService *service.FriendService) *scheduler.Scheduler {
+func initScheduler(fileService *service.FileService, userService *service.UserService, verificationService *service.VerificationService, rssFeedService *service.RssFeedService, friendService *service.FriendService, articleService *service.ArticleService) *scheduler.Scheduler {
 	s := scheduler.NewScheduler()
+	_ = s.AddJob(scheduler.NewJob("文章链接自动推送", "0 * * * * *", articleService.PushPendingURLs))
 
 	// 注册清理任务
 	_ = s.AddJob(scheduler.NewJob("清理过期验证码", "0 0 2 * * *", verificationService.CleanExpiredVerifications))

@@ -17,6 +17,7 @@ type Setting struct {
 const (
 	SettingGroupBasic        = "basic"
 	SettingGroupNotification = "notification"
+	SettingGroupIndexing     = "indexing"
 	SettingGroupUpload       = "upload"
 	SettingGroupAI           = "ai"
 	SettingGroupOAuth        = "oauth"

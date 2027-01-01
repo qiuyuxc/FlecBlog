@@ -22,10 +22,11 @@ func NewArticleRepository(db *gorm.DB) *ArticleRepository {
 
 // ============ 查询方法 ============
 
-// 文章和归档共用可见范围，排除草稿和还未到发布时间的文章。
+// 站点地图和搜索引擎推送共用可见范围。
+const indexableArticle = "is_publish AND slug <> '' AND (publish_time IS NULL OR publish_time <= NOW())"
+
 func (r *ArticleRepository) sitemapArticles(ctx context.Context) *gorm.DB {
-	return r.db.WithContext(ctx).Model(&model.Article{}).
-		Where("is_publish AND slug <> '' AND (publish_time IS NULL OR publish_time <= NOW())")
+	return r.db.WithContext(ctx).Model(&model.Article{}).Where(indexableArticle)
 }
 
 func (r *ArticleRepository) Sitemap(ctx context.Context) ([]dto.SitemapArticle, error) {
@@ -322,7 +323,7 @@ func (r *ArticleRepository) Create(article *model.Article, tagIDs []uint) error 
 				return err
 			}
 		}
-		return nil
+		return queueArticleIndexing(tx, article)
 	})
 }
 
@@ -346,7 +347,7 @@ func (r *ArticleRepository) Update(article *model.Article, tagIDs []uint) error 
 				return err
 			}
 		}
-		return nil
+		return queueArticleIndexing(tx, article)
 	})
 }
 

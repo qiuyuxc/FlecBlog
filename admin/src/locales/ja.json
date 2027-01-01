@@ -1230,6 +1230,24 @@
       "commentImportPartial": "インポート完了：成功 {success} 件、失敗 {failed} 件",
       "importFailedCheckFormat": "インポートに失敗しました。ファイル形式を確認してください"
     },
+    "indexing": {
+      "title": "URL 自動送信",
+      "siteHint": "空欄の場合は基本設定のブログ URL を使用します。ここに入力した URL は検索エンジンへの送信にのみ使用します。",
+      "summary": "記事の初回公開時に、有効な検索エンジンに URL を送信します。予約記事は公開後に送信します。",
+      "enable": "自動送信",
+      "bing": "Bing（IndexNow）",
+      "bingHint": "1 回の送信で Bing や Yandex など IndexNow 対応の検索エンジンに通知します。",
+      "siteKey": "サイト確認キー",
+      "keyHint": "Bing がサイトの所有権を確認するためのキーです。初回は自動入力されます。既存の IndexNow キーも使えます。保存後、ブログが確認ファイルを公開します。",
+      "verify": "認証ファイルを開く",
+      "baidu": "百度の通常登録",
+      "baiduHint": "ブログの URL に対応するトークンを使用します。百度の HTTP API ではトークンが平文で送信されます。",
+      "getToken": "百度検索リソースプラットフォームでトークンを取得",
+      "invalidKey": "IndexNow キーは半角英数字とハイフンで 8～128 文字にしてください",
+      "invalidToken": "百度の通常登録用トークンを入力してください",
+      "invalidSite": "https:// または http:// で始まる公開ブログの URL を入力してください",
+      "loadFailed": "URL 自動送信の設定を読み込めませんでした。リセットを押して再読み込みしてください。"
+    },
     "notification": {
       "divEmail": "メール通知",
       "host": "ホスト名",
