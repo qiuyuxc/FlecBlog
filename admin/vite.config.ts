@@ -46,8 +46,15 @@ export default defineConfig(({ mode }) => {
           globPatterns: ['**/*.{js,css,html,ico,png,woff,woff2}'],
           // 排除大文件
           globIgnores: ['**/remixicon*.svg'],
-          // 不缓存 API 请求
-          navigateFallbackDenylist: [/^\/api/]
+          // 在线导航取最新入口，断网时才回退到与预缓存脚本配套的 HTML。
+          directoryIndex: null,
+          navigateFallback: null,
+          runtimeCaching: [{
+            urlPattern: ({ request, url, sameOrigin }) =>
+              sameOrigin && request.mode === 'navigate' && !url.pathname.startsWith('/api'),
+            handler: 'NetworkOnly',
+            options: { precacheFallback: { fallbackURL: 'index.html' } }
+          }]
         }
       })
     ],

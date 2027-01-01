@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"crypto/sha256"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -12,8 +14,8 @@ import (
 	"time"
 
 	"flec_blog/internal/dto"
+	"flec_blog/internal/model"
 	"flec_blog/pkg/email"
-	"flec_blog/pkg/i18n"
 	"flec_blog/pkg/logsetup"
 	"flec_blog/pkg/panel"
 	"flec_blog/pkg/upload"
@@ -31,7 +33,7 @@ import (
 const panelSyncInterval = 5 * time.Minute
 
 // AppVersion 默认使用源码版本，发布构建通过 -ldflags 注入版本标签。
-var AppVersion = "1.7.0"
+var AppVersion = "1.7.1"
 
 // VersionStatus 版本检测状态
 type VersionStatus struct {
@@ -46,6 +48,7 @@ type SystemService struct {
 	emailClient         *email.Client
 	notificationService *NotificationService
 	panelClient         *panel.Client
+	releases            releaseCache
 	mu                  sync.RWMutex
 	versionStatus       VersionStatus
 	lastPanelSyncTime   time.Time
@@ -69,18 +72,22 @@ func NewSystemService(db *gorm.DB, uploadManager *upload.Manager, emailClient *e
 
 // StartRegistration 启动时注册到 Panel（非阻塞）
 func (s *SystemService) StartRegistration() {
-	if !panel.Enabled() {
+	if s.panelClient.BaseURL == "" {
 		return
 	}
 	go func() {
 		defer logsetup.Recover("Panel 注册与心跳")
 
-		// 从 settings 表读取 client_key
+		// 每个地址单独保存凭据，切换面板时不能把旧面板签发的 client_key 发给新站点。
+		keyName := fmt.Sprintf("client_key.%x", sha256.Sum256([]byte(s.panelClient.BaseURL)))
 		var setting struct{ Value string }
-		if err := s.db.Raw("SELECT value FROM settings WHERE \"group\" = ? AND \"key\" = ?", "panel", "client_key").Scan(&setting).Error; err == nil && setting.Value != "" {
+		if err := s.db.Raw("SELECT value FROM settings WHERE \"group\" = ? AND \"key\" = ?", model.SettingGroupPanel, keyName).Scan(&setting).Error; err != nil {
+			slog.Warn("读取自建面板配置失败", slog.Any("err", err))
+			return
+		}
+		if setting.Value != "" {
 			s.panelClient.SetClientKey(setting.Value)
 		}
-		keyPersisted := setting.Value != ""
 
 		register := func(warnMsg string) {
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -89,22 +96,18 @@ func (s *SystemService) StartRegistration() {
 				slog.WarnContext(ctx, warnMsg, slog.Any("err", err))
 				return
 			}
-			if keyPersisted {
-				return
-			}
-			// 首次注册成功，保存 client_key
-			newKey := panel.CurrentClientKey()
-			if newKey == "" {
+			newKey := s.panelClient.ClientKey()
+			if newKey == "" || setting.Value == newKey {
 				return
 			}
 			if err := s.db.Exec(
 				"INSERT INTO settings (\"group\", \"key\", value, is_public) VALUES (?, ?, ?, false) ON CONFLICT (\"group\", \"key\") DO UPDATE SET value = EXCLUDED.value, updated_at = CURRENT_TIMESTAMP",
-				"panel", "client_key", newKey,
+				model.SettingGroupPanel, keyName, newKey,
 			).Error; err != nil {
 				slog.WarnContext(ctx, "持久化 client_key 失败", slog.Any("err", err))
 				return
 			}
-			keyPersisted = true
+			setting.Value = newKey
 		}
 
 		register("Panel 注册已跳过")
@@ -168,74 +171,38 @@ func (s *SystemService) GetDynamicInfo() *dto.SystemDynamicInfo {
 	info.VersionLatestVersion = status.LatestVersion
 	info.VersionLastCheckError = status.LastCheckError
 
-	go func() {
-		defer logsetup.Recover("Panel 信息同步")
-		s.maybeSyncPanelInfo()
-	}()
+	s.maybeSyncPanelInfo()
 
 	return info
 }
 
-// CheckForUpdates 检查是否有新版本
+// CheckForUpdates 后台同步使用同一版本比较结果，并向超级管理员发送一次站内通知。
 func (s *SystemService) CheckForUpdates() error {
-	latest, err := s.panelClient.FetchLatestVersion(context.Background())
-	if err != nil {
-		s.setVersionStatus(VersionStatus{LastCheckError: err.Error()})
-		return err
+	ctx := context.Background()
+	result := s.CheckUpdate(ctx)
+	if result.LastCheckError != "" {
+		return errors.New(result.LastCheckError)
 	}
-
-	latestVersion := strings.TrimSpace(latest.Version)
-	if latestVersion == "" {
-		err = fmt.Errorf("版本信息缺少 version 字段")
-		s.setVersionStatus(VersionStatus{LastCheckError: err.Error()})
-		return err
-	}
-
-	status := VersionStatus{
-		LatestVersion:  latestVersion,
-		LastCheckError: "",
-	}
-
-	currentVersion := currentVersion()
-	if strings.EqualFold(currentVersion, "dev") {
-		s.setVersionStatus(status)
+	if !result.HasUpdate {
 		return nil
 	}
-
-	compareResult, err := compareVersion(latestVersion, currentVersion)
+	exists, err := s.notificationService.HasVersionUpdateNotification(ctx, result.LatestVersion)
+	if err == nil && !exists {
+		err = s.notificationService.NotifyVersionUpdateToSuperAdmins(ctx, result.CurrentVersion, result.LatestVersion, releasesURL)
+	}
 	if err != nil {
-		err = fmt.Errorf("比较版本失败: %w", err)
-		status.LastCheckError = err.Error()
-		s.setVersionStatus(status)
-		return err
+		s.setVersionStatus(VersionStatus{LatestVersion: result.LatestVersion, LastCheckError: err.Error()})
 	}
-
-	if compareResult > 0 {
-		exists, err := s.notificationService.HasVersionUpdateNotification(context.Background(), latestVersion)
-		if err != nil {
-			status.LastCheckError = err.Error()
-			s.setVersionStatus(status)
-			return err
-		}
-
-		if !exists {
-			releaseURL := "https://github.com/talen8/FlecBlog/releases"
-			if err := s.notificationService.NotifyVersionUpdateToSuperAdmins(context.Background(), currentVersion, latestVersion, releaseURL); err != nil {
-				status.LastCheckError = err.Error()
-				s.setVersionStatus(status)
-				return err
-			}
-		}
-	}
-
-	s.setVersionStatus(status)
-	return nil
+	return err
 }
 
-// SyncPanelInfo 同步 Panel 信息（版本+公告）
+// SyncPanelInfo 检查版本，有自建面板时额外同步公告。
 func (s *SystemService) SyncPanelInfo() error {
-	_ = s.CheckForUpdates()
-	return s.notificationService.FetchAndSyncAnnouncements()
+	err := s.CheckForUpdates()
+	if s.panelClient.BaseURL == "" {
+		return err
+	}
+	return errors.Join(err, s.notificationService.FetchAndSyncAnnouncements())
 }
 
 // maybeSyncPanelInfo 按需同步 Panel 信息（带缓存间隔）
@@ -249,7 +216,7 @@ func (s *SystemService) maybeSyncPanelInfo() {
 
 	s.lastPanelSyncTime = time.Now()
 	go func() {
-		defer logsetup.Recover("Panel 同步")
+		defer logsetup.Recover("同步版本和公告")
 		_ = s.SyncPanelInfo()
 	}()
 }
@@ -259,40 +226,28 @@ func (s *SystemService) CheckUpdate(ctx context.Context) *dto.CheckUpdateRespons
 	currentVer := currentVersion()
 	result := &dto.CheckUpdateResponse{
 		CurrentVersion: currentVer,
+		Versions:       []dto.VersionInfo{},
 	}
+	defer func() {
+		if ctx.Err() == nil {
+			s.setVersionStatus(VersionStatus{LatestVersion: result.LatestVersion, LastCheckError: result.LastCheckError})
+		}
+	}()
 
-	versions, err := s.panelClient.FetchVersions(ctx)
+	versions, err := s.availableVersions(ctx)
 	if err != nil {
 		result.LastCheckError = err.Error()
-		s.setVersionStatus(VersionStatus{LastCheckError: err.Error()})
 		return result
 	}
 
-	if len(versions) == 0 {
-		result.LastCheckError = i18n.Text("system.noVersionInfo")
-		s.setVersionStatus(VersionStatus{LastCheckError: result.LastCheckError})
-		return result
-	}
-
-	latestVersion := strings.TrimSpace(versions[0].Version)
-	result.LatestVersion = latestVersion
-
-	status := VersionStatus{
-		LatestVersion:  latestVersion,
-		LastCheckError: "",
-	}
-
+	result.LatestVersion = strings.TrimSpace(versions[0].Version)
 	if strings.EqualFold(currentVer, "dev") {
-		s.setVersionStatus(status)
 		return result
 	}
 
-	compareResult, err := compareVersion(latestVersion, currentVer)
+	compareResult, err := compareVersion(result.LatestVersion, currentVer)
 	if err != nil {
-		err = fmt.Errorf("比较版本失败: %w", err)
-		status.LastCheckError = err.Error()
-		s.setVersionStatus(status)
-		result.LastCheckError = err.Error()
+		result.LastCheckError = fmt.Sprintf("比较版本失败: %v", err)
 		return result
 	}
 
@@ -302,17 +257,11 @@ func (s *SystemService) CheckUpdate(ctx context.Context) *dto.CheckUpdateRespons
 		for _, v := range versions {
 			cmp, _ := compareVersion(v.Version, currentVer)
 			if cmp > 0 {
-				result.Versions = append(result.Versions, dto.VersionInfo{
-					ID:      v.ID,
-					Version: v.Version,
-					Date:    v.Date,
-					Changes: v.Changes,
-				})
+				result.Versions = append(result.Versions, dto.VersionInfo(v))
 			}
 		}
 	}
 
-	s.setVersionStatus(status)
 	return result
 }
 
@@ -412,10 +361,10 @@ func (s *SystemService) checkEmail() dto.HealthStatus {
 	return dto.HealthOK
 }
 
-// checkPanel 校验官版身份
+// checkPanel 仅检查站长配置的自建面板。
 func (s *SystemService) checkPanel() dto.HealthStatus {
-	if !panel.IsOfficialBuild() {
-		return dto.HealthError
+	if s.panelClient.BaseURL == "" {
+		return dto.HealthUnconfigured
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

@@ -18,6 +18,7 @@ const (
 	SettingGroupBasic        = "basic"
 	SettingGroupNotification = "notification"
 	SettingGroupIndexing     = "indexing"
+	SettingGroupPanel        = "panel"
 	SettingGroupUpload       = "upload"
 	SettingGroupAI           = "ai"
 	SettingGroupOAuth        = "oauth"

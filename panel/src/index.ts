@@ -5,7 +5,7 @@ import type { AppEnv } from './types/common'
 import { handleError } from './utils'
 import { clientAuth } from './middleware/client-auth'
 import { adminAuth } from './middleware/admin-auth'
-import { FILE_HOST, servePublicFile } from './services/storage'
+import { fileBaseUrl, servePublicFile } from './services/storage'
 import api from './routes/api'
 import admin from './routes/admin'
 import auth from './routes/auth'
@@ -15,11 +15,12 @@ const app = new Hono<AppEnv>()
 // 全局中间件
 app.use('*', logger())
 
-// 独立文件域名只提供根路径公开文件访问
+// 独立文件域名只处理文件，默认域名下仅接管 /media/。
 app.use('*', async (c, next) => {
-  if (new URL(c.req.url).host !== FILE_HOST) return next()
-  const name = c.req.path.slice(1)
-  if (c.req.method !== 'GET' || !name || name.includes('/')) return c.notFound()
+  const base = fileBaseUrl(c)
+  if (new URL(c.req.url).host !== base.host || !c.req.path.startsWith(base.pathname)) return next()
+  const name = c.req.path.slice(base.pathname.length)
+  if (c.req.method !== 'GET' || !/^[a-f0-9]{16}(?:\.[a-z0-9]+)?$/.test(name)) return c.notFound()
   return servePublicFile(c, name)
 })
 

@@ -22,7 +22,11 @@
               <span class="label">{{ t('system.latestVersion') }}</span>
               <span class="version-value">
                 <template v-if="latestVersion">
-                  <span v-if="hasNewVersion" class="value version-link" @click="showUpdateDialog">
+                  <span
+                    v-if="update?.has_update"
+                    class="value version-link"
+                    @click="updateDialogVisible = true"
+                  >
                     <span class="new-version-dot"></span>{{ latestVersion }}
                   </span>
                   <span v-else class="value">{{ latestVersion }}</span>
@@ -249,7 +253,7 @@
                 </el-tag>
               </div>
               <div class="info-item">
-                <span class="label">{{ t('system.officialVersionCheck') }}</span>
+                <span class="label">{{ t('system.selfHostedPanel') }}</span>
                 <el-tag :type="statusTagType(staticInfo.panel_status)" size="small">
                   {{ statusText(staticInfo.panel_status) }}
                 </el-tag>
@@ -264,16 +268,16 @@
     <el-dialog
       v-model="updateDialogVisible"
       :title="t('system.updateDialogTitle')"
-      width="600px"
+      width="min(600px, 94vw)"
       :close-on-click-modal="false"
     >
-      <div v-if="updatingVersions.length > 0">
-        <div v-for="version in updatingVersions" :key="version.id" class="version-item-detail">
+      <div v-if="update?.versions?.length">
+        <div v-for="version in update.versions" :key="version.id" class="version-item-detail">
           <div class="version-header">
             <span class="version-tag">{{ version.version }}</span>
             <span class="version-date">{{ version.date }}</span>
           </div>
-          <div class="version-changes" v-html="formatChanges(version.changes)"></div>
+          <div class="version-changes">{{ version.changes || t('system.noUpdateContent') }}</div>
         </div>
       </div>
       <div v-else class="no-changes">{{ t('system.noUpdateContent') }}</div>
@@ -293,7 +297,7 @@ import { ElMessage } from 'element-plus';
 import { Monitor, Cpu, Coin, DataLine, FolderOpened, Connection } from '@element-plus/icons-vue';
 import { getSystemStatic, getSystemDynamic, checkUpdate } from '@/api/system';
 import type { SystemStatic, SystemDynamic, HealthStatus } from '@/types/system';
-import type { VersionInfo } from '@/api/system';
+import type { CheckUpdateResponse } from '@/api/system';
 import { t } from '@/utils/i18n';
 
 let refreshTimer: ReturnType<typeof setInterval> | null = null;
@@ -336,54 +340,16 @@ const dynamicInfo = ref<SystemDynamic>({
 });
 
 const updateDialogVisible = ref(false);
-const panelVersions = ref<VersionInfo[]>([]);
-const updatingVersions = ref<VersionInfo[]>([]);
+const update = ref<CheckUpdateResponse>();
 
-const latestVersion = computed(() => dynamicInfo.value.version_latest_version);
+const latestVersion = computed(
+  () => update.value?.latest_version || dynamicInfo.value.version_latest_version
+);
 
 const currentVersion = computed(() => (staticInfo.value.app_version || 'dev').replace(/^v/, ''));
 
-const hasNewVersion = computed(() => {
-  if (!latestVersion.value || currentVersion.value === 'dev') return false;
-  return compareVersion(latestVersion.value, currentVersion.value) > 0;
-});
-
-const compareVersion = (a: string, b: string): number => {
-  const parseVersion = (v: string): number[] => {
-    return v
-      .replace(/^v/, '')
-      .split('.')
-      .map(n => parseInt(n, 10) || 0);
-  };
-  const av = parseVersion(a);
-  const bv = parseVersion(b);
-  for (let i = 0; i < Math.max(av.length, bv.length); i++) {
-    const an = av[i] || 0;
-    const bn = bv[i] || 0;
-    if (an > bn) return 1;
-    if (an < bn) return -1;
-  }
-  return 0;
-};
-
-const showUpdateDialog = async () => {
-  updatingVersions.value = panelVersions.value
-    .filter(version => {
-      const comparedCurrent = compareVersion(version.version, currentVersion.value);
-      return comparedCurrent > 0;
-    })
-    .sort((a, b) => compareVersion(b.version, a.version));
-
-  updateDialogVisible.value = true;
-};
-
-const formatChanges = (changes: string): string => {
-  // 简单的换行处理，支持换行
-  return changes.replace(/\n/g, '<br>');
-};
-
 const goToGitHub = () => {
-  window.open('https://github.com/talen8/FlecBlog/releases', '_blank');
+  window.open('https://github.com/qiuyuxc/FlecBlog/releases', '_blank', 'noopener,noreferrer');
 };
 
 const fetchStaticInfo = async () => {
@@ -397,23 +363,27 @@ const fetchStaticInfo = async () => {
 const fetchDynamicInfo = async () => {
   try {
     dynamicInfo.value = await getSystemDynamic();
+    const latest = dynamicInfo.value.version_latest_version;
+    if (latest && latest !== update.value?.latest_version) {
+      void autoCheckUpdate();
+    }
   } catch (_error) {
     ElMessage.error(t('system.fetchDynamicFailed'));
   }
 };
 
-let lastCheckTime = 0;
+let checkingVersion = false;
 
 const autoCheckUpdate = async () => {
-  const now = Date.now();
-  if (now - lastCheckTime < 5 * 60 * 1000) return;
-  lastCheckTime = now;
+  if (checkingVersion) return;
+  checkingVersion = true;
   try {
-    const result = await checkUpdate();
-    panelVersions.value = result.versions;
-    await fetchDynamicInfo();
+    update.value = await checkUpdate();
+    dynamicInfo.value.version_last_check_error = update.value.last_check_error;
   } catch (_error) {
-    // 静默失败，不干扰用户
+    dynamicInfo.value.version_last_check_error = t('system.checkFailed');
+  } finally {
+    checkingVersion = false;
   }
 };
 
@@ -703,6 +673,8 @@ onUnmounted(() => {
   }
 
   .version-changes {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
     color: var(--el-text-color-primary);
     font-size: 14px;
     line-height: 1.8;

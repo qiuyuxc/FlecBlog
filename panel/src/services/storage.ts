@@ -3,10 +3,11 @@ import type { AppEnv, Env } from '../types/common'
 import { ApiError } from '../utils'
 import { getSettings } from './settings'
 
-/** 公开文件访问地址 */
-export const FILE_BASE_URL = 'https://sp.flec.top'
-/** 公开文件访问域名 */
-export const FILE_HOST = new URL(FILE_BASE_URL).host
+/** 默认使用面板的 /media/ 路径，可在同一 Worker 上绑定独立文件域名。 */
+export function fileBaseUrl(c: Context<AppEnv>): URL {
+  const host = c.env.FILE_HOST?.trim()
+  return host ? new URL(`https://${host}/`) : new URL('/media/', c.req.url)
+}
 
 /** Telegram 配置 */
 interface TelegramConfig {
@@ -66,27 +67,29 @@ async function getTelegramConfig(env: Env): Promise<TelegramConfig | null> {
 }
 
 /** 拼接公开访问地址 */
-export function buildPublicUrl(id: string, fileName: string): string {
+export function buildPublicUrl(base: URL, id: string, fileName: string): string {
   const match = /\.([A-Za-z0-9]+)$/.exec(fileName)
-  return `${FILE_BASE_URL}/${id}${match ? `.${match[1].toLowerCase()}` : ''}`
+  return new URL(`${id}${match ? `.${match[1].toLowerCase()}` : ''}`, base).href
 }
 
 /** 从公开访问地址提取文件 id */
-export function parsePublicFileId(value: string): string {
+export function parsePublicFileId(base: URL, value: string): string {
   let url: URL
   try {
     url = new URL(value)
   } catch {
     throw new ApiError(400, '无效的文件地址')
   }
-  if (url.host !== FILE_HOST) throw new ApiError(400, '无效的文件地址')
-  const id = url.pathname.slice(1).split('.')[0]
-  if (!id) throw new ApiError(400, '无效的文件地址')
-  return id
+  if (url.origin !== base.origin || !url.pathname.startsWith(base.pathname)) {
+    throw new ApiError(400, '无效的文件地址')
+  }
+  const name = url.pathname.slice(base.pathname.length)
+  if (!/^[a-f0-9]{16}(?:\.[a-z0-9]+)?$/.test(name)) throw new ApiError(400, '无效的文件地址')
+  return name.split('.')[0]
 }
 
 /** 上传文件到 Telegram 并写入索引，图片走 sendPhoto 自动压缩 */
-export async function uploadToTelegram(env: Env, file: File, clientKey: string): Promise<string> {
+export async function uploadToTelegram(env: Env, file: File, clientKey: string, base: URL): Promise<string> {
   const isImage = file.type.startsWith('image/')
   const maxSize = (isImage ? 10 : 20) * 1024 * 1024
   if (file.size > maxSize) {
@@ -148,10 +151,10 @@ export async function uploadToTelegram(env: Env, file: File, clientKey: string):
     .bind(id, fileId, fileName, mimeType, size, clientKey)
     .run()
 
-  return buildPublicUrl(id, fileName)
+  return buildPublicUrl(base, id, fileName)
 }
 
-/** 独立文件域名公开访问 */
+/** 公开文件访问 */
 export async function servePublicFile(c: Context<AppEnv>, name: string): Promise<Response> {
   const id = name.split('.')[0]
   if (!id) throw new ApiError(404, '文件不存在')
@@ -165,9 +168,9 @@ export async function servePublicFile(c: Context<AppEnv>, name: string): Promise
 
   const range = c.req.header('Range')
   const origin = c.req.header('Origin')
-  const cacheKey = new Request(
-    `${FILE_BASE_URL}/${id}?name=${encodeURIComponent(record.file_name)}`
-  )
+  const cacheURL = new URL(id, fileBaseUrl(c))
+  cacheURL.searchParams.set('name', record.file_name)
+  const cacheKey = new Request(cacheURL)
   const etag = `"${id}"`
 
   if (c.req.header('If-None-Match') === etag) {
@@ -228,9 +231,7 @@ export async function servePublicFile(c: Context<AppEnv>, name: string): Promise
   headers.set('Accept-Ranges', 'bytes')
   headers.set('X-Content-Type-Options', 'nosniff')
   headers.set('Access-Control-Allow-Origin', '*')
-  if (record.mime_type === 'image/svg+xml') {
-    headers.set('Content-Security-Policy', "default-src 'none'")
-  }
+  headers.set('Content-Security-Policy', "default-src 'none'; sandbox")
 
   const contentRange = upstream.headers.get('Content-Range')
   if (contentRange) headers.set('Content-Range', contentRange)

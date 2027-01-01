@@ -64,18 +64,24 @@ export async function syncGitHubReleases(env: Env): Promise<SyncVersionsResult> 
       return { success: false, count: 0, error: `GitHub API 错误: ${resp.status}` }
     }
 
-    const releases = await resp.json<{ tag_name: string; published_at: string }[]>()
+    const releases = await resp.json<{
+      tag_name: string
+      published_at: string | null
+      prerelease: boolean
+      draft: boolean
+      body: string | null
+    }[]>()
     let count = 0
 
     for (const release of releases) {
-      if (!release.tag_name.startsWith('v')) continue
+      if (release.draft || release.prerelease || !release.published_at) continue
+      if (!/^v\d+\.\d+\.\d+$/.test(release.tag_name)) continue
 
       const version = release.tag_name.substring(1)
-      if (/-(alpha|beta|rc|pre|dev|snapshot|nightly)(\.\d+)?$/i.test(version)) continue
 
       const result = await env.DB.prepare(
         'INSERT OR IGNORE INTO versions (version, date, changes, enabled) VALUES (?, ?, ?, 0)'
-      ).bind(version, release.published_at.split('T')[0], '').run()
+      ).bind(version, release.published_at.split('T')[0], release.body || '').run()
 
       if (result.meta?.changes && result.meta.changes > 0) count++
     }

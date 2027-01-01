@@ -29,7 +29,9 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}
       API_URL: ${API_URL}
-      # PANEL_ENABLED: false
+      PANEL_URL: ${PANEL_URL:-}
+      PANEL_API_KEY: ${PANEL_API_KEY:-}
+      PANEL_ENABLED: ${PANEL_ENABLED:-}
     ports:
       - "8080:8080"
     volumes:

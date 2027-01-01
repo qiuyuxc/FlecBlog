@@ -62,10 +62,10 @@
 
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { loadRouteLocation, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { login } from '@/api/user';
-import { fetchUserInfo, setAccessToken, clearAuthState } from '@/utils/auth';
+import { checkAuth, fetchUserInfo, setAccessToken, clearAuthState } from '@/utils/auth';
 import { getLanguage, LANGUAGES, setLanguage, t } from '@/utils/i18n';
 import { useTheme } from '@/composables/useTheme';
 import type { LoginParams } from '@/types/user';
@@ -85,6 +85,7 @@ const formState = reactive<LoginParams>({
 });
 
 const handleLogin = async () => {
+  if (loading.value) return;
   if (!formState.email || !formState.password) {
     ElMessage.warning(t('login.required'));
     return;
@@ -94,14 +95,31 @@ const handleLogin = async () => {
   try {
     const { access_token } = await login(formState);
     setAccessToken(access_token);
-    await fetchUserInfo();
-    ElMessage.success(t('login.success'));
-    router.push('/');
+    const user = await fetchUserInfo();
+    if (!user) throw new Error(t('login.failed'));
   } catch (error) {
     clearAuthState();
     ElMessage.error(error instanceof Error ? error.message : t('login.failed'));
+    loading.value = false;
+    return;
+  }
+
+  const dashboard = router.resolve({ name: 'Dashboard' });
+  try {
+    // 一起加载布局和仪表盘，任一模块失效都能在这里捕获。
+    await loadRouteLocation(dashboard);
+    await router.replace(dashboard.fullPath);
+  } catch (error) {
+    console.warn('加载管理页失败', error);
   } finally {
     loading.value = false;
+  }
+
+  if (router.currentRoute.value.name === 'Dashboard') {
+    ElMessage.success(t('login.success'));
+  } else if (router.currentRoute.value.name === 'Login' && checkAuth()) {
+    // 发布后旧登录页引用的脚本可能已下线。保留登录状态，从最新入口进入后台。
+    window.location.replace(dashboard.href);
   }
 };
 </script>

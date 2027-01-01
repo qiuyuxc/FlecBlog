@@ -90,6 +90,9 @@ const INSTALL_SCRIPT =
   '      DB_PASSWORD: ${DB_PASSWORD}\n' +
   '      JWT_SECRET: ${JWT_SECRET}\n' +
   '      API_URL: ${API_URL}\n' +
+  '      PANEL_URL: ${PANEL_URL:-}\n' +
+  '      PANEL_API_KEY: ${PANEL_API_KEY:-}\n' +
+  '      PANEL_ENABLED: ${PANEL_ENABLED:-}\n' +
   '    ports:\n' +
   '      - "${SERVER_PORT}:8080"\n' +
   '    volumes:\n' +
@@ -138,6 +141,7 @@ const INSTALL_SCRIPT =
   '# 数据库密码\nDB_PASSWORD=your_database_password\n' +
   '# JWT 密钥\nJWT_SECRET=your_jwt_secret_key\n' +
   '# API 对外访问地址\nAPI_URL=http://localhost:8080/api/v1\n' +
+  '# 可选的自建 Panel，留空时通过 GitHub Releases 检查版本\nPANEL_URL=\nPANEL_API_KEY=\n' +
   '# 后端服务端口\nSERVER_PORT=8080\n' +
   '# 博客端端口\nBLOG_PORT=3000\n' +
   '# 管理端端口\nADMIN_PORT=4000\n' +

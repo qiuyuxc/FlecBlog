@@ -15,9 +15,8 @@ COPY . .
 # -ldflags="-s -w": 去除调试信息和符号表，减小二进制体积
 ARG TARGETARCH
 ARG APP_VERSION
-ARG PANEL_API_KEY
 RUN CGO_ENABLED=0 GOOS=linux GOARCH="$TARGETARCH" go build \
-    -ldflags="-s -w ${APP_VERSION:+-X flec_blog/internal/service.AppVersion=$APP_VERSION} -X 'flec_blog/pkg/panel.apiKey=${PANEL_API_KEY}'" \
+    -ldflags="-s -w ${APP_VERSION:+-X flec_blog/internal/service.AppVersion=$APP_VERSION}" \
     -o flec_blog ./cmd
 
 # 运行阶段
@@ -25,8 +24,6 @@ FROM alpine:latest
 RUN apk add --no-cache ca-certificates tzdata su-exec
 
 ENV TZ=Asia/Shanghai
-ARG PANEL_API_KEY
-ENV PANEL_API_KEY=${PANEL_API_KEY}
 
 RUN addgroup -g 1000 appuser && \
     adduser -D -u 1000 -G appuser appuser

@@ -1,11 +1,4 @@
-/** Worker 运行时绑定 */
-export interface Env {
-  DB: D1Database
-  ASSETS: Fetcher
-  PANEL_API_KEY?: string
-  ADMIN_USERNAME?: string
-  ADMIN_PASSWORD_HASH?: string
-}
+export type Env = Cloudflare.Env
 
 /** Hono 上下文 */
 export interface AppEnv {

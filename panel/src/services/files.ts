@@ -17,6 +17,7 @@ interface FileRow {
 /** 文件列表 */
 export async function listFiles(
   env: Env,
+  base: URL,
   query: PageQuery,
   filter: FileFilter = {}
 ): Promise<PageResult<FileItem>> {
@@ -53,7 +54,7 @@ export async function listFiles(
 
   return {
     ...result,
-    items: result.items.map((row) => ({ ...row, url: buildPublicUrl(row.id, row.file_name) })),
+    items: result.items.map((row) => ({ ...row, url: buildPublicUrl(base, row.id, row.file_name) })),
   }
 }
 

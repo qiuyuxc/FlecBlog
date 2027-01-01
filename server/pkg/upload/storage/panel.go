@@ -78,6 +78,8 @@ func (s *HostedStorage) Exists(path string) bool {
 
 // HealthCheck 检查存储可用性
 func (s *HostedStorage) HealthCheck() error {
-	// 托管存储连通性由 Panel 保证，面板不可达时上传/删除会立即失败
+	if s.client.BaseURL == "" {
+		return panel.ErrDisabled
+	}
 	return nil
 }

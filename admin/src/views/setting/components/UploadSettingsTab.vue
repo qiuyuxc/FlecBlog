@@ -16,8 +16,16 @@
       >
         <el-option :label="t('setting.upload.storageLocal')" value="local" />
         <el-option :label="t('setting.upload.storageS3')" value="s3" />
-        <el-option :label="t('setting.upload.storagePanel')" value="panel" />
+        <el-option
+          v-if="panelEnabled || form.storage_type === 'panel'"
+          :label="t('setting.upload.storagePanel')"
+          value="panel"
+          :disabled="!panelEnabled"
+        />
       </el-select>
+      <span v-if="!panelEnabled && form.storage_type === 'panel'" class="unit-tip">
+        {{ t('setting.upload.panelDisabled') }}
+      </span>
     </el-form-item>
 
     <el-form-item>
@@ -163,6 +171,7 @@ const form = defineModel<UploadForm>('form', { required: true });
 
 defineProps<{
   loading?: boolean;
+  panelEnabled: boolean;
   isFieldModified: (key: string) => boolean;
 }>();
 </script>

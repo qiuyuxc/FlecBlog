@@ -166,7 +166,7 @@ func (s *NotificationService) HasVersionUpdateNotification(ctx context.Context, 
 	return s.repo.ExistsVersionUpdateNotification(ctx, latestVersion)
 }
 
-// SyncAnnouncements 同步官方公告
+// SyncAnnouncements 同步自建面板公告
 func (s *NotificationService) SyncAnnouncements(ctx context.Context, announcements []panel.Announcement) error {
 	if len(announcements) == 0 {
 		return nil
@@ -217,6 +217,9 @@ func (s *NotificationService) SyncAnnouncements(ctx context.Context, announcemen
 
 // FetchAndSyncAnnouncements 从 Panel 获取公告并同步
 func (s *NotificationService) FetchAndSyncAnnouncements() error {
+	if s.panelClient.BaseURL == "" {
+		return nil
+	}
 	ctx := context.Background()
 
 	announcements, err := s.panelClient.FetchAnnouncements(ctx)

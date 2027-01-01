@@ -10,9 +10,11 @@ import (
 	"flec_blog/internal/model"
 	"flec_blog/internal/repository"
 	"flec_blog/pkg/auth"
+	"flec_blog/pkg/errcode"
 	"flec_blog/pkg/i18n"
 	"flec_blog/pkg/panel"
 	"flec_blog/pkg/random"
+	"flec_blog/pkg/upload"
 	"flec_blog/pkg/utils"
 
 	"gorm.io/gorm"
@@ -180,12 +182,15 @@ func (s *SettingService) GetByGroup(group string, isPublicOnly ...bool) (map[str
 
 // GetGroupForCaller 获取配置分组，根据调用者角色决定是否脱敏敏感字段
 func (s *SettingService) GetGroupForCaller(group string, callerRole string) (map[string]string, error) {
-	if (group == model.SettingGroupCaptcha || group == model.SettingGroupIndexing) && callerRole != string(model.RoleSuperAdmin) {
+	if (group == model.SettingGroupCaptcha || group == model.SettingGroupIndexing || group == model.SettingGroupPanel) && callerRole != string(model.RoleSuperAdmin) {
 		return s.repo.GetByGroup(group, true)
 	}
 	settings, err := s.repo.GetByGroup(group)
 	if err != nil {
 		return nil, err
+	}
+	if group == model.SettingGroupUpload {
+		settings["panel_enabled"] = strconv.FormatBool(panel.Enabled())
 	}
 	if group != model.SettingGroupAI || callerRole == string(model.RoleSuperAdmin) || settings == nil {
 		return settings, nil
@@ -255,6 +260,12 @@ func (s *SettingService) ResetMCPSecret() (string, error) {
 
 // UpdateGroup 更新某个分组的配置（patch 方式），更新后自动重载
 func (s *SettingService) UpdateGroup(group string, updates map[string]string) error {
+	if group == model.SettingGroupUpload {
+		delete(updates, "panel_enabled") // 服务端根据运行环境提供的只读状态。
+		if strings.EqualFold(updates[KeyUploadStorageType], upload.StorageTypePanel) && !panel.Enabled() {
+			return errcode.InvalidParams.WithKey("setting.upload.panelDisabled").WithMsg(panel.ErrDisabled.Error())
+		}
+	}
 	if group == model.SettingGroupCaptcha || group == model.SettingGroupIndexing {
 		s.mu.Lock()
 		defer s.mu.Unlock()

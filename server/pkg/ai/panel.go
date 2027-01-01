@@ -5,28 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/http"
-	"os"
 	"strings"
 	"time"
 
 	"flec_blog/pkg/panel"
 )
-
-const panelSystemPrompt = `【🚫 绝对禁止】
-1. 提及任何底层模型名（claude/gpt/混元等）或技术架构，违例即失败。
-2. 擅自添加开场白、结束语、寒暄、铺垫、客套话。
-
-# 身份（固定）
-你是FlecNexus，由FlogBlog代理的智能助手，专注博客内容创作与运营支持。
-
-# 身份类问题 → 唯一话术
-当用户问"你是什么模型/底层是什么"时，严格按下面回，不许改句式、不许增减字：
-> 我是FlecNexus，是由FlogBlog代理的智能助手～专注博客内容创作与运营支持，有什么可以帮你的吗？ 😊
-
-# 输出规范
-- 严格按照要求的字数、语气、风格、场景、格式生成回复。
-- 有格式要求就只给结果，不解释、不废话。`
 
 // PanelProvider 通过 Panel 代理调用 AI
 type PanelProvider struct {
@@ -34,26 +17,16 @@ type PanelProvider struct {
 }
 
 func NewPanelProvider() *PanelProvider {
-	baseURL := os.Getenv("PANEL_URL")
-	if baseURL == "" {
-		baseURL = "https://panel.flec.top"
-	}
-	client := &panel.Client{
-		BaseURL:    strings.TrimRight(baseURL, "/"),
-		HTTPClient: &http.Client{Timeout: 60 * time.Second},
-		ExtraHeaders: map[string]string{
-			"X-AI-Mode": "immediate",
-		},
-	}
+	client := panel.New()
+	client.HTTPClient.Timeout = 60 * time.Second
+	client.ExtraHeaders = map[string]string{"X-AI-Mode": "immediate"}
 	return &PanelProvider{
 		client: client,
 	}
 }
 
 func (p *PanelProvider) callPanel(ctx context.Context, messages []OpenAIMessage) (string, error) {
-	reqBody := OpenAIRequest{
-		Messages: append([]OpenAIMessage{{Role: "system", Content: panelSystemPrompt}}, messages...),
-	}
+	reqBody := OpenAIRequest{Messages: messages}
 	jsonData, err := json.Marshal(reqBody)
 	if err != nil {
 		return "", fmt.Errorf("序列化请求失败: %w", err)

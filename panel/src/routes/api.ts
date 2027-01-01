@@ -8,7 +8,7 @@ import { listEnabledVersions } from '../services/versions'
 import { listRecent } from '../services/announcements'
 import { forwardToUpstream, getAIConfig } from '../services/ai'
 import { deleteFileIndex } from '../services/files'
-import { parsePublicFileId, uploadToTelegram } from '../services/storage'
+import { fileBaseUrl, parsePublicFileId, uploadToTelegram } from '../services/storage'
 
 /** 客户端接口 /api */
 const api = new Hono<AppEnv>()
@@ -55,12 +55,13 @@ api.post('/storage/upload', async (c) => {
     throw new ApiError(400, '缺少文件字段 file')
   }
 
-  return c.json({ url: await uploadToTelegram(c.env, file, c.req.header('X-Client-Key') || '') })
+  const url = await uploadToTelegram(c.env, file, c.req.header('X-Client-Key') || '', fileBaseUrl(c))
+  return c.json({ url })
 })
 
 /** DELETE /api/storage/delete 删除托管文件索引 */
 api.delete('/storage/delete', async (c) => {
-  const id = parsePublicFileId(c.req.query('url') || '')
+  const id = parsePublicFileId(fileBaseUrl(c), c.req.query('url') || '')
   await deleteFileIndex(c.env, id, c.req.header('X-Client-Key') || '')
   return c.json({ success: true })
 })

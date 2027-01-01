@@ -1,6 +1,7 @@
 name = "flecpanel"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"
+workers_dev = true
 
 [assets]
 directory = "public"
@@ -12,17 +13,13 @@ command = "npm run build"
 [[d1_databases]]
 binding = "DB"
 database_name = "flecpanel-d1"
-database_id = "4d675bad-f3bd-4781-a342-5165a9a47cd2"
 
-[[routes]]
-pattern = "panel.flec.top"
-zone_name = "flec.top"
-custom_domain = true
+[vars]
+# 默认由面板的 /media/ 提供文件。使用独立域名时将其绑定到同一个 Worker。
+FILE_HOST = ""
 
-[[routes]]
-pattern = "sp.flec.top"
-zone_name = "flec.top"
-custom_domain = true
+[secrets]
+required = ["ADMIN_USERNAME", "ADMIN_PASSWORD_HASH", "PANEL_API_KEY"]
 
 [observability]
 enabled = true

@@ -62,6 +62,7 @@
         <el-tab-pane :label="t('setting.tabUpload')" name="upload">
           <UploadSettingsTab
             v-model:form="uploadForm"
+            :panel-enabled="panelEnabled"
             :is-field-modified="uploadIsFieldModified"
             :loading="loading || !canEditSettings"
           />
@@ -246,6 +247,7 @@ const notificationForm = ref<NotificationForm>({
 });
 
 // 上传配置表单
+const panelEnabled = ref(false);
 const uploadForm = ref<UploadForm>({
   storage_type: 'local',
   max_file_size: 10,
@@ -398,6 +400,7 @@ const loadNotificationConfigs = async () => {
 const loadUploadConfigs = async () => {
   try {
     const configs = await loadConfigs('upload');
+    panelEnabled.value = configs.panel_enabled !== 'false';
     const data = {
       storage_type: configs.storage_type || 'local',
       max_file_size: Number(configs.max_file_size || 10),

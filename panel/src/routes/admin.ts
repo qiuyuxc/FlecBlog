@@ -14,6 +14,7 @@ import {
 } from '../services/versions'
 import { createAnnouncement, deleteAnnouncement, listAnnouncements } from '../services/announcements'
 import { listFiles } from '../services/files'
+import { fileBaseUrl } from '../services/storage'
 import { getSettings, saveSettings } from '../services/settings'
 import { listUsage } from '../services/usage'
 
@@ -92,7 +93,7 @@ admin.put('/registrations/:id', async (c) => {
 /** GET /admin/files 文件列表 */
 admin.get('/files', async (c) => {
   return c.json(
-    await listFiles(c.env, parsePage(c), {
+    await listFiles(c.env, fileBaseUrl(c), parsePage(c), {
       keyword: c.req.query('keyword')?.trim() || undefined,
       mime_type: c.req.query('mime_type')?.trim() || undefined,
       site: c.req.query('site')?.trim() || undefined,

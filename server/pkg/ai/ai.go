@@ -1,9 +1,11 @@
 package ai
 
 import (
-	"flec_blog/config"
 	"fmt"
 	"os"
+
+	"flec_blog/config"
+	"flec_blog/pkg/panel"
 )
 
 // Provider AI服务提供商接口
@@ -22,9 +24,9 @@ func GetProvider(cfg *config.AIConfig) (Provider, error) {
 		return NewOpenAIClient(cfg), nil
 	}
 
-	if os.Getenv("PANEL_API_KEY") != "" {
+	if panel.Enabled() && os.Getenv("PANEL_API_KEY") != "" {
 		return NewPanelProvider(), nil
 	}
 
-	return nil, fmt.Errorf("AI配置不完整或非官方版本")
+	return nil, fmt.Errorf("请配置 AI 服务地址、API Key 和模型，或启用自建 Panel 的 AI 服务")
 }

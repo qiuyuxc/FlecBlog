@@ -7,6 +7,7 @@
     "dev:web": "vite web --config web/vite.config.ts",
     "build": "vite build web --config web/vite.config.ts",
     "deploy": "wrangler deploy",
+    "types": "wrangler types src/bindings.d.ts --include-runtime=false --include-main-module=false --strict-vars=false",
     "typecheck:worker": "tsc --noEmit -p tsconfig.json",
     "typecheck:web": "vue-tsc --noEmit -p web/tsconfig.json",
     "typecheck": "npm run typecheck:worker && npm run typecheck:web"

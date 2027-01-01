@@ -8,15 +8,20 @@ import type {
 } from '../types/registrations'
 import { ApiError, paginate, siteDisplaySql } from '../utils'
 
-/** 判定官版状态 */
-function isOfficial(env: Env, apiKey?: string): 0 | 1 {
-  return env.PANEL_API_KEY && apiKey === env.PANEL_API_KEY ? 1 : 0
+/** 自建面板只接受使用本实例共享密钥的站点注册。 */
+async function authorizeRegistration(env: Env, apiKey?: string) {
+  if (!env.PANEL_API_KEY) throw new ApiError(503, '请先配置 PANEL_API_KEY')
+  if (!apiKey || typeof apiKey !== 'string') throw new ApiError(403, '未授权的站点')
+  const encoder = new TextEncoder()
+  const digest = (value: string) => crypto.subtle.digest('SHA-256', encoder.encode(value))
+  const [actual, expected] = await Promise.all([digest(apiKey), digest(env.PANEL_API_KEY)])
+  if (!crypto.subtle.timingSafeEqual(actual, expected)) throw new ApiError(403, '未授权的站点')
 }
 
 /** 转换为输出结构 */
 function toRegistrationResponse(row: Registration): RegistrationResponse {
   const { is_official, ...rest } = row
-  return { ...rest, version: is_official === 0 ? '非官版' : rest.version || '—' }
+  return { ...rest, version: is_official === 0 ? '未授权' : rest.version || '—' }
 }
 
 /** 按 client_key 查询 */
@@ -81,21 +86,22 @@ export async function listRegistrations(
 /** 注册或心跳 */
 export async function registerOrHeartbeat(env: Env, input: RegisterRequest, siteUrl?: string) {
   const { client_key, api_key, api_url, version } = input
-  const official = isOfficial(env, api_key)
+  await authorizeRegistration(env, api_key)
 
   // 已注册部署的心跳
   if (client_key) {
     const existing = await findByClientKey(env, client_key)
     if (!existing) throw new ApiError(401, 'client_key not found')
-    await buildActivityUpdate(env, existing, siteUrl, version, official, api_url).run()
+    if (existing.banned === 1) throw new ApiError(403, '站点已禁用')
+    await buildActivityUpdate(env, existing, siteUrl, version, 1, api_url).run()
     return { status: 'ok' }
   }
 
   // 首次注册
   const clientKey = `panel_${crypto.randomUUID().replace(/-/g, '').slice(0, 24)}`
   await env.DB.prepare(
-    'INSERT INTO registrations (client_key, site_url, api_url, version, is_official) VALUES (?, ?, ?, ?, ?)'
-  ).bind(clientKey, siteUrl || '', api_url || '', version || '', official).run()
+    'INSERT INTO registrations (client_key, site_url, api_url, version, is_official) VALUES (?, ?, ?, ?, 1)'
+  ).bind(clientKey, siteUrl || '', api_url || '', version || '').run()
 
   return { client_key: clientKey }
 }
