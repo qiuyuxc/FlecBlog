@@ -1350,6 +1350,9 @@ definitions:
       code:
         maxLength: 32
         type: string
+      password:
+        maxLength: 256
+        type: string
       setup_token:
         maxLength: 4096
         type: string
@@ -1358,6 +1361,8 @@ definitions:
     type: object
   dto.TwoFactorSetup:
     properties:
+      password_required:
+        type: boolean
       qr_code:
         type: string
       secret:
@@ -1702,10 +1707,51 @@ definitions:
       request_id:
         type: string
     type: object
+  service.MusicQR:
+    properties:
+      expires_in:
+        type: integer
+      id:
+        type: string
+      qr_code:
+        type: string
+    type: object
+  service.MusicStatus:
+    properties:
+      connected:
+        type: boolean
+      enabled:
+        type: boolean
+      nickname:
+        type: string
+      unavailable:
+        type: boolean
+      vip:
+        type: boolean
+    type: object
+  service.MusicTrack:
+    properties:
+      artist:
+        type: string
+      cover:
+        type: string
+      key:
+        type: string
+      name:
+        type: string
+    type: object
   utils.JSONTime:
     properties:
       time.Time:
         type: string
+    type: object
+  v1.musicQRRequest:
+    properties:
+      id:
+        maxLength: 64
+        type: string
+    required:
+    - id
     type: object
   videoparser.VideoInfo:
     properties:
@@ -3620,6 +3666,89 @@ paths:
       summary: 更新动态
       tags:
       - 动态管理
+  /admin/music/netease:
+    delete:
+      parameters:
+      - description: 仅取消指定扫码请求
+        in: query
+        name: pending
+        type: string
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  additionalProperties:
+                    type: boolean
+                  type: object
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 撤销网易云授权
+      tags:
+      - 音乐播放器
+    get:
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/service.MusicStatus'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 查询网易云音乐授权
+      tags:
+      - 音乐播放器
+  /admin/music/netease/qr:
+    post:
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/service.MusicQR'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 获取网易云登录二维码
+      tags:
+      - 音乐播放器
+  /admin/music/netease/qr/check:
+    post:
+      parameters:
+      - description: 扫码请求
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/v1.musicQRRequest'
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  additionalProperties:
+                    type: string
+                  type: object
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 查询扫码状态
+      tags:
+      - 音乐播放器
   /admin/profile:
     get:
       consumes:
@@ -6770,6 +6899,59 @@ paths:
       summary: 动态列表
       tags:
       - 动态
+  /music/audio/{key}:
+    get:
+      parameters:
+      - description: 站内曲目标识
+        in: path
+        name: key
+        required: true
+        type: string
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "206":
+          description: Partial Content
+          schema:
+            type: file
+      summary: 播放当前歌单曲目
+      tags:
+      - 音乐播放器
+  /music/lyrics/{key}:
+    get:
+      parameters:
+      - description: 站内曲目标识
+        in: path
+        name: key
+        required: true
+        type: string
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: string
+      summary: 读取 LRC 歌词
+      tags:
+      - 音乐播放器
+  /music/playlist:
+    get:
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/service.MusicTrack'
+                  type: array
+              type: object
+      summary: 读取站内播放器歌单
+      tags:
+      - 音乐播放器
   /rss.xml:
     get:
       consumes:
@@ -7031,7 +7213,7 @@ paths:
       consumes:
       - application/json
       parameters:
-      - description: 配对凭据及动态码
+      - description: 配对凭据、新密钥生成的动态码和所需的当前登录密码
         in: body
         name: request
         required: true
@@ -7059,7 +7241,7 @@ paths:
       consumes:
       - application/json
       parameters:
-      - description: 已设置密码时需提交 password
+      - description: 发送空对象生成配对密钥，兼容在此步提交 password
         in: body
         name: request
         required: true

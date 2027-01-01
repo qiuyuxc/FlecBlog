@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { setupTwoFactor, changeTwoFactor } from '~/composables/api/user';
+import { setupTwoFactor, enableTwoFactor, disableTwoFactor } from '~/composables/api/user';
 import type { TwoFactorSetup } from '~~/types/auth';
 
 const props = defineProps<{ challenge?: string }>();
@@ -7,19 +7,29 @@ const emit = defineEmits<{ close: []; verified: [] }>();
 const { userInfo } = useUser();
 const { finishLogin } = useAuthActions();
 const toast = useToast();
+const { copy, copied } = useClipboard({ legacy: true });
 const setup = ref<TwoFactorSetup>();
+const showingKey = ref(true);
 const recovery = ref<string[]>([]);
 const password = ref('');
 const code = ref('');
 const loading = ref(false);
 const error = ref('');
-const pairing = computed(() => !props.challenge && !userInfo.value?.two_factor_enabled);
+const pairing = !props.challenge && !userInfo.value?.two_factor_enabled;
 const confirmText = computed(() => {
   if (props.challenge) return $t('security.verify');
   if (recovery.value.length) return $t('security.saved');
-  if (!pairing.value) return $t('security.disable');
-  return setup.value ? $t('security.enable') : $t('common.confirm');
+  if (!pairing) return $t('security.disable');
+  if (!setup.value) return $t('security.retry');
+  return showingKey.value ? $t('security.added') : $t('security.enable');
 });
+
+function returnToKey() {
+  code.value = '';
+  password.value = '';
+  error.value = '';
+  showingKey.value = true;
+}
 
 async function submit() {
   if (loading.value) return;
@@ -30,9 +40,23 @@ async function submit() {
   loading.value = true;
   error.value = '';
   try {
-    if (pairing.value && !setup.value) {
-      setup.value = await setupTwoFactor(password.value);
-      password.value = '';
+    if (pairing && !setup.value) {
+      const enrollment = await setupTwoFactor();
+      if (!enrollment?.secret || !enrollment.setup_token)
+        throw new Error($t('error.twoFactorSetupExpired'));
+      setup.value = enrollment;
+      return;
+    }
+    if (pairing && showingKey.value) {
+      showingKey.value = false;
+      return;
+    }
+    if (setup.value?.password_required && !password.value) {
+      error.value = $t('security.loginPassword');
+      return;
+    }
+    if (pairing && !/^\d{6}$/.test(code.value)) {
+      error.value = $t('security.firstCode');
       return;
     }
     if (!code.value) {
@@ -44,10 +68,13 @@ async function submit() {
       emit('verified');
       return;
     }
-    const result = await changeTwoFactor(code.value, setup.value?.setup_token);
+    const result = setup.value
+      ? await enableTwoFactor(code.value, setup.value.setup_token, password.value)
+      : await disableTwoFactor(code.value);
     setAccessToken(result.access_token);
     userInfo.value = result.user;
     setup.value = undefined;
+    password.value = '';
     code.value = '';
     if (result.recovery_codes?.length) {
       recovery.value = result.recovery_codes;
@@ -63,7 +90,7 @@ async function submit() {
 }
 
 onMounted(() => {
-  if (pairing.value && !userInfo.value?.has_password) submit();
+  if (pairing) void submit();
 });
 </script>
 
@@ -85,33 +112,45 @@ onMounted(() => {
           <code v-for="value in recovery" :key="value">{{ value }}</code>
         </div>
       </template>
-      <template v-else-if="pairing && !setup">
-        <p>{{ $t('security.description') }}</p>
-        <input
-          v-if="userInfo?.has_password"
-          v-model="password"
-          type="password"
-          :placeholder="$t('form.enterPassword')"
-          autocomplete="current-password"
-          :disabled="loading"
-        />
-      </template>
-      <template v-else>
+      <div v-else-if="pairing && showingKey" class="pair">
         <template v-if="setup">
           <p>{{ $t('security.scan') }}</p>
           <img :src="setup.qr_code" :alt="$t('security.twoFactor')" />
+          <span>{{ $t('security.manualKey') }}</span>
           <code>{{ setup.secret }}</code>
+          <button type="button" @click="copy(setup.secret)">
+            {{ copied ? $t('security.copied') : $t('security.copyKey') }}
+          </button>
+        </template>
+        <p v-else-if="loading">{{ $t('common.loadingEllipsis') }}</p>
+      </div>
+      <template v-else>
+        <template v-if="setup">
+          <p>{{ $t('security.firstCode') }}</p>
+          <input
+            v-if="setup.password_required"
+            v-model="password"
+            type="password"
+            :placeholder="$t('security.loginPassword')"
+            autocomplete="current-password"
+            :disabled="loading"
+          />
         </template>
         <p v-else>{{ challenge ? $t('security.codeHint') : $t('security.disableHint') }}</p>
         <input
           v-model.trim="code"
           type="text"
           :placeholder="setup ? $t('security.totp') : $t('security.code')"
-          :aria-label="$t('security.code')"
+          :aria-label="setup ? $t('security.totp') : $t('security.code')"
+          :inputmode="setup ? 'numeric' : 'text'"
           :maxlength="setup ? 6 : 32"
           :disabled="loading"
           autocomplete="one-time-code"
+          @keydown.enter.prevent="submit"
         />
+        <button v-if="setup" type="button" :disabled="loading" @click="returnToKey">
+          {{ $t('security.showKey') }}
+        </button>
       </template>
       <p v-if="error" role="alert">{{ error }}</p>
     </form>
@@ -125,6 +164,19 @@ onMounted(() => {
   color: var(--font-color);
   line-height: 1.6;
   font-size: 14px;
+
+  .pair {
+    display: grid;
+    gap: 8px;
+    text-align: center;
+  }
+
+  button {
+    background: transparent;
+    color: var(--theme-color);
+    border: 0;
+    cursor: pointer;
+  }
 
   input {
     min-width: 0;

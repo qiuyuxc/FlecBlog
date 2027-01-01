@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import { useClipboard } from '@vueuse/core';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
   bindOAuth,
-  changeTwoFactor,
+  disableTwoFactor,
+  enableTwoFactor,
   getAdminProviders,
   setupTwoFactor,
   unbindOAuth,
@@ -19,12 +21,21 @@ const busy = ref(false);
 const user = computed(getUserInfo);
 const enabledProviders = ref<string[]>([]);
 const providers = computed(() => oauthProviders.filter(p => enabledProviders.value.includes(p.id)));
-const step = ref<'account' | 'password' | 'pair' | 'disable' | 'recovery'>('account');
+const step = ref<'account' | 'pair' | 'confirm' | 'disable' | 'recovery'>('account');
+const { copy, copied } = useClipboard({ legacy: true });
 const password = ref('');
 const setup = ref<TwoFactorSetup>();
 const code = ref('');
 const codes = ref<string[]>([]);
 const error = ref('');
+const canConfirm = computed(() => {
+  if (step.value === 'disable') return !!code.value;
+  return (
+    !!setup.value &&
+    /^\d{6}$/.test(code.value) &&
+    (!setup.value.password_required || !!password.value)
+  );
+});
 
 onMounted(async () => {
   try {
@@ -75,27 +86,43 @@ function back() {
   step.value = 'account';
 }
 
-function begin() {
+async function begin() {
+  if (busy.value) return;
+  error.value = '';
   if (user.value?.two_factor_enabled) {
     step.value = 'disable';
     return;
   }
-  step.value = 'password';
-  if (!user.value?.has_password) submit();
+  busy.value = true;
+  try {
+    const pairing = await setupTwoFactor();
+    if (!pairing?.secret || !pairing.setup_token) throw new Error(t('error.twoFactorSetupExpired'));
+    setup.value = pairing;
+    step.value = 'pair';
+  } catch (e) {
+    error.value = (e as Error).message;
+  } finally {
+    busy.value = false;
+  }
+}
+
+function returnToKey() {
+  code.value = '';
+  password.value = '';
+  error.value = '';
+  step.value = 'pair';
 }
 
 async function submit() {
-  if (busy.value) return;
+  if (busy.value || !canConfirm.value) return;
+  const enrollment = setup.value;
+  if (!enrollment && step.value !== 'disable') return;
   busy.value = true;
   error.value = '';
   try {
-    if (step.value === 'password') {
-      setup.value = await setupTwoFactor(password.value);
-      password.value = '';
-      step.value = 'pair';
-      return;
-    }
-    const result = await changeTwoFactor(code.value, setup.value?.setup_token);
+    const result = enrollment
+      ? await enableTwoFactor(code.value, enrollment.setup_token, password.value)
+      : await disableTwoFactor(code.value);
     setAccessToken(result.access_token);
     setUserInfo(result.user);
     back();
@@ -157,32 +184,40 @@ async function submit() {
         <code v-for="value in codes" :key="value">{{ value }}</code>
       </div>
     </template>
-    <form v-else id="verify-factor" @submit.prevent="submit">
-      <template v-if="step === 'password'">
-        <p>{{ t('security.description') }}</p>
+    <div v-else-if="step === 'pair' && setup" class="pair">
+      <p>{{ t('security.scan') }}</p>
+      <img :src="setup.qr_code" :alt="t('security.twoFactor')" />
+      <div>{{ t('security.manualKey') }}</div>
+      <code>{{ setup.secret }}</code>
+      <el-button link type="primary" @click="copy(setup.secret)">{{
+        copied ? t('security.copied') : t('security.copyKey')
+      }}</el-button>
+    </div>
+    <form
+      v-else-if="step === 'confirm' || step === 'disable'"
+      id="verify-factor"
+      @submit.prevent="submit"
+    >
+      <template v-if="step === 'confirm'">
+        <p>{{ t('security.firstCode') }}</p>
         <el-input
-          v-if="user?.has_password"
+          v-if="setup?.password_required"
           v-model="password"
+          class="current-password"
           type="password"
           show-password
           autocomplete="current-password"
-          :placeholder="t('login.passwordPlaceholder')"
+          :placeholder="t('security.loginPassword')"
         />
       </template>
-      <template v-else>
-        <div v-if="setup" class="pair">
-          <p>{{ t('security.scan') }}</p>
-          <img :src="setup.qr_code" :alt="t('security.twoFactor')" />
-          <code>{{ setup.secret }}</code>
-        </div>
-        <p v-else>{{ t('security.disableHint') }}</p>
-        <el-input
-          v-model.trim="code"
-          autocomplete="one-time-code"
-          :maxlength="setup ? 6 : 32"
-          :placeholder="setup ? t('security.totp') : t('security.code')"
-        />
-      </template>
+      <p v-else>{{ t('security.disableHint') }}</p>
+      <el-input
+        v-model.trim="code"
+        autocomplete="one-time-code"
+        :inputmode="step === 'confirm' ? 'numeric' : 'text'"
+        :maxlength="step === 'confirm' ? 6 : 32"
+        :placeholder="step === 'confirm' ? t('security.totp') : t('security.code')"
+      />
     </form>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <template v-if="step !== 'account'" #footer>
@@ -190,20 +225,25 @@ async function submit() {
         t('security.saved')
       }}</el-button>
       <template v-else>
-        <el-button :disabled="busy" @click="back">{{ t('common.cancel') }}</el-button>
+        <el-button v-if="step === 'confirm'" :disabled="busy" @click="returnToKey">{{
+          t('security.showKey')
+        }}</el-button>
+        <el-button v-else :disabled="busy" @click="back">{{ t('common.cancel') }}</el-button>
         <el-button
+          v-if="step === 'pair'"
+          type="primary"
+          :disabled="!setup"
+          @click="step = 'confirm'"
+          >{{ t('security.added') }}</el-button
+        >
+        <el-button
+          v-else
           :type="step === 'disable' ? 'danger' : 'primary'"
           :loading="busy"
-          :disabled="step === 'password' ? user?.has_password && !password : !code"
+          :disabled="!canConfirm"
           native-type="submit"
           form="verify-factor"
-          >{{
-            step === 'disable'
-              ? t('security.disable')
-              : step === 'pair'
-                ? t('security.enable')
-                : t('common.confirm')
-          }}</el-button
+          >{{ step === 'disable' ? t('security.disable') : t('security.enable') }}</el-button
         >
       </template>
     </template>
@@ -232,6 +272,9 @@ p {
 .error {
   color: var(--el-color-danger);
 }
+.current-password {
+  margin-bottom: 12px;
+}
 .pair {
   text-align: center;
   img {
@@ -243,7 +286,7 @@ p {
   }
   code {
     display: block;
-    margin: 10px 0 18px;
+    margin: 6px 0;
     word-break: break-all;
     user-select: all;
   }

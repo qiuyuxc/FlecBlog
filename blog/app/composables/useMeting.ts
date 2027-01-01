@@ -1,4 +1,5 @@
 import type { AudioTrack, LyricLine, MusicApiResponse, MusicSource } from '../../types/music';
+import type { ApiResponse } from '../../types/request';
 
 /** Meting API 兜底地址 */
 const DEFAULT_METING_API = 'https://meting.flec.top/api';
@@ -46,6 +47,7 @@ export async function fetchLrc(lrc: string): Promise<LyricLine[]> {
  */
 export function useMeting() {
   const { basicConfig } = useSysConfig();
+  const siteAPI = (useRuntimeConfig().public.apiUrl as string).replace(/\/+$/, '');
 
   const apiBase = computed(() => basicConfig.value.meting_api?.trim() || DEFAULT_METING_API);
 
@@ -55,6 +57,22 @@ export function useMeting() {
    * @throws 请求或解析失败时抛出
    */
   const fetchTracks = async (source: MusicSource): Promise<AudioTrack[]> => {
+    if (source.managed) {
+      // 站内播放器的来源由服务端决定，切歌时才请求对应音源。
+      const base = new URL(`${siteAPI}/music/`, window.location.origin).href;
+      const res = await fetch(`${base}playlist`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      type Track = Pick<AudioTrack, 'name' | 'artist' | 'cover'> & { key: string };
+      const { data } = (await res.json()) as ApiResponse<Track[]>;
+      return (data ?? []).map(track => ({
+        managed: true,
+        name: track.name || $t('common.unknownSong'),
+        artist: track.artist || $t('common.unknownArtist'),
+        cover: track.cover,
+        url: `${base}audio/${track.key}`,
+        lrc: `${base}lyrics/${track.key}`,
+      }));
+    }
     const { server, type, id } = source;
     const res = await fetch(`${apiBase.value}?server=${server}&type=${type}&id=${id}`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);

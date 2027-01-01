@@ -787,7 +787,15 @@
     "enabled": "Two-factor authentication is on",
     "disabled": "Two-factor authentication is off",
     "disableHint": "Enter a code to disable two-factor authentication. All remaining recovery codes will expire.",
-    "scan": "Scan the QR code or enter the key in your authenticator, then enter the code it generates.",
+    "scan": "Scan this QR code with your authenticator app or enter the key below.",
+    "manualKey": "Manual setup key",
+    "copyKey": "Copy key",
+    "copied": "Copied",
+    "added": "Added to authenticator",
+    "showKey": "Show setup key",
+    "firstCode": "Enter the six-digit code for the FlecBlog account you just added to your authenticator.",
+    "loginPassword": "Enter your current site password",
+    "retry": "Retry",
     "recovery": "Save your recovery codes",
     "recoveryHint": "Two-factor authentication is on. Sign in again on other devices. Save these codes now. Each works once if you lose access to your authenticator.",
     "saved": "I saved the codes"
@@ -796,6 +804,7 @@
     "oauthAlreadyBound": "This identity is already linked. Unlink it from the other account first.",
     "loginExpired": "This sign-in request has expired. Sign in again.",
     "twoFactorInvalid": "Invalid or used code. Try a new authenticator or recovery code.",
+    "twoFactorSetupInvalid": "That code didn't match. Enter the latest six-digit code for the FlecBlog account you just added.",
     "twoFactorSetupExpired": "This setup has expired. Start again.",
     "twoFactorLocked": "Too many attempts. Try again in 5 minutes.",
     "accountDisabled": "This account has been disabled. Please contact the administrator",
@@ -1159,6 +1168,7 @@
     "loginFailed": "Sign-in failed"
   },
   "player": {
+    "preview": "Preview",
     "musicLoadFailed": "Failed to load the music",
     "nextTrack": "Next track",
     "playModeList": "List order",

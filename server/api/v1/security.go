@@ -41,7 +41,7 @@ func (c *UserController) CompleteLogin(ctx *gin.Context) {
 // @Security BearerAuth
 // @Accept json
 // @Produce json
-// @Param request body object true "已设置密码时需提交 password"
+// @Param request body object true "发送空对象生成配对密钥，兼容在此步提交 password"
 // @Success 200 {object} response.Response{data=dto.TwoFactorSetup}
 // @Router /user/2fa/setup [post]
 func (c *UserController) SetupTwoFactor(ctx *gin.Context) {
@@ -69,7 +69,7 @@ func (c *UserController) SetupTwoFactor(ctx *gin.Context) {
 // @Security BearerAuth
 // @Accept json
 // @Produce json
-// @Param request body dto.TwoFactorCode true "配对凭据及动态码"
+// @Param request body dto.TwoFactorCode true "配对凭据、新密钥生成的动态码和所需的当前登录密码"
 // @Success 200 {object} response.Response{data=dto.LoginResponse}
 // @Router /user/2fa/enable [post]
 func (c *UserController) EnableTwoFactor(ctx *gin.Context) {

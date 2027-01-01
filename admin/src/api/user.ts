@@ -35,13 +35,20 @@ export function unbindOAuth(provider: string): Promise<void> {
   return request.delete(`/user/oauth/${provider}`);
 }
 
-export function setupTwoFactor(password: string): Promise<TwoFactorSetup> {
-  return request.post('/user/2fa/setup', { password });
+export function setupTwoFactor(): Promise<TwoFactorSetup> {
+  return request.post('/user/2fa/setup', {});
 }
 
-export function changeTwoFactor(code: string, setupToken?: string): Promise<LoginResponse> {
-  const action = setupToken ? 'enable' : 'disable';
-  return request.post(`/user/2fa/${action}`, { code, setup_token: setupToken });
+export function enableTwoFactor(
+  code: string,
+  setupToken: string,
+  password: string
+): Promise<LoginResponse> {
+  return request.post('/user/2fa/enable', { code, setup_token: setupToken, password });
+}
+
+export function disableTwoFactor(code: string): Promise<LoginResponse> {
+  return request.post('/user/2fa/disable', { code });
 }
 
 /**

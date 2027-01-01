@@ -36,7 +36,12 @@ func (s *UserService) SetupTwoFactor(user *model.User, password string) (*dto.Tw
 	if user.TwoFactorSecret != "" {
 		return nil, errcode.TwoFactorSetupExpired
 	}
-	if user.HasPassword && bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(password)) != nil {
+	// 新客户端先展示配对密钥，提交首个动态码时再确认登录密码。兼容已在此步验证密码的客户端。
+	name := setupName(user)
+	needsPassword := user.HasPassword && password == ""
+	if needsPassword {
+		name += ":pending-password"
+	} else if user.HasPassword && bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(password)) != nil {
 		return nil, errcode.PasswordIncorrect
 	}
 	key, err := totp.Generate(totp.GenerateOpts{Issuer: "FlecBlog", AccountName: user.Email})
@@ -51,13 +56,14 @@ func (s *UserService) SetupTwoFactor(user *model.User, password string) (*dto.Tw
 	if err := png.Encode(&buffer, image); err != nil {
 		return nil, err
 	}
-	token, err := auth.Codec(s.config.JWT.Secret, setupTTL).Encode(setupName(user), key.Secret())
+	token, err := auth.Codec(s.config.JWT.Secret, setupTTL).Encode(name, key.Secret())
 	if err != nil {
 		return nil, err
 	}
 	return &dto.TwoFactorSetup{
 		Secret: key.Secret(), SetupToken: token,
-		QRCode: "data:image/png;base64," + base64.StdEncoding.EncodeToString(buffer.Bytes()),
+		PasswordRequired: needsPassword,
+		QRCode:           "data:image/png;base64," + base64.StdEncoding.EncodeToString(buffer.Bytes()),
 	}, nil
 }
 
@@ -130,12 +136,19 @@ func (s *UserService) verifySecondFactor(user *model.User, code string) error {
 
 func (s *UserService) enableTwoFactor(user *model.User, req *dto.TwoFactorCode) ([]string, error) {
 	var secret string
-	if err := auth.Codec(s.config.JWT.Secret, setupTTL).Decode(setupName(user), req.SetupToken, &secret); err != nil {
-		return nil, errcode.TwoFactorSetupExpired
+	codec := auth.Codec(s.config.JWT.Secret, setupTTL)
+	name := setupName(user)
+	if err := codec.Decode(name, req.SetupToken, &secret); err != nil {
+		if !user.HasPassword || codec.Decode(name+":pending-password", req.SetupToken, &secret) != nil {
+			return nil, errcode.TwoFactorSetupExpired
+		}
+		if req.Password == "" || bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(req.Password)) != nil {
+			return nil, errcode.PasswordIncorrect
+		}
 	}
-	step := matchTOTP(secret, req.Code, 0, time.Now())
+	step := matchTOTP(secret, strings.TrimSpace(req.Code), 0, time.Now())
 	if step == 0 {
-		return nil, errcode.TwoFactorInvalid
+		return nil, errcode.TwoFactorSetupInvalid
 	}
 	encrypted, err := auth.Codec(s.config.JWT.Secret, 0).Encode(fmt.Sprintf("totp:%d", user.ID), secret)
 	if err != nil {

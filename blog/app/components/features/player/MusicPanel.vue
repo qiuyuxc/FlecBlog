@@ -192,7 +192,14 @@ const onBodyLeave = (el: Element) => {
           </div>
           <template v-else>
             <div class="panel-title" :title="currentTrack.name">{{ currentTrack.name }}</div>
-            <div class="panel-artist" :title="currentTrack.artist">{{ currentTrack.artist }}</div>
+            <div v-if="state.failed" class="panel-artist" role="alert">
+              {{ $t('player.musicLoadFailed') }}
+            </div>
+            <div v-else class="panel-artist" :title="currentTrack.artist">
+              <span v-if="currentTrack.managed && state.duration > 0 && state.duration <= 30.1"
+                >{{ $t('player.preview') }} · </span
+              >{{ currentTrack.artist }}
+            </div>
           </template>
         </div>
       </div>

@@ -90,6 +90,7 @@ var (
 	LastLoginMethod       = NewError(10001, "至少保留一种登录方式").WithKey("error.lastLoginMethod").WithHTTPStatus(http.StatusBadRequest)
 	LoginExpired          = NewError(10001, "登录请求已失效，请重新登录").WithKey("error.loginExpired").WithHTTPStatus(http.StatusBadRequest)
 	TwoFactorInvalid      = NewError(10001, "动态码或恢复码无效或已使用，请重试").WithKey("error.twoFactorInvalid").WithHTTPStatus(http.StatusBadRequest)
+	TwoFactorSetupInvalid = NewError(10001, "动态码不匹配，请输入刚添加的 FlecBlog 账号的最新 6 位动态码").WithKey("error.twoFactorSetupInvalid").WithHTTPStatus(http.StatusBadRequest)
 	TwoFactorSetupExpired = NewError(10001, "验证器设置已失效，请重新设置").WithKey("error.twoFactorSetupExpired").WithHTTPStatus(http.StatusBadRequest)
 	TwoFactorLocked       = NewError(10005, "验证失败次数过多，请 5 分钟后重试").WithKey("error.twoFactorLocked").WithHTTPStatus(http.StatusTooManyRequests)
 

@@ -22,6 +22,7 @@ export interface TwoFactorSetup {
   qr_code: string;
   secret: string;
   setup_token: string;
+  password_required: boolean;
 }
 
 /** 注册请求参数 */

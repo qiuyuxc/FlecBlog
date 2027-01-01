@@ -36,13 +36,13 @@ export const deactivateAccount = async (data: DeactivateAccountParams) => {
 
 export const bindOAuth = (provider: string) => userApi.post<{ url: string }>(`/oauth/${provider}`);
 
-export const setupTwoFactor = (password: string) =>
-  userApi.post<TwoFactorSetup>('/2fa/setup', { password });
+export const setupTwoFactor = () => userApi.post<TwoFactorSetup>('/2fa/setup', {});
 
-export const changeTwoFactor = (code: string, setupToken?: string) => {
-  const action = setupToken ? 'enable' : 'disable';
-  return userApi.post<LoginResponse>(`/2fa/${action}`, { code, setup_token: setupToken });
-};
+export const enableTwoFactor = (code: string, setupToken: string, password: string) =>
+  userApi.post<LoginResponse>('/2fa/enable', { code, setup_token: setupToken, password });
+
+export const disableTwoFactor = (code: string) =>
+  userApi.post<LoginResponse>('/2fa/disable', { code });
 
 /** 解绑第三方账号 */
 export const unbindOAuth = async (provider: string) => {

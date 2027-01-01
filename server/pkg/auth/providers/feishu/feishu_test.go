@@ -1,6 +1,8 @@
 package feishu
 
 import (
+	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
@@ -40,9 +42,12 @@ func TestEnterpriseAuthorization(t *testing.T) {
 	p.client.Transport = testTransport(func(r *http.Request) (*http.Response, error) {
 		var body string
 		switch r.URL.String() {
-		case "https://accounts.feishu.cn/oauth/v3/token":
-			if r.Method != "POST" || r.FormValue("client_secret") != cfg.AppSecret || r.FormValue("code") != "one-time" ||
-				oauth2.S256ChallengeFromVerifier(r.FormValue("code_verifier")) != q.Get("code_challenge") {
+		case "https://open.feishu.cn/open-apis/authen/v2/oauth/token":
+			var payload map[string]string
+			if r.Method != "POST" || r.Header.Get("Content-Type") != "application/json; charset=utf-8" ||
+				json.NewDecoder(r.Body).Decode(&payload) != nil || payload["grant_type"] != "authorization_code" ||
+				payload["client_id"] != cfg.AppID || payload["client_secret"] != cfg.AppSecret || payload["code"] != "one-time" ||
+				payload["redirect_uri"] != q.Get("redirect_uri") || oauth2.S256ChallengeFromVerifier(payload["code_verifier"]) != q.Get("code_challenge") {
 				t.Fatal("飞书换取令牌时缺少凭据或 PKCE 参数不匹配")
 			}
 			body = `{"code":0,"access_token":"test-token","token_type":"Bearer"}`
@@ -77,5 +82,24 @@ func TestEnterpriseAuthorization(t *testing.T) {
 		if _, err := p.FetchUser(session); err == nil {
 			t.Errorf("接受了无效的企业身份 %s", info)
 		}
+	}
+}
+
+func TestTokenFailureIsRedactedAndNotRetried(t *testing.T) {
+	p := New(config.FeishuConfig{AppID: "cli_test", AppSecret: "test"})
+	login, err := p.BeginAuth("state")
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	p.client.Transport = testTransport(func(r *http.Request) (*http.Response, error) {
+		calls++
+		return &http.Response{StatusCode: http.StatusBadRequest, Body: io.NopCloser(strings.NewReader(
+			`{"code":20049,"error":"invalid_grant","error_description":"sensitive"}`))}, nil
+	})
+	_, err = login.Authorize(p, url.Values{"code": {"one-time"}})
+	var failure *APIError
+	if !errors.As(err, &failure) || failure.Code != 20049 || failure.HTTPStatus != 400 || strings.Contains(err.Error(), "sensitive") || calls != 1 {
+		t.Fatal("换取失败时应保留数字错误码，禁止回显原始响应或重试授权码")
 	}
 }

@@ -2,6 +2,7 @@
 package feishu
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
@@ -19,6 +20,15 @@ import (
 
 const userInfoURL = "https://open.feishu.cn/open-apis/authen/v1/user_info"
 
+// APIError 仅保留可安全记录的阶段和数字错误码，飞书原始响应可能包含敏感信息。
+type APIError struct {
+	Stage      string
+	HTTPStatus int
+	Code       int
+}
+
+func (e *APIError) Error() string { return "飞书授权失败: " + e.Stage }
+
 type Provider struct {
 	name      string
 	tenantKey string
@@ -33,9 +43,9 @@ func New(cfg config.FeishuConfig) *Provider {
 		config: oauth2.Config{
 			ClientID: cfg.AppID, ClientSecret: cfg.AppSecret, RedirectURL: cfg.RedirectURL,
 			Endpoint: oauth2.Endpoint{
-				AuthURL:   "https://accounts.feishu.cn/open-apis/authen/v1/authorize",
-				TokenURL:  "https://accounts.feishu.cn/oauth/v3/token",
-				AuthStyle: oauth2.AuthStyleInParams,
+				AuthURL: "https://accounts.feishu.cn/open-apis/authen/v1/authorize",
+				// 飞书「获取授权码」的 code_challenge 说明要求这个网页入口暂时搭配 v2。
+				TokenURL: "https://open.feishu.cn/open-apis/authen/v2/oauth/token",
 			},
 		},
 		client: &http.Client{
@@ -84,12 +94,32 @@ func (p *Provider) UnmarshalSession(data string) (goth.Session, error) {
 
 func (s *session) Authorize(provider goth.Provider, params goth.Params) (string, error) {
 	p := provider.(*Provider)
-	if params.Get("code") == "" || s.Verifier == "" {
-		return "", errors.New("缺少飞书授权码或 PKCE 凭据")
+	if params.Get("code") == "" || len(s.Verifier) < 43 || len(s.Verifier) > 128 {
+		return "", &APIError{Stage: "pkce_session"}
 	}
-	token, err := p.config.Exchange(goth.ContextForClient(p.client), params.Get("code"), oauth2.VerifierOption(s.Verifier))
-	if err != nil || token.AccessToken == "" || token.Extra("code") != float64(0) {
-		return "", errors.New("飞书授权码换取令牌失败")
+	// v2 要求 JSON。授权码为一次性，失败时由用户重新发起完整授权。
+	body, err := json.Marshal(map[string]string{
+		"grant_type": "authorization_code", "client_id": p.config.ClientID,
+		"client_secret": p.config.ClientSecret, "redirect_uri": p.config.RedirectURL,
+		"code": params.Get("code"), "code_verifier": s.Verifier,
+	})
+	if err != nil {
+		return "", err
+	}
+	s.Verifier = ""
+	resp, err := p.client.Post(p.config.Endpoint.TokenURL, "application/json; charset=utf-8", bytes.NewReader(body))
+	if err != nil {
+		return "", &APIError{Stage: "token_transport"}
+	}
+	defer resp.Body.Close()
+	var token struct {
+		Code        int    `json:"code"`
+		Error       string `json:"error"`
+		AccessToken string `json:"access_token"`
+	}
+	token.Code = -1
+	if json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&token) != nil || resp.StatusCode != http.StatusOK || token.Code != 0 || token.Error != "" || token.AccessToken == "" {
+		return "", &APIError{Stage: "token_v2", HTTPStatus: resp.StatusCode, Code: token.Code}
 	}
 	s.accessToken = token.AccessToken
 	return s.accessToken, nil
@@ -107,11 +137,11 @@ func (p *Provider) FetchUser(s goth.Session) (goth.User, error) {
 	req.Header.Set("Authorization", "Bearer "+token)
 	resp, err := p.client.Do(req)
 	if err != nil {
-		return goth.User{}, err
+		return goth.User{}, &APIError{Stage: "user_info_transport"}
 	}
 	defer resp.Body.Close()
 	var result struct {
-		Code *int `json:"code"`
+		Code int `json:"code"`
 		Data struct {
 			TenantKey       string `json:"tenant_key"`
 			OpenID          string `json:"open_id"`
@@ -121,12 +151,16 @@ func (p *Provider) FetchUser(s goth.Session) (goth.User, error) {
 			EnterpriseEmail string `json:"enterprise_email"`
 		} `json:"data"`
 	}
-	if resp.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&result) != nil || result.Code == nil || *result.Code != 0 {
-		return goth.User{}, errors.New("获取飞书用户信息失败")
+	result.Code = -1
+	if json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&result) != nil || resp.StatusCode != http.StatusOK || result.Code != 0 {
+		return goth.User{}, &APIError{Stage: "user_info", HTTPStatus: resp.StatusCode, Code: result.Code}
 	}
 	u := result.Data
-	if u.TenantKey != p.tenantKey || strings.TrimSpace(u.OpenID) == "" {
-		return goth.User{}, errors.New("飞书身份不属于指定企业或缺少 Open ID")
+	if u.TenantKey != p.tenantKey {
+		return goth.User{}, &APIError{Stage: "tenant_key"}
+	}
+	if strings.TrimSpace(u.OpenID) == "" {
+		return goth.User{}, &APIError{Stage: "open_id"}
 	}
 	// Open ID 的作用域为应用。切换企业或应用后，旧绑定不能匹配新身份。
 	id := sha256.Sum256([]byte(u.TenantKey + "\x00" + p.config.ClientID + "\x00" + u.OpenID))

@@ -141,6 +141,15 @@ func (s *SettingService) EmailConfig() (config.NotificationConfig, config.BasicC
 	return s.config.Notification, s.config.Basic
 }
 
+func (s *SettingService) MetingAPI() string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if endpoint := strings.TrimSpace(s.config.Basic.MetingAPI); endpoint != "" {
+		return endpoint
+	}
+	return "https://meting.flec.top/api"
+}
+
 // MCPSecret 返回当前 MCP Secret 的并发安全快照
 func (s *SettingService) MCPSecret() string {
 	s.mu.RLock()
@@ -382,7 +391,7 @@ func (s *SettingService) ApplyDatabaseConfig(cfg *config.Config) error {
 		if v, ok := basicSettings[KeyBasicEmojis]; ok && v != "" {
 			cfg.Basic.Emojis = v
 		}
-		if v, ok := basicSettings[KeyBasicMetingAPI]; ok && v != "" {
+		if v, ok := basicSettings[KeyBasicMetingAPI]; ok {
 			cfg.Basic.MetingAPI = v
 		}
 		if v, ok := basicSettings[KeyBasicCravatarURL]; ok && v != "" {

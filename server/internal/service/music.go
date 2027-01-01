@@ -1,0 +1,286 @@
+package service
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"regexp"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"flec_blog/config"
+	"flec_blog/pkg/auth"
+	"flec_blog/pkg/netease"
+	"flec_blog/pkg/utils"
+
+	"github.com/gorilla/securecookie"
+	"github.com/ulule/limiter/v3"
+	"github.com/ulule/limiter/v3/drivers/store/memory"
+	"golang.org/x/sync/singleflight"
+	"gorm.io/gorm"
+)
+
+// 网易云官方榜单是固定 ID 的公开歌单，曲目随榜单更新。
+var musicCharts = map[string]string{
+	"hot":      "3778678",
+	"new":      "3779629",
+	"rising":   "19723756",
+	"original": "2884035",
+}
+
+var playlistNumber = regexp.MustCompile(`^[1-9][0-9]{0,18}$`)
+
+func playlistID(server, chart, id string) string {
+	switch server {
+	case "netease_top":
+		if selected := musicCharts[chart]; selected != "" {
+			return selected
+		}
+		return musicCharts["hot"]
+	case "netease", "":
+		return strings.TrimSpace(id)
+	default:
+		return ""
+	}
+}
+
+func publicMusicConfig(values map[string]any) {
+	// 只在后台保留站长上一次填写的歌单号，切换榜单后不下发它。
+	if values["music_server"] == "netease_top" {
+		chart, _ := values["music_chart"].(string)
+		values["music_id"] = playlistID("netease_top", chart, "")
+		values["music_server"] = "netease"
+	}
+	delete(values, "music_chart")
+	values["music_managed"] = true
+}
+
+type MusicService struct {
+	db        *gorm.DB
+	settings  *SettingService
+	endpoint  string
+	client    *netease.Client
+	codec     *securecookie.SecureCookie
+	media     *http.Client
+	streaming *http.Client
+	requests  singleflight.Group
+	playLimit *limiter.Limiter
+
+	mu              sync.Mutex
+	profile         netease.Profile
+	profileRevision string
+	profileUntil    time.Time
+	playlist        *musicPlaylist
+	streams         map[string]musicStream
+}
+
+func NewMusicService(db *gorm.DB, settings *SettingService, cfg *config.Config) *MusicService {
+	media := utils.NewSafeHTTPClient(30 * time.Second)
+	return &MusicService{
+		db: db, settings: settings, endpoint: cfg.NeteaseAPIURL,
+		client: netease.New(cfg.NeteaseAPIURL),
+		codec:  auth.Codec(cfg.JWT.Secret, 0).MaxLength(32 << 10),
+		media:  media,
+		// 音频下载可能随浏览器播放进度持续数分钟，复用相同的拨号和重定向检查。
+		streaming: &http.Client{Transport: media.Transport, CheckRedirect: media.CheckRedirect, Timeout: 15 * time.Minute},
+		playLimit: limiter.New(memory.NewStore(), limiter.Rate{Period: time.Minute, Limit: 30}),
+		streams:   make(map[string]musicStream),
+	}
+}
+
+type MusicTrack struct {
+	Key    string `json:"key"`
+	Name   string `json:"name"`
+	Artist string `json:"artist"`
+	Cover  string `json:"cover"`
+}
+
+type musicSource struct {
+	id     string
+	meting string
+}
+
+type musicPlaylist struct {
+	source musicSource
+	until  time.Time
+	tracks []MusicTrack
+	songs  map[string]netease.Song
+}
+
+// 每次播放先读取当前选择。切换平台或榜单时，即使浏览器仍有旧列表也无法继续解析旧曲目。
+func (s *MusicService) source(ctx context.Context) (musicSource, error) {
+	var rows []struct{ Key, Value string }
+	err := s.db.WithContext(ctx).Table("theme_configs").Select("key, value").
+		Where("key IN ?", []string{"music_server", "music_id", "music_chart"}).Find(&rows).Error
+	if err != nil {
+		return musicSource{}, err
+	}
+	config := make(map[string]string, len(rows))
+	for _, row := range rows {
+		config[row.Key] = row.Value
+	}
+	source := musicSource{id: playlistID(config["music_server"], config["music_chart"], config["music_id"])}
+	if !playlistNumber.MatchString(source.id) {
+		return musicSource{}, netease.ErrNoAudio
+	}
+	if s.client == nil {
+		source.meting = s.settings.MetingAPI()
+	}
+	return source, nil
+}
+
+func (s *MusicService) currentPlaylist(ctx context.Context) (*musicPlaylist, error) {
+	source, err := s.source(ctx)
+	if err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	playlist := s.playlist
+	s.mu.Unlock()
+	if playlist != nil && playlist.source == source && time.Now().Before(playlist.until) {
+		return playlist, nil
+	}
+	result, err, _ := s.requests.Do("playlist:"+source.id+":"+source.meting, func() (any, error) {
+		var songs []netease.Song
+		var err error
+		if source.meting == "" {
+			songs, err = s.client.Playlist(ctx, source.id)
+		} else {
+			songs, err = s.metingPlaylist(ctx, source)
+		}
+		if err != nil {
+			return nil, err
+		}
+		list := &musicPlaylist{source: source, until: time.Now().Add(5 * time.Minute), songs: make(map[string]netease.Song)}
+		for index, song := range songs {
+			identity := strconv.FormatInt(song.ID, 10)
+			if song.ID == 0 {
+				// Meting 的临时链接会轮换，同名曲目的不同版本也应有独立的缓存。
+				identity = source.meting + "\x00" + strconv.Itoa(index) + "\x00" + song.Name + "\x00" + song.Artist
+			}
+			key := hashToken(source.id + "\x00" + identity)[:32]
+			if _, ok := list.songs[key]; ok {
+				continue
+			}
+			list.songs[key] = song
+			list.tracks = append(list.tracks, MusicTrack{Key: key, Name: song.Name, Artist: song.Artist, Cover: song.Cover})
+		}
+		if len(list.tracks) == 0 {
+			return nil, netease.ErrNoAudio
+		}
+		s.mu.Lock()
+		s.playlist = list
+		s.mu.Unlock()
+		return list, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return result.(*musicPlaylist), nil
+}
+
+func (s *MusicService) Playlist(ctx context.Context) ([]MusicTrack, error) {
+	list, err := s.currentPlaylist(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return list.tracks, nil
+}
+
+// 访客只提交当前列表中的曲目标识，不能指定外部 URL、歌单或任意歌曲 ID。
+func (s *MusicService) findSong(ctx context.Context, key string) (netease.Song, error) {
+	if len(key) != 32 {
+		return netease.Song{}, netease.ErrNoAudio
+	}
+	list, err := s.currentPlaylist(ctx)
+	if err != nil {
+		return netease.Song{}, err
+	}
+	song, ok := list.songs[key]
+	if !ok {
+		return netease.Song{}, netease.ErrNoAudio
+	}
+	return song, nil
+}
+
+func (s *MusicService) metingPlaylist(ctx context.Context, source musicSource) ([]netease.Song, error) {
+	u, err := utils.ValidateURL(source.meting)
+	if err != nil {
+		return nil, netease.ErrUnavailable
+	}
+	query := u.Query()
+	query.Set("server", "netease")
+	query.Set("type", "playlist")
+	query.Set("id", source.id)
+	u.RawQuery = query.Encode()
+	res, err := utils.SafeGet(ctx, u.String(), s.media)
+	if err != nil {
+		return nil, netease.ErrUnavailable
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return nil, netease.ErrUnavailable
+	}
+	const maxSize = 4 << 20
+	raw, err := io.ReadAll(io.LimitReader(res.Body, maxSize+1))
+	if err != nil || len(raw) > maxSize {
+		return nil, netease.ErrUnavailable
+	}
+	// 与旧播放器一致，兼容只返回单个曲目对象的 Meting 服务。
+	type entry struct{ Name, Title, Artist, Author, Pic, Cover, URL, LRC string }
+	var entries []entry
+	raw = bytes.TrimSpace(raw)
+	if len(raw) > 0 && raw[0] == '{' {
+		entries = make([]entry, 1)
+		err = json.Unmarshal(raw, &entries[0])
+	} else {
+		err = json.Unmarshal(raw, &entries)
+	}
+	if err != nil {
+		return nil, netease.ErrUnavailable
+	}
+	songs := make([]netease.Song, 0, len(entries))
+	for _, item := range entries {
+		if item.URL == "" {
+			continue
+		}
+		if item.Name == "" {
+			item.Name = item.Title
+		}
+		if item.Artist == "" {
+			item.Artist = item.Author
+		}
+		if item.Pic == "" {
+			item.Pic = item.Cover
+		}
+		songs = append(songs, netease.Song{Name: item.Name, Artist: item.Artist, Cover: item.Pic, URL: item.URL, Lyric: item.LRC})
+	}
+	return songs, nil
+}
+
+func (s *MusicService) Lyrics(ctx context.Context, key string) (string, error) {
+	song, err := s.findSong(ctx, key)
+	if err != nil {
+		return "", err
+	}
+	if song.ID != 0 {
+		return s.client.Lyrics(ctx, song.ID)
+	}
+	if !strings.HasPrefix(song.Lyric, "http") {
+		return song.Lyric, nil
+	}
+	res, err := utils.SafeGet(ctx, song.Lyric, s.media)
+	if err != nil {
+		return "", netease.ErrUnavailable
+	}
+	defer res.Body.Close()
+	text, err := io.ReadAll(io.LimitReader(res.Body, 256<<10))
+	if err != nil || res.StatusCode != http.StatusOK {
+		return "", netease.ErrUnavailable
+	}
+	return string(text), nil
+}

@@ -155,14 +155,16 @@ type CompleteLoginRequest struct {
 }
 
 type TwoFactorSetup struct {
-	Secret     string `json:"secret"`
-	QRCode     string `json:"qr_code"`
-	SetupToken string `json:"setup_token"`
+	Secret           string `json:"secret"`
+	QRCode           string `json:"qr_code"`
+	SetupToken       string `json:"setup_token"`
+	PasswordRequired bool   `json:"password_required"`
 }
 
 type TwoFactorCode struct {
 	SetupToken string `json:"setup_token" binding:"max=4096"`
 	Code       string `json:"code" binding:"required,max=32"`
+	Password   string `json:"password,omitempty" binding:"max=256"`
 }
 
 // ============ 后台用户管理请求 ============

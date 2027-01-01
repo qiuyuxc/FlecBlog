@@ -2,6 +2,7 @@ package v1
 
 import (
 	"flec_blog/internal/dto"
+	"flec_blog/internal/model"
 	"flec_blog/internal/service"
 	"flec_blog/pkg/response"
 
@@ -79,7 +80,8 @@ func (h *ThemeHandler) UpdateConfig(ctx *gin.Context) {
 		return
 	}
 
-	result, err := h.themeService.UpdateConfig(&req)
+	user := ctx.MustGet("user").(*model.User)
+	result, err := h.themeService.UpdateConfig(&req, user.Role)
 	if err != nil {
 		response.Error(ctx, err)
 		return

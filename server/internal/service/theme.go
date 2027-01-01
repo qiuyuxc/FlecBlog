@@ -9,6 +9,7 @@ import (
 	"flec_blog/internal/dto"
 	"flec_blog/internal/model"
 	"flec_blog/internal/repository"
+	"flec_blog/pkg/errcode"
 
 	"gorm.io/gorm"
 )
@@ -53,6 +54,7 @@ func (s *ThemeService) GetThemeConfigForWeb() (*dto.ThemeConfigResponse, error) 
 	if err != nil {
 		return nil, err
 	}
+	publicMusicConfig(config)
 
 	menus, err := s.loadMenus()
 	if err != nil {
@@ -68,7 +70,7 @@ func (s *ThemeService) GetThemeConfigForWeb() (*dto.ThemeConfigResponse, error) 
 }
 
 // UpdateConfig 更新主题配置
-func (s *ThemeService) UpdateConfig(req *dto.ConfigUpdateRequest) (json.RawMessage, error) {
+func (s *ThemeService) UpdateConfig(req *dto.ConfigUpdateRequest, role model.UserRole) (json.RawMessage, error) {
 	var data map[string]interface{}
 	if err := json.Unmarshal(req.Config, &data); err != nil {
 		return nil, fmt.Errorf("config 不是合法 JSON: %w", err)
@@ -76,6 +78,9 @@ func (s *ThemeService) UpdateConfig(req *dto.ConfigUpdateRequest) (json.RawMessa
 
 	items := make([]model.ThemeConfig, 0, len(data))
 	for key, value := range data {
+		if strings.HasPrefix(key, "music_") && role != model.RoleSuperAdmin {
+			return nil, errcode.PermissionDenied
+		}
 		if isReservedConfigKey(key) {
 			continue
 		}

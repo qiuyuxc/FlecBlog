@@ -14,6 +14,7 @@ export interface MusicSource {
   server: MusicServer;
   type: MusicType;
   id: string;
+  managed?: boolean;
 }
 
 /** meting api 原始响应项 */
@@ -35,6 +36,7 @@ export interface AudioTrack {
   url: string;
   cover: string;
   lrc?: string;
+  managed?: boolean;
 }
 
 /** 歌词行 */

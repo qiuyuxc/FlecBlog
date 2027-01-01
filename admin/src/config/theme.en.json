@@ -110,12 +110,24 @@
     },
     "music_server": {
       "type": "string",
-      "title": "Music Platform",
+      "title": "Music source",
       "enum": [
-        { "label": "NetEase Cloud Music", "value": "netease" },
-        { "label": "QQ Music", "value": "tencent" }
+        { "label": "NetEase playlist", "value": "netease" },
+        { "label": "NetEase Top Charts", "value": "netease_top" },
+        { "label": "QQ Music playlist", "value": "tencent" }
       ],
       "default": "netease"
+    },
+    "music_chart": {
+      "type": "string",
+      "title": "Chart",
+      "enum": [
+        { "label": "Hot Songs", "value": "hot" },
+        { "label": "New Songs", "value": "new" },
+        { "label": "Rising", "value": "rising" },
+        { "label": "Originals", "value": "original" }
+      ],
+      "default": "hot"
     },
     "music_id": {
       "type": "string",

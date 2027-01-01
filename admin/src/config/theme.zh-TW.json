@@ -176,18 +176,45 @@
     },
     "music_server": {
       "type": "string",
-      "title": "音樂平台",
+      "title": "音樂來源",
       "enum": [
         {
-          "label": "網易雲音樂",
+          "label": "網易雲歌單",
           "value": "netease"
         },
         {
-          "label": "QQ音樂",
+          "label": "網易雲 TOP 榜",
+          "value": "netease_top"
+        },
+        {
+          "label": "QQ 音樂歌單",
           "value": "tencent"
         }
       ],
       "default": "netease"
+    },
+    "music_chart": {
+      "type": "string",
+      "title": "選擇榜單",
+      "enum": [
+        {
+          "label": "熱歌榜",
+          "value": "hot"
+        },
+        {
+          "label": "新歌榜",
+          "value": "new"
+        },
+        {
+          "label": "飆升榜",
+          "value": "rising"
+        },
+        {
+          "label": "原創榜",
+          "value": "original"
+        }
+      ],
+      "default": "hot"
     },
     "music_id": {
       "type": "string",

@@ -30,6 +30,7 @@ const DEFAULT_AUTOPLAY = true;
 const DEFAULT_ORDER: PlayMode = 'list';
 /** 已加载过的歌单标识，避免重复请求 */
 let loadedSourceId = '';
+let loadVersion = 0;
 
 /** 全局播放器状态 */
 interface EngineState {
@@ -250,10 +251,14 @@ function handleTrackFailure() {
   if (!playbackRequested) return;
 
   failedTracks.add(s.index);
+  // 解析服务不可用时停止连续切歌，避免逐首请求整张榜单。
   const nextIndex = nextPlayableIndex(s.tracks.length, s.index);
-  if (nextIndex < 0) {
+  if (nextIndex < 0 || (s.tracks[s.index]?.managed && failedTracks.size >= 3)) {
+    playbackRequested = false;
     s.playing = false;
+    s.buffering = false;
     s.failed = true;
+    if (rt.owner.value === GLOBAL_PLAYBACK_SLOT) rt.owner.value = null;
     return;
   }
   scheduleFailureSwitch(nextIndex);
@@ -278,10 +283,21 @@ const getAudioElement = (): HTMLAudioElement => {
 
   el.addEventListener('loadedmetadata', () => {
     if (!runtime) return;
-    runtime.state.value.duration = el.duration;
+    const state = runtime.state.value;
+    state.duration = el.duration;
     if (pendingSeek > 0 && Number.isFinite(el.duration)) {
-      el.currentTime = Math.min(pendingSeek, el.duration);
+      el.currentTime = pendingSeek < el.duration ? pendingSeek : 0;
       pendingSeek = 0;
+    }
+    // 播放器拿到可用音源后才加载歌词，避免每次访问或跳过不可播曲目都发起请求。
+    const track = state.tracks[state.index];
+    if (track?.lrc) {
+      void fetchLrc(track.lrc).then(lyrics => {
+        if (state.tracks[state.index] === track) {
+          state.lyrics = lyrics;
+          syncLyric(state);
+        }
+      });
     }
   });
 
@@ -303,7 +319,10 @@ const getAudioElement = (): HTMLAudioElement => {
   });
 
   el.addEventListener('playing', () => {
-    if (runtime) runtime.state.value.buffering = false;
+    if (!runtime) return;
+    failedTracks.clear();
+    runtime.state.value.buffering = false;
+    runtime.state.value.failed = false;
   });
 
   el.addEventListener('ended', () => {
@@ -314,6 +333,8 @@ const getAudioElement = (): HTMLAudioElement => {
   el.addEventListener('error', () => {
     if (!runtime) return;
     runtime.state.value.playing = false;
+    runtime.state.value.buffering = false;
+    handleTrackFailure();
   });
 
   audioEl = el;
@@ -372,15 +393,23 @@ export function useAudioEngine() {
   const play = async () => {
     const el = getAudioElement();
     if (!el.src) return;
+    clearFailureTimer();
+    if (state.value.failed) failedTracks.clear();
+    state.value.failed = false;
+    if (el.error) el.load();
     playbackRequested = true;
     state.value.buffering = true;
+    const source = el.src;
     try {
       await el.play();
     } catch (error) {
+      if (el.src !== source || !playbackRequested) return;
       state.value.playing = false;
       state.value.buffering = false;
-      if (isAutoplayBlocked(error)) clearFailureTimer();
-      else handleTrackFailure();
+      if (isAutoplayBlocked(error)) {
+        playbackRequested = false;
+        clearFailureTimer();
+      } else handleTrackFailure();
     }
   };
 
@@ -388,6 +417,7 @@ export function useAudioEngine() {
   const pause = () => {
     clearFailureTimer();
     playbackRequested = false;
+    state.value.buffering = false;
     getAudioElement().pause();
   };
 
@@ -402,12 +432,18 @@ export function useAudioEngine() {
    * @param index - 音轨下标
    * @param autoplay - 是否立即播放
    */
-  const playAt = async (index: number, autoplay = true) => {
+  const playAt = async (index: number, autoplay = true, startTime = 0) => {
     const s = state.value;
     if (index < 0 || index >= s.tracks.length) return;
 
     clearFailureTimer();
+    if (!autoplay) {
+      playbackRequested = false;
+      s.failed = false;
+      failedTracks.clear();
+    }
     failedTracks.delete(index);
+    pendingSeek = startTime;
 
     s.index = index;
     s.currentTime = 0;
@@ -419,15 +455,10 @@ export function useAudioEngine() {
     if (!track) return;
 
     const el = getAudioElement();
+    el.preload = track.managed ? 'none' : 'metadata';
     el.src = track.url;
     el.volume = s.volume;
     el.load();
-
-    if (track.lrc) {
-      const lyrics = await fetchLrc(track.lrc);
-      // 切歌过快时丢弃过期结果
-      if (state.value.index === index) state.value.lyrics = lyrics;
-    }
 
     if (autoplay) await play();
   };
@@ -505,8 +536,16 @@ export function useAudioEngine() {
    */
   const load = async (source: MusicSource, options: LoadOptions = {}) => {
     const s = state.value;
+    const version = ++loadVersion;
+    if (audioEl) {
+      pause();
+      audioEl.removeAttribute('src');
+      audioEl.load();
+    }
+    s.tracks = [];
+    s.loading = false;
     if (!source?.id) {
-      s.failed = true;
+      s.failed = false;
       return;
     }
 
@@ -514,6 +553,7 @@ export function useAudioEngine() {
     s.failed = false;
     try {
       const tracks = await fetchTracks(source);
+      if (version !== loadVersion) return;
       if (!tracks.length) {
         s.failed = true;
         return;
@@ -524,15 +564,13 @@ export function useAudioEngine() {
       s.tracks = tracks;
       s.mode = saved?.mode ?? options.order ?? 'list';
       s.volume = saved?.volume ?? DEFAULT_VOLUME;
-      pendingSeek = saved?.time ?? 0;
-
       const index = saved && saved.index < tracks.length ? saved.index : 0;
-      await playAt(index, false);
-      if (options.autoplay && saved?.playing) await play();
+      await playAt(index, false, saved?.time);
+      if (version === loadVersion && options.autoplay && saved?.playing) await play();
     } catch {
-      s.failed = true;
+      if (version === loadVersion) s.failed = true;
     } finally {
-      s.loading = false;
+      if (version === loadVersion) s.loading = false;
     }
   };
 
@@ -646,10 +684,12 @@ export function useGlobalMusic() {
 
   const source = computed<MusicSource>(() => {
     const raw = (themeConfig.value ?? {}) as Record<string, unknown>;
+    const server = readEnum(raw, 'music_server', ['netease', 'tencent'] as const, DEFAULT_SERVER);
     return {
-      server: readEnum(raw, 'music_server', ['netease', 'tencent'] as const, DEFAULT_SERVER),
+      server,
       type: MUSIC_TYPE,
       id: readId(raw),
+      managed: server === 'netease' && raw.music_managed === true,
     };
   });
 
@@ -657,18 +697,16 @@ export function useGlobalMusic() {
 
   /** 加载歌单，同一歌单只请求一次 */
   const bootstrap = async () => {
-    if (!enabled.value) return;
     const target = source.value;
-    if (loadedSourceId === target.id) return;
-    loadedSourceId = target.id;
+    const key = target.id ? `${target.server}:${target.managed}:${target.id}` : '';
+    if (loadedSourceId === key) return;
+    loadedSourceId = key;
     await engine.load(target, { autoplay: DEFAULT_AUTOPLAY, order: DEFAULT_ORDER });
+    if (loadedSourceId === key && engine.state.value.failed) loadedSourceId = '';
   };
 
   onMounted(bootstrap);
-  watch(
-    () => source.value.id,
-    () => void bootstrap()
-  );
+  if (import.meta.client) watch(source, bootstrap);
 
   return { source, enabled, ...engine };
 }

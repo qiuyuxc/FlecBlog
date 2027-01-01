@@ -787,7 +787,15 @@
     "enabled": "已啟用兩步驗證",
     "disabled": "已關閉兩步驗證",
     "disableHint": "輸入動態碼或復原碼。關閉後，剩餘的復原碼也會失效。",
-    "scan": "用驗證器掃描 QR 碼或手動輸入密鑰，再輸入應用程式產生的動態碼。",
+    "scan": "請使用驗證器掃描 QR Code，或手動加入下方金鑰。",
+    "manualKey": "手動設定金鑰",
+    "copyKey": "複製金鑰",
+    "copied": "已複製",
+    "added": "已加入驗證器",
+    "showKey": "查看配對金鑰",
+    "firstCode": "請輸入驗證器中剛加入的 FlecBlog 帳號所顯示的 6 位數動態碼。",
+    "loginPassword": "請輸入本站目前的登入密碼",
+    "retry": "重試",
     "recovery": "請儲存復原碼",
     "recoveryHint": "兩步驗證已啟用，其他裝置需重新登入。以下復原碼僅顯示一次，無法使用驗證器時，每個復原碼可使用一次。",
     "saved": "我已儲存"
@@ -796,6 +804,7 @@
     "oauthAlreadyBound": "此身分已綁定其他帳號，請先在原帳號中解除綁定。",
     "loginExpired": "登入要求已失效，請重新登入",
     "twoFactorInvalid": "驗證碼無效或已使用，請輸入新的動態碼或復原碼",
+    "twoFactorSetupInvalid": "動態碼不符，請輸入剛加入的 FlecBlog 帳號的最新 6 位數動態碼",
     "twoFactorSetupExpired": "驗證器設定已失效，請重新設定",
     "twoFactorLocked": "驗證失敗次數過多，請 5 分鐘後重試",
     "accountDisabled": "該帳號已被禁用，請聯絡管理員",
@@ -1159,6 +1168,7 @@
     "loginFailed": "登入失敗"
   },
   "player": {
+    "preview": "試聽",
     "musicLoadFailed": "音樂載入失敗",
     "nextTrack": "下一首",
     "playModeList": "順序播放",

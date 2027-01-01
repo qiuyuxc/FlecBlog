@@ -3032,6 +3032,161 @@ const docTemplate = `{
                 }
             }
         },
+        "/admin/music/netease": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "音乐播放器"
+                ],
+                "summary": "查询网易云音乐授权",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/service.MusicStatus"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "音乐播放器"
+                ],
+                "summary": "撤销网易云授权",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "仅取消指定扫码请求",
+                        "name": "pending",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "boolean"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/music/netease/qr": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "音乐播放器"
+                ],
+                "summary": "获取网易云登录二维码",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/service.MusicQR"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/music/netease/qr/check": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "音乐播放器"
+                ],
+                "summary": "查询扫码状态",
+                "parameters": [
+                    {
+                        "description": "扫码请求",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/v1.musicQRRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "string"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/admin/profile": {
             "get": {
                 "security": [
@@ -8093,6 +8248,93 @@ const docTemplate = `{
                 }
             }
         },
+        "/music/audio/{key}": {
+            "get": {
+                "tags": [
+                    "音乐播放器"
+                ],
+                "summary": "播放当前歌单曲目",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "站内曲目标识",
+                        "name": "key",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "206": {
+                        "description": "Partial Content",
+                        "schema": {
+                            "type": "file"
+                        }
+                    }
+                }
+            }
+        },
+        "/music/lyrics/{key}": {
+            "get": {
+                "tags": [
+                    "音乐播放器"
+                ],
+                "summary": "读取 LRC 歌词",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "站内曲目标识",
+                        "name": "key",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/music/playlist": {
+            "get": {
+                "tags": [
+                    "音乐播放器"
+                ],
+                "summary": "读取站内播放器歌单",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/service.MusicTrack"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/rss.xml": {
             "get": {
                 "description": "生成博客文章的RSS 2.0订阅源",
@@ -8533,7 +8775,7 @@ const docTemplate = `{
                 "summary": "验证动态码并启用两步验证，返回新会话及一次性恢复码",
                 "parameters": [
                     {
-                        "description": "配对凭据及动态码",
+                        "description": "配对凭据、新密钥生成的动态码和所需的当前登录密码",
                         "name": "request",
                         "in": "body",
                         "required": true,
@@ -8583,7 +8825,7 @@ const docTemplate = `{
                 "summary": "生成验证器密钥与二维码",
                 "parameters": [
                     {
-                        "description": "已设置密码时需提交 password",
+                        "description": "发送空对象生成配对密钥，兼容在此步提交 password",
                         "name": "request",
                         "in": "body",
                         "required": true,
@@ -10985,6 +11227,10 @@ const docTemplate = `{
                     "type": "string",
                     "maxLength": 32
                 },
+                "password": {
+                    "type": "string",
+                    "maxLength": 256
+                },
                 "setup_token": {
                     "type": "string",
                     "maxLength": 4096
@@ -10994,6 +11240,9 @@ const docTemplate = `{
         "dto.TwoFactorSetup": {
             "type": "object",
             "properties": {
+                "password_required": {
+                    "type": "boolean"
+                },
                 "qr_code": {
                     "type": "string"
                 },
@@ -11495,11 +11744,74 @@ const docTemplate = `{
                 }
             }
         },
+        "service.MusicQR": {
+            "type": "object",
+            "properties": {
+                "expires_in": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "qr_code": {
+                    "type": "string"
+                }
+            }
+        },
+        "service.MusicStatus": {
+            "type": "object",
+            "properties": {
+                "connected": {
+                    "type": "boolean"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "nickname": {
+                    "type": "string"
+                },
+                "unavailable": {
+                    "type": "boolean"
+                },
+                "vip": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "service.MusicTrack": {
+            "type": "object",
+            "properties": {
+                "artist": {
+                    "type": "string"
+                },
+                "cover": {
+                    "type": "string"
+                },
+                "key": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
         "utils.JSONTime": {
             "type": "object",
             "properties": {
                 "time.Time": {
                     "type": "string"
+                }
+            }
+        },
+        "v1.musicQRRequest": {
+            "type": "object",
+            "required": [
+                "id"
+            ],
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "maxLength": 64
                 }
             }
         },

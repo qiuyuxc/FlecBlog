@@ -176,18 +176,45 @@
     },
     "music_server": {
       "type": "string",
-      "title": "音楽プラットフォーム",
+      "title": "音楽ソース",
       "enum": [
         {
-          "label": "网易云音乐",
+          "label": "NetEase プレイリスト",
           "value": "netease"
         },
         {
-          "label": "QQ音乐",
+          "label": "NetEase TOP チャート",
+          "value": "netease_top"
+        },
+        {
+          "label": "QQ Music プレイリスト",
           "value": "tencent"
         }
       ],
       "default": "netease"
+    },
+    "music_chart": {
+      "type": "string",
+      "title": "チャート",
+      "enum": [
+        {
+          "label": "人気曲",
+          "value": "hot"
+        },
+        {
+          "label": "新曲",
+          "value": "new"
+        },
+        {
+          "label": "急上昇",
+          "value": "rising"
+        },
+        {
+          "label": "オリジナル",
+          "value": "original"
+        }
+      ],
+      "default": "hot"
     },
     "music_id": {
       "type": "string",

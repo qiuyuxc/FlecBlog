@@ -120,6 +120,7 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 	friendController := v1.NewFriendController(friendService)
 	momentController := v1.NewMomentController(momentService)
 	themeHandler := v1.NewThemeHandler(themeService)
+	music := &v1.MusicController{Music: service.NewMusicService(db.DB, settingService, conf)}
 	notificationController := v1.NewNotificationController(notificationService)
 	feedbackHandler := v1.NewFeedbackHandler(feedbackService)
 	subscriberHandler := v1.NewSubscriberHandler(subscriberService)
@@ -151,6 +152,10 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 		frontendAPI.GET("/sitemap", articleController.Sitemap)
 		frontendAPI.GET("/sitemap/collections", articleController.SitemapCollections)
 		frontendAPI.GET("/status", settingController.Status)
+		player := frontendAPI.Group("/music", middleware.RateLimit(90, 1, "ip"))
+		player.GET("/playlist", music.Playlist)
+		player.GET("/audio/:key", music.Audio)
+		player.GET("/lyrics/:key", music.Lyrics)
 		frontendAPI.GET("/captcha/widget", captcha.Widget)
 		frontendAPI.GET("/captcha/cap/assets/:resource", captcha.CapWidget)
 		frontendAPI.POST("/captcha/cap/:resource", captcha.CapWidget)
@@ -222,7 +227,7 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 			security.POST("/oauth/:provider", userController.BeginBind)
 			security.DELETE("/oauth/:provider", userController.UnbindOAuth)
 			security.POST("/2fa/setup", middleware.RateLimit(10, 5, "user"), userController.SetupTwoFactor)
-			security.POST("/2fa/enable", userController.EnableTwoFactor)
+			security.POST("/2fa/enable", middleware.RateLimit(10, 5, "user"), userController.EnableTwoFactor)
 			security.POST("/2fa/disable", userController.DisableTwoFactor)
 		}
 
@@ -479,6 +484,12 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 		}
 
 		// ==================== 主题管理 ====================
+		musicManagement := adminAPI.Group("/music/netease", middleware.IsSuperAdmin())
+		musicManagement.GET("", music.Status)
+		musicManagement.POST("/qr", middleware.RateLimit(5, 5, "user"), music.BeginQR)
+		musicManagement.POST("/qr/check", middleware.RateLimit(30, 1, "user"), music.CheckQR)
+		musicManagement.DELETE("", music.Revoke)
+
 		themeManagement := adminAPI.Group("/themes")
 		{
 			themeManagement.GET("", themeHandler.Get)                 // 获取主题配置

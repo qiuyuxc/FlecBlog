@@ -147,6 +147,9 @@ func (r *UserRepository) Trash(user *model.User, recoverable bool) error {
 		if err := tx.Exec("DELETE FROM oidc_grants WHERE user_id = ?", user.ID).Error; err != nil {
 			return err
 		}
+		if err := tx.Exec("DELETE FROM netease_authorizations WHERE owner_id = ?", user.ID).Error; err != nil {
+			return err
+		}
 		return tx.Where("email = ?", user.Email).Delete(&model.Verification{}).Error
 	})
 }

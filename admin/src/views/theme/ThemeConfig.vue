@@ -38,7 +38,7 @@
             :name="groupTabName(group)"
           >
             <el-form label-position="top" :disabled="formDisabled">
-              <el-form-item v-for="(field, key) in group.fields" :key="key">
+              <el-form-item v-for="(field, key) in group.fields" v-show="showField(key)" :key="key">
                 <template #label>
                   <span :class="{ 'field-modified': isFieldModified(String(key)) }">{{
                     fieldTitle(field) || String(key)
@@ -77,7 +77,7 @@
                   :placeholder="
                     fieldPlaceholder(field.placeholder) || t('theme.placeholder.select')
                   "
-                  clearable
+                  :clearable="key !== 'music_chart' && key !== 'music_server'"
                   filterable
                 >
                   <el-option
@@ -175,6 +175,11 @@
                   :placeholder="fieldPlaceholder(field.placeholder) || ''"
                   clearable
                 />
+
+                <NeteaseAccount
+                  v-if="key === 'music_server' && canEditTheme && activeTab === groupTabName(group)"
+                  :show-login="configValues.music_server !== 'tencent'"
+                />
               </el-form-item>
             </el-form>
           </el-tab-pane>
@@ -216,6 +221,7 @@ import type { FieldConfig } from '@/components/common/JsonListEditor.vue';
 import ImageUploader from '@/components/common/ImageUploader.vue';
 import ThemeMenu from './components/ThemeMenu.vue';
 import ThemePage from './components/ThemePage.vue';
+import NeteaseAccount from './components/NeteaseAccount.vue';
 import { getThemeConfig, updateThemeConfig } from '@/api/theme';
 import { uploadFile } from '@/api/file';
 import type { ThemeConfigResponse, SchemaField, SchemaGroup } from '@/types/theme';
@@ -269,6 +275,13 @@ const canEditTheme = computed(() => isSuperAdmin());
 const formDisabled = computed(() => loading.value || saving.value || !canEditTheme.value);
 
 const originalConfigValues = ref<Record<string, unknown>>({});
+
+function showField(key: string) {
+  const chart = configValues.value.music_server === 'netease_top';
+  if (key === 'music_id') return !chart;
+  if (key === 'music_chart') return chart;
+  return true;
+}
 
 const schema = themeSchema as unknown as Record<string, unknown>;
 

@@ -11,10 +11,6 @@ import (
 	"github.com/ulule/limiter/v3/drivers/store/memory"
 )
 
-var (
-	store = memory.NewStore()
-)
-
 // RateLimit 通用限流中间件
 // 使用: middleware.RateLimit(limit, minutes, keyType, message)
 // 参数:
@@ -27,7 +23,8 @@ var (
 // 示例: RateLimit(10, 1, "ip", "登录过于频繁")
 func RateLimit(limit int64, minutes int, keyType string, message ...string) gin.HandlerFunc {
 	rate := limiter.Rate{Period: time.Duration(minutes) * time.Minute, Limit: limit}
-	lim := limiter.New(store, rate)
+	// 各入口独立计数，扫码轮询、播放请求和全局限流有不同的时间窗口。
+	lim := limiter.New(memory.NewStore(), rate)
 
 	defaultMsg := "请求过于频繁，请稍后重试"
 	if len(message) > 0 && message[0] != "" {

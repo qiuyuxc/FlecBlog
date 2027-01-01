@@ -13,6 +13,7 @@ import (
 	"flec_blog/pkg/utils"
 
 	"github.com/pquerna/otp/totp"
+	"golang.org/x/crypto/bcrypt"
 )
 
 func TestAdminOAuthPolicy(t *testing.T) {
@@ -58,7 +59,7 @@ func TestTwoFactorEnrollmentAndReplay(t *testing.T) {
 	user := &model.User{Email: "member@example.org", Role: model.RoleAdmin, IsEnabled: true}
 	user.ID = 1
 	setup, err := svc.SetupTwoFactor(user, "")
-	if err != nil || user.TwoFactorSecret != "" {
+	if err != nil || setup.PasswordRequired || user.TwoFactorSecret != "" {
 		t.Fatal("配对前不能启用两步验证", err)
 	}
 	code, err := totp.GenerateCode(setup.Secret, time.Now())
@@ -90,5 +91,37 @@ func TestTwoFactorEnrollmentAndReplay(t *testing.T) {
 	}
 	if svc.verifySecondFactor(user, codes[1]) != errcode.TwoFactorLocked {
 		t.Fatal("连续失败后应暂停验证")
+	}
+}
+
+func TestTwoFactorShowsKeyBeforeConfirmation(t *testing.T) {
+	svc := &UserService{config: &config.Config{JWT: config.JWTConfig{Secret: "setup-test"}}}
+	password := "current password"
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.MinCost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	user := &model.User{Email: "member@example.org", HasPassword: true, Password: string(hash)}
+	user.ID = 5
+	setup, err := svc.SetupTwoFactor(user, "")
+	if err != nil || !setup.PasswordRequired || setup.Secret == "" || setup.QRCode == "" || user.TwoFactorSecret != "" {
+		t.Fatal("应先提供新密钥和二维码", err)
+	}
+	code, err := totp.GenerateCode(setup.Secret, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := &dto.TwoFactorCode{SetupToken: setup.SetupToken, Code: code}
+	if _, err = svc.enableTwoFactor(user, req); err != errcode.PasswordIncorrect || user.TwoFactorSecret != "" {
+		t.Fatal("新密钥的动态码无法替代登录密码")
+	}
+	req.Password = password
+	req.Code = "invalid"
+	if _, err = svc.enableTwoFactor(user, req); err != errcode.TwoFactorSetupInvalid || user.TwoFactorSecret != "" {
+		t.Fatal("配对失败时必须保持未启用状态")
+	}
+	req.Code = code
+	if codes, err := svc.enableTwoFactor(user, req); err != nil || len(codes) != 8 {
+		t.Fatal("首个验证码和密码正确应允许启用", err)
 	}
 }

@@ -9,14 +9,15 @@ import (
 
 // Config 应用配置
 type Config struct {
-	Server       ServerConfig
-	Database     DatabaseConfig
-	JWT          JWTConfig
-	Basic        BasicConfig
-	Notification NotificationConfig
-	Upload       UploadConfig
-	AI           AIConfig
-	OAuth        OAuthConfig
+	Server        ServerConfig
+	Database      DatabaseConfig
+	JWT           JWTConfig
+	Basic         BasicConfig
+	Notification  NotificationConfig
+	Upload        UploadConfig
+	AI            AIConfig
+	OAuth         OAuthConfig
+	NeteaseAPIURL string // 站长自建的网易云音乐服务，仅由部署环境指定
 }
 
 // ServerConfig 服务器配置
@@ -150,6 +151,7 @@ type OAuthProviderConfig struct {
 // LoadConfig 从环境变量加载配置
 func LoadConfig() (*Config, error) {
 	config := &Config{
+		NeteaseAPIURL: strings.TrimRight(strings.TrimSpace(os.Getenv("NETEASE_API_URL")), "/"),
 		Server: ServerConfig{
 			Port:         getEnvAsInt("SERVER_PORT", 8080),
 			AllowOrigins: getEnvAsSlice("SERVER_ALLOW_ORIGINS", []string{"*"}),

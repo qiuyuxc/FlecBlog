@@ -12,6 +12,7 @@ import (
 	"flec_blog/config"
 	"flec_blog/internal/service"
 	"flec_blog/pkg/auth"
+	"flec_blog/pkg/auth/providers/feishu"
 	"flec_blog/pkg/errcode"
 	"flec_blog/pkg/response"
 	"flec_blog/pkg/upload"
@@ -59,7 +60,15 @@ func (f oauthFlow) fail(ctx *gin.Context, site config.BasicConfig, err error) {
 		key = err.(*errcode.Error).GetKey()
 	}
 	// 第三方返回的错误可能含有凭据，日志和 URL 只使用站内错误标识。
-	slog.WarnContext(ctx.Request.Context(), "OAuth 授权失败", "provider", ctx.Param("provider"), "reason", key)
+	fields := []any{"provider", ctx.Param("provider"), "reason", key}
+	if failure, ok := err.(*feishu.APIError); ok {
+		fields = append(fields, "stage", failure.Stage, "http_status", failure.HTTPStatus, "feishu_code", failure.Code)
+	} else if err == errcode.LoginExpired {
+		fields = append(fields, "stage", "state_or_cookie")
+	} else if ctx.Query("error") != "" || ctx.Query("code") == "" && strings.HasSuffix(ctx.Request.URL.Path, "/callback") {
+		fields = append(fields, "stage", "authorization")
+	}
+	slog.WarnContext(ctx.Request.Context(), "OAuth 授权失败", fields...)
 	params := url.Values{"error": {key}}
 	if f.BindToken != "" {
 		params.Set("bind", "error")

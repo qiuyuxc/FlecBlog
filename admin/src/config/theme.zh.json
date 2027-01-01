@@ -110,12 +110,24 @@
     },
     "music_server": {
       "type": "string",
-      "title": "音乐平台",
+      "title": "音乐来源",
       "enum": [
-        { "label": "网易云音乐", "value": "netease" },
-        { "label": "QQ音乐", "value": "tencent" }
+        { "label": "网易云歌单", "value": "netease" },
+        { "label": "网易云 TOP 榜", "value": "netease_top" },
+        { "label": "QQ 音乐歌单", "value": "tencent" }
       ],
       "default": "netease"
+    },
+    "music_chart": {
+      "type": "string",
+      "title": "选择榜单",
+      "enum": [
+        { "label": "热歌榜", "value": "hot" },
+        { "label": "新歌榜", "value": "new" },
+        { "label": "飙升榜", "value": "rising" },
+        { "label": "原创榜", "value": "original" }
+      ],
+      "default": "hot"
     },
     "music_id": {
       "type": "string",

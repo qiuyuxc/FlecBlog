@@ -787,7 +787,15 @@
     "enabled": "已启用两步验证",
     "disabled": "已关闭两步验证",
     "disableHint": "输入动态码或恢复码。关闭后，剩余恢复码也会失效。",
-    "scan": "用验证器扫描二维码或手动输入密钥，再输入应用生成的动态码。",
+    "scan": "用验证器扫描二维码，或手动添加下方密钥。",
+    "manualKey": "手动设置密钥",
+    "copyKey": "复制密钥",
+    "copied": "已复制",
+    "added": "已添加到验证器",
+    "showKey": "查看配对密钥",
+    "firstCode": "请输入验证器中刚添加的 FlecBlog 账号所显示的 6 位动态码。",
+    "loginPassword": "请输入本站当前登录密码",
+    "retry": "重试",
     "recovery": "请保存恢复码",
     "recoveryHint": "两步验证已启用，其他设备需重新登录。以下恢复码仅显示一次，无法使用验证器时，每个恢复码可用一次。",
     "saved": "我已保存"
@@ -796,6 +804,7 @@
     "oauthAlreadyBound": "此身份已绑定其他账号，请先在原账号中解绑。",
     "loginExpired": "登录请求已失效，请重新登录",
     "twoFactorInvalid": "验证码无效或已使用，请输入新的动态码或恢复码",
+    "twoFactorSetupInvalid": "动态码不匹配，请输入刚添加的 FlecBlog 账号的最新 6 位动态码",
     "twoFactorSetupExpired": "验证器设置已失效，请重新设置",
     "twoFactorLocked": "验证失败次数过多，请 5 分钟后重试",
     "accountDisabled": "该账号已被禁用，请联系管理员",
@@ -1159,6 +1168,7 @@
     "loginFailed": "登录失败"
   },
   "player": {
+    "preview": "试听",
     "musicLoadFailed": "音乐加载失败",
     "nextTrack": "下一首",
     "playModeList": "顺序播放",
