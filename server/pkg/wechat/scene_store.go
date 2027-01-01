@@ -13,9 +13,16 @@ const (
 )
 
 type sceneInfo struct {
-	userID    uint
+	user      SceneUser
 	status    sceneStatus
 	expiresAt time.Time
+}
+
+// SceneUser 绑定确认扫码时的账号状态，凭据变更后不能继续领取会话。
+type SceneUser struct {
+	ID      uint
+	Version uint
+	OpenID  string
 }
 
 var (
@@ -30,22 +37,25 @@ func CreateScene(scene string) {
 	})
 }
 
-// GetSceneStatus 查询场景状态，返回 (status, userID, exists)
-func GetSceneStatus(scene string) (string, uint, bool) {
+// GetSceneStatus 已确认的扫码结果只能由一个轮询请求领取。
+func GetSceneStatus(scene string) (string, SceneUser, bool) {
 	val, ok := scenes.Load(scene)
 	if !ok {
-		return "", 0, false
+		return "", SceneUser{}, false
 	}
 	info := val.(*sceneInfo)
 	if time.Now().After(info.expiresAt) {
 		scenes.Delete(scene)
-		return "", 0, false
+		return "", SceneUser{}, false
 	}
-	return string(info.status), info.userID, true
+	if info.status == SceneConfirmed && !scenes.CompareAndDelete(scene, info) {
+		return "", SceneUser{}, false
+	}
+	return string(info.status), info.user, true
 }
 
 // ConfirmScene 小程序确认授权
-func ConfirmScene(scene string, userID uint) bool {
+func ConfirmScene(scene string, user SceneUser) bool {
 	val, ok := scenes.Load(scene)
 	if !ok {
 		return false
@@ -54,7 +64,6 @@ func ConfirmScene(scene string, userID uint) bool {
 	if time.Now().After(info.expiresAt) || info.status != ScenePending {
 		return false
 	}
-	info.userID = userID
-	info.status = SceneConfirmed
-	return true
+	confirmed := &sceneInfo{status: SceneConfirmed, user: user, expiresAt: info.expiresAt}
+	return scenes.CompareAndSwap(scene, info, confirmed)
 }

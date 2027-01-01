@@ -91,6 +91,7 @@
           <el-option :label="t('user.loginPassword')" value="password" />
           <el-option label="GitHub" value="github" />
           <el-option label="Gitee" value="gitee" />
+          <el-option :label="t('security.feishu')" value="feishu" />
           <el-option label="Google" value="google" />
           <el-option label="QQ" value="qq" />
           <el-option label="Microsoft" value="microsoft" />

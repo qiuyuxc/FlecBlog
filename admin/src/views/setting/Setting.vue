@@ -78,7 +78,7 @@
         </el-tab-pane>
 
         <!-- OAuth 配置标签页 -->
-        <el-tab-pane :label="t('setting.tabOauth')" name="oauth">
+        <el-tab-pane v-if="canEditSettings" :label="t('setting.tabOauth')" name="oauth">
           <OAuthSettingsTab
             ref="oauthTabRef"
             v-model:form="oauthForm"
@@ -275,6 +275,12 @@ const aiForm = ref<AIForm>({
 
 // OAuth 配置表单
 const oauthDefaults: OAuthForm = {
+  admin_providers: 'feishu',
+  'feishu.enabled': 'false',
+  'feishu.app_id': '',
+  'feishu.app_secret': '',
+  'feishu.tenant_key': '',
+  'feishu.redirect_url': '',
   'github.enabled': 'false',
   'github.client_id': '',
   'github.client_secret': '',
@@ -447,7 +453,7 @@ const loadOAuthConfigs = async () => {
     const configs = await loadConfigs('oauth');
     const data = { ...oauthDefaults };
     for (const key of Object.keys(data) as (keyof OAuthForm)[]) {
-      data[key] = configs[key] || oauthDefaults[key];
+      data[key] = configs[key] ?? oauthDefaults[key];
     }
     Object.assign(oauthForm.value, data);
     originalOAuthForm.value = { ...data };
@@ -534,6 +540,12 @@ const handleSave = async () => {
   if (indexingError) {
     activeTab.value = 'indexing';
     ElMessage.warning(indexingError);
+    return;
+  }
+  const oauthError = oauthTabRef.value?.validationError();
+  if (oauthError) {
+    activeTab.value = 'oauth';
+    ElMessage.warning(oauthError);
     return;
   }
 
@@ -737,7 +749,7 @@ const validTabs = new Set<SettingGroupType | 'import-export'>([
 watch(
   () => route.query.tab,
   tab => {
-    if (tab === 'indexing' && !canEditSettings.value) return;
+    if ((tab === 'indexing' || tab === 'oauth') && !canEditSettings.value) return;
     if (typeof tab === 'string' && validTabs.has(tab as SettingGroupType | 'import-export')) {
       activeTab.value = tab;
     }

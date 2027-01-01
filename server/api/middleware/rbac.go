@@ -4,6 +4,7 @@ import (
 	"flec_blog/internal/model"
 	"flec_blog/pkg/errcode"
 	"flec_blog/pkg/response"
+	"flec_blog/pkg/utils"
 
 	"github.com/gin-gonic/gin"
 )
@@ -64,7 +65,17 @@ func IsSuperAdmin() gin.HandlerFunc {
 // IsAdminOrAbove 管理员及以上权限
 // 使用: router.Use(middleware.IsAdminOrAbove())
 func IsAdminOrAbove() gin.HandlerFunc {
-	return RequireRoles(model.RoleSuperAdmin, model.RoleAdmin)
+	checkRole := RequireRoles(model.RoleSuperAdmin, model.RoleAdmin)
+	return func(c *gin.Context) {
+		source, _ := c.Get("login_source")
+		login, ok := source.(utils.LoginSource)
+		if !ok || !login.Admin {
+			response.Error(c, errcode.PermissionDenied)
+			c.Abort()
+			return
+		}
+		checkRole(c)
+	}
 }
 
 // IsUserOrAbove 普通用户及以上权限

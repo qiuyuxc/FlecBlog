@@ -8,6 +8,7 @@ import (
 	"flec_blog/internal/service"
 	"flec_blog/pkg/errcode"
 	"flec_blog/pkg/response"
+	"flec_blog/pkg/utils"
 
 	"github.com/gin-gonic/gin"
 )
@@ -57,7 +58,7 @@ func Auth(userService *service.UserService) gin.HandlerFunc {
 			return
 		}
 
-		user, err := userService.ValidateToken(token)
+		user, source, err := userService.ValidateToken(token)
 		if err != nil {
 			response.Error(c, errcode.TokenError)
 			c.Abort()
@@ -66,7 +67,20 @@ func Auth(userService *service.UserService) gin.HandlerFunc {
 
 		c.Set("user", user)
 		c.Set("user_id", user.ID)
+		c.Set("login_source", source)
 		c.Next()
+	}
+}
+
+// ManageLogin 保护凭据变更入口，避免用受限的博客登录方式给管理员添加新凭据。
+func ManageLogin(users *service.UserService) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		user := c.MustGet("user").(*model.User)
+		source := c.MustGet("login_source").(utils.LoginSource)
+		if !users.CanManageLogin(user, source) {
+			response.Error(c, errcode.PermissionDenied)
+			c.Abort()
+		}
 	}
 }
 
@@ -93,7 +107,7 @@ func OptionalAuth(userService *service.UserService) gin.HandlerFunc {
 		}
 
 		// 验证 token
-		user, err := userService.ValidateToken(parts[1])
+		user, _, err := userService.ValidateToken(parts[1])
 		if err != nil {
 			// token 无效，继续执行（作为游客）
 			c.Next()

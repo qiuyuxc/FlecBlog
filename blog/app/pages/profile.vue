@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { UserRole } from '~~/types';
+import { bindOAuth as requestBinding } from '~/composables/api/user';
 
 definePageMeta({});
 
@@ -30,6 +31,7 @@ const showPasswordDialog = ref(false);
 const showSetPasswordDialog = ref(false);
 const showDeactivateDialog = ref(false);
 const showUnbindDialog = ref(false);
+const showTwoFactor = ref(false);
 const unbindProvider = ref('');
 
 // ===== 通用验证函数 =====
@@ -328,12 +330,16 @@ const getLoginMethodCount = () => {
 // OAuth 绑定 loading 状态
 const oauthBindLoading = ref<string | null>(null);
 
-const { bindOAuthUrl } = useAuthActions();
-
 // 绑定 OAuth
-const bindOAuth = (provider: string) => {
+const bindOAuth = async (provider: string) => {
   oauthBindLoading.value = provider;
-  window.location.href = bindOAuthUrl(provider, route.fullPath);
+  try {
+    const { url } = await requestBinding(provider);
+    window.location.assign(url);
+  } catch (error) {
+    toast.error((error as Error).message);
+    oauthBindLoading.value = null;
+  }
 };
 
 // 解绑 OAuth 相关
@@ -404,8 +410,11 @@ onMounted(async () => {
       // 清除 URL 参数
       router.replace({ path: '/profile' });
     } else if (bindStatus === 'error') {
-      const message = route.query.message as string;
-      toast.error(message || $t('profile.bindFailed'));
+      toast.error(
+        route.query.error === 'error.oauthAlreadyBound'
+          ? $t('error.oauthAlreadyBound')
+          : $t('profile.bindFailed')
+      );
       router.replace({ path: '/profile' });
     }
   }
@@ -572,6 +581,20 @@ onMounted(async () => {
               </button>
               <button v-else class="btn-secondary" @click="showSetPasswordDialog = true">
                 <i class="ri-lock-password-line" /> {{ $t('profile.setPasswordAction') }}
+              </button>
+            </div>
+          </div>
+          <div class="info-item">
+            <div class="action-item">
+              <div class="action-info">
+                <span class="action-title">{{ $t('security.twoFactor') }}</span>
+                <span class="action-desc">{{
+                  userInfo.two_factor_enabled ? $t('security.enabled') : $t('security.description')
+                }}</span>
+              </div>
+              <button class="btn-secondary" @click="showTwoFactor = true">
+                <i class="ri-shield-keyhole-line" />
+                {{ userInfo.two_factor_enabled ? $t('security.disable') : $t('security.enable') }}
               </button>
             </div>
           </div>
@@ -752,6 +775,8 @@ onMounted(async () => {
         </div>
       </form>
     </UiBaseDialog>
+
+    <FeaturesModalsTwoFactorDialog v-if="showTwoFactor" @close="showTwoFactor = false" />
 
     <!-- 注销账户对话框 -->
     <UiBaseDialog

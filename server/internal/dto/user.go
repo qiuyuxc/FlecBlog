@@ -9,25 +9,29 @@ import (
 
 // UserResponse 用户信息响应
 type UserResponse struct {
-	ID             uint            `json:"id"`
-	Email          string          `json:"email"`
-	EmailHash      string          `json:"email_hash"`       // 邮箱哈希（用于 Gravatar）
-	IsVirtualEmail bool            `json:"is_virtual_email"` // 是否为虚拟邮箱（需绑定真实邮箱）
-	Nickname       string          `json:"nickname"`
-	Avatar         string          `json:"avatar"`
-	Badge          string          `json:"badge"`
-	Website        string          `json:"website"`
-	Role           model.UserRole  `json:"role"`
-	HasPassword    bool            `json:"has_password"`
-	LinkedOAuths   []string        `json:"linked_oauths"` // ["github", "google", "qq"]
-	LastLogin      *utils.JSONTime `json:"last_login,omitempty"`
-	CreatedAt      utils.JSONTime  `json:"created_at"`
-	IsEnabled      bool            `json:"is_enabled"`
+	ID               uint            `json:"id"`
+	Email            string          `json:"email"`
+	EmailHash        string          `json:"email_hash"`       // 邮箱哈希（用于 Gravatar）
+	IsVirtualEmail   bool            `json:"is_virtual_email"` // 是否为虚拟邮箱（需绑定真实邮箱）
+	Nickname         string          `json:"nickname"`
+	Avatar           string          `json:"avatar"`
+	Badge            string          `json:"badge"`
+	Website          string          `json:"website"`
+	Role             model.UserRole  `json:"role"`
+	HasPassword      bool            `json:"has_password"`
+	TwoFactorEnabled bool            `json:"two_factor_enabled"`
+	LinkedOAuths     []string        `json:"linked_oauths"` // ["github", "google", "qq"]
+	LastLogin        *utils.JSONTime `json:"last_login,omitempty"`
+	CreatedAt        utils.JSONTime  `json:"created_at"`
+	IsEnabled        bool            `json:"is_enabled"`
 }
 
 // NewUserResponse 从model.User创建UserResponse
 func NewUserResponse(user *model.User) *UserResponse {
 	linkedOAuths := make([]string, 0)
+	if user.FeishuID != "" {
+		linkedOAuths = append(linkedOAuths, "feishu")
+	}
 	if user.GithubID != "" {
 		linkedOAuths = append(linkedOAuths, "github")
 	}
@@ -51,19 +55,21 @@ func NewUserResponse(user *model.User) *UserResponse {
 	}
 
 	return &UserResponse{
-		ID:             user.ID,
-		Email:          user.Email,
-		EmailHash:      utils.GetEmailHash(user.Email),
-		IsVirtualEmail: utils.IsVirtualEmail(user.Email),
-		Nickname:       user.Nickname,
-		Avatar:         user.Avatar,
-		Badge:          user.Badge,
-		Website:        user.Website,
-		Role:           user.Role,
-		HasPassword:    user.HasPassword,
-		LinkedOAuths:   linkedOAuths,
-		LastLogin:      utils.ToJSONTime(user.LastLogin),
-		CreatedAt:      utils.NewJSONTime(user.CreatedAt),
+		ID:               user.ID,
+		Email:            user.Email,
+		EmailHash:        utils.GetEmailHash(user.Email),
+		IsVirtualEmail:   utils.IsVirtualEmail(user.Email),
+		Nickname:         user.Nickname,
+		Avatar:           user.Avatar,
+		Badge:            user.Badge,
+		Website:          user.Website,
+		Role:             user.Role,
+		HasPassword:      user.HasPassword,
+		IsEnabled:        user.IsEnabled,
+		TwoFactorEnabled: user.TwoFactorSecret != "",
+		LinkedOAuths:     linkedOAuths,
+		LastLogin:        utils.ToJSONTime(user.LastLogin),
+		CreatedAt:        utils.NewJSONTime(user.CreatedAt),
 	}
 }
 
@@ -100,6 +106,7 @@ type WechatConfirmRequest struct {
 type WechatPollResponse struct {
 	Status      string `json:"status"`
 	AccessToken string `json:"access_token,omitempty"`
+	Challenge   string `json:"challenge,omitempty"`
 }
 
 // UpdateUserRequest 用户信息更新请求
@@ -132,8 +139,30 @@ type DeactivateAccountRequest struct {
 
 // LoginResponse 用户登录/注册响应
 type LoginResponse struct {
-	AccessToken string        `json:"access_token"`
-	User        *UserResponse `json:"user,omitempty"`
+	Source            utils.LoginSource `json:"-"`
+	AccessToken       string            `json:"access_token,omitempty"`
+	User              *UserResponse     `json:"user,omitempty"`
+	Challenge         string            `json:"challenge,omitempty"`
+	TwoFactorRequired bool              `json:"two_factor_required,omitempty"`
+	RecoveryCodes     []string          `json:"recovery_codes,omitempty"`
+}
+
+// CompleteLoginRequest OAuth 回跳及两步验证共用的短期一次性登录凭据。
+type CompleteLoginRequest struct {
+	Challenge  string `json:"challenge" binding:"required,max=4096"`
+	Code       string `json:"code" binding:"max=32"`
+	WechatCode string `json:"wechat_code" binding:"max=256"`
+}
+
+type TwoFactorSetup struct {
+	Secret     string `json:"secret"`
+	QRCode     string `json:"qr_code"`
+	SetupToken string `json:"setup_token"`
+}
+
+type TwoFactorCode struct {
+	SetupToken string `json:"setup_token" binding:"max=4096"`
+	Code       string `json:"code" binding:"required,max=32"`
 }
 
 // ============ 后台用户管理请求 ============
@@ -146,7 +175,7 @@ type ListUsersRequest struct {
 	Role           string `form:"role"`             // 角色筛选
 	IsEnabled      *bool  `form:"is_enabled"`       // 状态筛选
 	IsDeleted      *bool  `form:"is_deleted"`       // 是否已删除
-	LoginMethod    string `form:"login_method"`     // 登录方式筛选（password/github/gitee/google/qq/microsoft/oidc）
+	LoginMethod    string `form:"login_method"`     // 登录方式筛选（password/feishu/github/gitee/google/qq/microsoft/oidc）
 	LastLoginStart string `form:"last_login_start"` // 最后登录开始时间（格式：2006-01-02）
 	LastLoginEnd   string `form:"last_login_end"`   // 最后登录结束时间（格式：2006-01-02）
 	StartTime      string `form:"start_time"`       // 注册开始时间（格式：2006-01-02）
@@ -193,6 +222,7 @@ type UserListResponse struct {
 	DeletedAt     *utils.JSONTime `json:"deleted_at,omitempty"`
 	EmailReserved bool            `json:"email_reserved"`
 	HasPassword   bool            `json:"has_password"` // 是否设置了密码
+	FeishuID      string          `json:"feishu_id"`
 	GithubID      string          `json:"github_id"`    // GitHub ID
 	GiteeID       string          `json:"gitee_id"`     // Gitee ID
 	GoogleID      string          `json:"google_id"`    // Google ID

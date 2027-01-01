@@ -54,49 +54,30 @@ func (s *UserService) Get(id uint) (*dto.UserResponse, error) {
 }
 
 // ValidateToken 验证token并返回用户信息
-func (s *UserService) ValidateToken(token string) (*model.User, error) {
+func (s *UserService) ValidateToken(token string) (*model.User, utils.LoginSource, error) {
 	claims, err := utils.ParseToken(token, &s.config.JWT)
 	if err != nil {
-		return nil, err
+		return nil, utils.LoginSource{}, err
 	}
 
-	// 检查 token 是否在黑名单中
-	tokenHash := hashToken(token)
-	if s.repo.IsTokenBlacklisted(tokenHash) {
-		return nil, errcode.TokenError
-	}
-
-	user, err := s.repo.Get(claims.UserID)
-	if err != nil {
-		return nil, err
-	}
-
-	// 检查用户是否被禁用或删除
-	if !user.IsEnabled {
-		return nil, errcode.AccountDisabled
-	}
-
-	// 检查 token 版本号是否匹配
-	if claims.TokenVersion != user.TokenVersion {
-		return nil, errcode.TokenError
-	}
-
-	return user, nil
+	user, err := s.sessionUser(token, claims)
+	return user, claims.LoginSource, err
 }
 
 // buildLoginResponse 构建登录响应（含token和用户信息）
-func (s *UserService) buildLoginResponse(user *model.User) (*dto.LoginResponse, string, error) {
-	accessToken, err := utils.GenerateAccessToken(user.ID, user.Role, user.TokenVersion, &s.config.JWT)
+func (s *UserService) buildLoginResponse(user *model.User, source utils.LoginSource) (*dto.LoginResponse, string, error) {
+	accessToken, err := utils.GenerateAccessToken(user, source, &s.config.JWT)
 	if err != nil {
 		return nil, "", err
 	}
 
-	refreshToken, err := utils.GenerateRefreshToken(user.ID, user.Role, user.TokenVersion, &s.config.JWT)
+	refreshToken, err := utils.GenerateRefreshToken(user, source, &s.config.JWT)
 	if err != nil {
 		return nil, "", err
 	}
 
 	return &dto.LoginResponse{
+		Source:      source,
 		AccessToken: accessToken,
 		User:        dto.NewUserResponse(user),
 	}, refreshToken, nil
@@ -145,61 +126,73 @@ func (s *UserService) Register(ctx context.Context, req *dto.RegisterRequest, ho
 	if req.Website != "" {
 		user.Website = req.Website
 	}
-	return s.finishRegistration(ctx, user, verification, "", host)
+	if err := s.finishRegistration(ctx, user, verification, "", host); err != nil {
+		return nil, "", err
+	}
+	return s.startLogin(user, "password", false, false)
 }
 
-func (s *UserService) finishRegistration(ctx context.Context, user *model.User, verification *model.Verification, avatarURL, host string) (*dto.LoginResponse, string, error) {
-	now := utils.Now().Time
+func (s *UserService) finishRegistration(ctx context.Context, user *model.User, verification *model.Verification, avatarURL, host string) error {
 	user.Role = model.RoleUser
-	user.LastLogin = &now
 	err := s.repo.Register(ctx, user, verification)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, "", errcode.VerificationInvalid
+		return errcode.VerificationInvalid
 	}
 	if errors.Is(err, gorm.ErrDuplicatedKey) {
-		return nil, "", errcode.EmailExists
+		return errcode.EmailExists
 	}
 	if err != nil {
-		return nil, "", err
+		return err
 	}
 	if user.Avatar == "" && (avatarURL != "" || !utils.IsVirtualEmail(user.Email)) {
 		s.downloadAvatarAsync(user.ID, user.Email, avatarURL, host)
 	}
 	slog.InfoContext(ctx, "用户注册成功", slog.Any("user_id", user.ID))
-	return s.buildLoginResponse(user)
+	return nil
 }
 
-// LoginBySocial 已绑定的身份可直接登录，第三方注册开关仅控制新账号和游客升级。
-func (s *UserService) LoginBySocial(ctx context.Context, provider, providerID, email, nickname, avatarURL, host string) (*dto.LoginResponse, string, error) {
-	if providerID == "" {
-		return nil, "", errcode.InvalidParams
-	}
-	providers, err := s.settings.GetByGroup(model.SettingGroupOAuth, true)
+// LoginBySocial 后台授权只查已有绑定，博客授权遵循站点的第三方注册开关。
+func (s *UserService) LoginBySocial(ctx context.Context, provider, providerID, email, nickname, avatarURL, host string, admin bool) (*dto.LoginResponse, string, error) {
+	user, err := s.socialUser(ctx, provider, providerID, email, nickname, avatarURL, host, admin)
 	if err != nil {
 		return nil, "", err
 	}
+	return s.startLogin(user, provider, admin, true)
+}
+
+func (s *UserService) socialUser(ctx context.Context, provider, providerID, email, nickname, avatarURL, host string, admin bool) (*model.User, error) {
+	if providerID == "" {
+		return nil, errcode.InvalidParams
+	}
+	providers, err := s.settings.GetByGroup(model.SettingGroupOAuth, true)
+	if err != nil {
+		return nil, err
+	}
 	if providers[provider+".enabled"] != "true" {
-		return nil, "", errcode.OAuthNotBound
+		return nil, errcode.OAuthNotBound
 	}
 	user, err := s.repo.GetByOAuthID(provider, providerID)
 	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, "", err
+		return nil, err
+	}
+	if admin && (user == nil || !isAdminManagedRole(user.Role)) {
+		return nil, errcode.PermissionDenied
 	}
 	if user != nil {
 		if !user.IsEnabled {
-			return nil, "", errcode.AccountDisabled
+			return nil, errcode.AccountDisabled
 		}
 		if user.Role != model.RoleGuest {
-			return s.loginSocialUser(ctx, user)
+			return user, nil
 		}
 	}
 
 	basic, err := s.settings.GetByGroup(model.SettingGroupBasic, true)
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	if basic[KeyOAuthRegistration] == "false" {
-		return nil, "", errcode.OAuthRegistrationClosed
+		return nil, errcode.OAuthRegistrationClosed
 	}
 	if user == nil {
 		// 同邮箱的正式账号需要先登录再主动绑定，第三方返回的邮箱未必经过验证。
@@ -208,12 +201,14 @@ func (s *UserService) LoginBySocial(ctx context.Context, provider, providerID, e
 		} else {
 			user, err = registrationUser(s.repo, email)
 			if err != nil {
-				return nil, "", err
+				return nil, err
 			}
 		}
 	}
 	user.Nickname = nickname
 	switch provider {
+	case "feishu":
+		user.FeishuID = providerID
 	case "github":
 		user.GithubID = providerID
 	case "gitee":
@@ -229,15 +224,23 @@ func (s *UserService) LoginBySocial(ctx context.Context, provider, providerID, e
 	case "wechat":
 		user.WechatOpenID = providerID
 	default:
-		return nil, "", errcode.InvalidParams
+		return nil, errcode.InvalidParams
 	}
-	return s.finishRegistration(ctx, user, nil, avatarURL, host)
+	return user, s.finishRegistration(ctx, user, nil, avatarURL, host)
 }
 
-// LoginByWechat 微信小程序登录与扫码登录使用同一注册策略。
-func (s *UserService) LoginByWechat(ctx context.Context, openID string) (*dto.LoginResponse, string, error) {
+// WechatUser 扫码确认仅验证微信身份，登录凭据由浏览器在轮询时领取。
+func (s *UserService) WechatUser(ctx context.Context, openID string) (*model.User, error) {
 	nickname := "微信用户" + openID[:min(4, len(openID))]
-	return s.LoginBySocial(ctx, "wechat", openID, "wechat_"+openID+utils.VirtualEmailSuffix, nickname, "", "")
+	return s.socialUser(ctx, "wechat", openID, "wechat_"+openID+utils.VirtualEmailSuffix, nickname, "", "", false)
+}
+
+func (s *UserService) LoginByWechat(ctx context.Context, openID string) (*dto.LoginResponse, string, error) {
+	user, err := s.WechatUser(ctx, openID)
+	if err != nil {
+		return nil, "", err
+	}
+	return s.startLogin(user, "wechat", false, false)
 }
 
 // ============ 微信扫码登录 Scene ============
@@ -250,20 +253,26 @@ func (s *UserService) CreateWechatLoginScene() string {
 }
 
 // GetWechatLoginScene 查询扫码登录场景状态
-func (s *UserService) GetWechatLoginScene(scene string) (string, uint, bool) {
+func (s *UserService) GetWechatLoginScene(scene string) (string, wechat.SceneUser, bool) {
 	return wechat.GetSceneStatus(scene)
 }
 
 // ConfirmWechatLoginScene 小程序确认授权
-func (s *UserService) ConfirmWechatLoginScene(scene string, userID uint) bool {
-	return wechat.ConfirmScene(scene, userID)
+func (s *UserService) ConfirmWechatLoginScene(scene string, user *model.User) bool {
+	return wechat.ConfirmScene(scene, wechat.SceneUser{ID: user.ID, Version: user.TokenVersion, OpenID: user.WechatOpenID})
 }
 
 // BindWechatToUser 将微信 openid 绑定到指定用户，如果 openid 已绑到其他用户则合并
 func (s *UserService) BindWechatToUser(userID uint, openID string) error {
 	// 检查 openid 是否已绑到其他用户
 	existing, err := s.repo.GetByOAuthID("wechat", openID)
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		return err
+	}
 	if err == nil && existing.ID != userID {
+		if isAdminManagedRole(existing.Role) || existing.TwoFactorSecret != "" || existing.FeishuID != "" || !existing.IsEnabled {
+			return errcode.OAuthAlreadyBound
+		}
 		// openid 已绑到另一个用户，需要合并：保留目标用户，删除旧用户
 		if err := s.repo.Trash(existing, false); err != nil {
 			return err
@@ -274,28 +283,16 @@ func (s *UserService) BindWechatToUser(userID uint, openID string) error {
 	return s.repo.UpdateOAuthBinding(userID, "wechat", openID)
 }
 
-// GetLoginResponseByUserID 通过用户 ID 构建登录响应（用于扫码确认后 blog 端获取 token）
-func (s *UserService) GetLoginResponseByUserID(ctx context.Context, userID uint) (*dto.LoginResponse, string, error) {
-	user, err := s.repo.Get(userID)
+// LoginByWechatScene 在浏览器端执行与小程序一致的两步验证。
+func (s *UserService) LoginByWechatScene(scene wechat.SceneUser) (*dto.LoginResponse, string, error) {
+	user, err := s.repo.Get(scene.ID)
 	if err != nil {
 		return nil, "", err
 	}
-	return s.loginSocialUser(ctx, user)
-}
-
-func (s *UserService) loginSocialUser(ctx context.Context, user *model.User) (*dto.LoginResponse, string, error) {
-	if !user.IsEnabled {
-		return nil, "", errcode.AccountDisabled
+	if user.TokenVersion != scene.Version || user.WechatOpenID != scene.OpenID {
+		return nil, "", errcode.LoginExpired
 	}
-	now := utils.Now().Time
-	user.LastLogin = &now
-	if err := s.repo.Update(user); err != nil {
-		slog.ErrorContext(ctx, "用户信息更新失败",
-			slog.Any("user_id", user.ID),
-			slog.Any("err", err),
-		)
-	}
-	return s.buildLoginResponse(user)
+	return s.startLogin(user, "wechat", false, false)
 }
 
 // downloadAvatarAsync 异步下载并保存用户头像
@@ -355,7 +352,7 @@ func (s *UserService) downloadAndSaveRemoteAvatar(avatarURL string, userID uint,
 }
 
 // Login 用户登录
-func (s *UserService) Login(req *dto.LoginRequest) (*dto.LoginResponse, string, error) {
+func (s *UserService) Login(req *dto.LoginRequest, admin bool) (*dto.LoginResponse, string, error) {
 	user, err := s.repo.GetByEmail(req.Email)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -379,14 +376,7 @@ func (s *UserService) Login(req *dto.LoginRequest) (*dto.LoginResponse, string, 
 		return nil, "", errcode.PasswordIncorrect
 	}
 
-	// 更新最后登录时间
-	now := utils.Now().Time
-	user.LastLogin = &now
-	if err := s.repo.Update(user); err != nil {
-		return nil, "", err
-	}
-
-	return s.buildLoginResponse(user)
+	return s.startLogin(user, "password", admin, false)
 }
 
 // hashToken 对token进行SHA256哈希
@@ -395,59 +385,25 @@ func hashToken(token string) string {
 	return hex.EncodeToString(hash[:])
 }
 
-// RefreshToken 刷新token
-func (s *UserService) RefreshToken(ctx context.Context, refreshToken string) (*dto.LoginResponse, string, error) {
-	// 解析并验证refresh token
+// RefreshToken 轮换时保留原登录来源，前后台的刷新令牌不能互换。
+func (s *UserService) RefreshToken(refreshToken string, admin bool) (*dto.LoginResponse, string, error) {
 	claims, err := utils.ParseRefreshToken(refreshToken, &s.config.JWT)
+	if err != nil || claims.Admin != admin {
+		return nil, "", errcode.TokenError
+	}
+	user, err := s.sessionUser(refreshToken, claims)
 	if err != nil {
 		return nil, "", errcode.TokenError
 	}
-
-	// 检查token是否在黑名单中
-	tokenHash := hashToken(refreshToken)
-	if s.repo.IsTokenBlacklisted(tokenHash) {
-		return nil, "", errcode.TokenError
-	}
-
-	// 获取用户信息（验证用户是否存在且未被禁用）
-	user, err := s.repo.Get(claims.UserID)
-	if err != nil {
-		return nil, "", errcode.TokenError
-	}
-
-	if !user.IsEnabled {
-		return nil, "", errcode.AccountDisabled
-	}
-
-	// 检查 token 版本号是否匹配
-	if claims.TokenVersion != user.TokenVersion {
-		return nil, "", errcode.TokenError
-	}
-
-	// 生成新的access token
-	accessToken, err := utils.GenerateAccessToken(user.ID, user.Role, user.TokenVersion, &s.config.JWT)
+	result, next, err := s.buildLoginResponse(user, claims.LoginSource)
 	if err != nil {
 		return nil, "", err
 	}
-
-	// 生成新的refresh token
-	newRefreshToken, err := utils.GenerateRefreshToken(user.ID, user.Role, user.TokenVersion, &s.config.JWT)
-	if err != nil {
-		return nil, "", err
+	if err = s.repo.AddTokenToBlacklist(hashToken(refreshToken), user.ID, claims.ExpiresAt.Time); err != nil {
+		return nil, "", errcode.TokenError
 	}
-
-	// 将旧的refresh token加入黑名单（Refresh Token轮换）
-	expiresAt := claims.ExpiresAt.Time
-	if err := s.repo.AddTokenToBlacklist(tokenHash, user.ID, expiresAt); err != nil {
-		slog.ErrorContext(ctx, "token 加入黑名单失败",
-			slog.Any("user_id", user.ID),
-			slog.Any("err", err),
-		)
-	}
-
-	return &dto.LoginResponse{
-		AccessToken: accessToken,
-	}, newRefreshToken, nil
+	result.User = nil
+	return result, next, nil
 }
 
 // Logout 用户登出
@@ -644,6 +600,7 @@ func (s *UserService) List(req *dto.ListUsersRequest) ([]dto.UserListResponse, i
 			LastLogin:     utils.ToJSONTime(user.LastLogin),
 			CreatedAt:     utils.NewJSONTime(user.CreatedAt),
 			HasPassword:   user.HasPassword,
+			FeishuID:      user.FeishuID,
 			GithubID:      user.GithubID,
 			GiteeID:       user.GiteeID,
 			EmailReserved: user.EmailReserved,
@@ -1009,15 +966,31 @@ func (s *UserService) validateBadge(badge string) error {
 
 // BindOAuth 绑定第三方账号（已登录用户）
 func (s *UserService) BindOAuth(userID uint, provider, providerID, email, avatarURL, host string) (*dto.UserResponse, error) {
+	if !IsOAuthProvider(provider) || providerID == "" {
+		return nil, errcode.LoginTypeUnsupported
+	}
 	// 获取当前用户
 	user, err := s.repo.Get(userID)
 	if err != nil {
 		return nil, err
 	}
 
-	// 检查该 OAuth ID 是否已被其他账户绑定
+	if !user.IsEnabled {
+		return nil, errcode.AccountDisabled
+	}
+	if bound := user.OAuthIDs()[provider]; bound != "" && bound != providerID {
+		return nil, errcode.OAuthAlreadyBound
+	}
+	// 受保护的账号需要先在原账号中主动解绑，不能通过另一个账号的绑定流程合并。
 	existingUser, err := s.repo.GetByOAuthID(provider, providerID)
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, err
+	}
 	if err == nil && existingUser.ID != userID {
+		if provider == "feishu" || isAdminManagedRole(user.Role) || isAdminManagedRole(existingUser.Role) ||
+			!existingUser.IsEnabled || existingUser.TwoFactorSecret != "" || existingUser.FeishuID != "" {
+			return nil, errcode.OAuthAlreadyBound
+		}
 		// 已绑定其他账户，执行合并
 		if err := s.mergeAccounts(user, existingUser); err != nil {
 			return nil, err
@@ -1056,23 +1029,21 @@ func (s *UserService) UnbindOAuth(userID uint, provider string) error {
 	if bindings[provider] == "" {
 		return errcode.OAuthNotBound
 	}
-	loginCount := 0
-	if user.HasPassword {
-		loginCount++
-	}
-	for name, id := range bindings {
-		if name != "wechat" && id != "" {
-			loginCount++
+	return s.repo.WithAuthLock(userID, user.TokenVersion, func(repo *repository.UserRepository, current *model.User) error {
+		if current.HasPassword {
+			return repo.ClearOAuthBinding(userID, provider)
 		}
-	}
-
-	// 至少保留一种登录方式
-	if loginCount <= 1 {
+		// 管理员至少保留一种能实际登录后台的方式。
+		for name, id := range current.OAuthIDs() {
+			if name == provider || id == "" {
+				continue
+			}
+			if _, err := s.settings.OAuthProvider(name, isAdminManagedRole(current.Role)); err == nil {
+				return repo.ClearOAuthBinding(userID, provider)
+			}
+		}
 		return errcode.LastLoginMethod
-	}
-
-	// 执行解绑
-	return s.repo.ClearOAuthBinding(userID, provider)
+	})
 }
 
 // mergeAccounts 合并账户

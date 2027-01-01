@@ -1,5 +1,6 @@
 import type {
   LoginParams,
+  LoginChallenge,
   LoginResponse,
   RegisterParams,
   RegisterResponse,
@@ -12,7 +13,11 @@ const authApi = createApi<LoginResponse>('/auth');
 
 /** 用户登录 */
 export const login = async (data: LoginParams) => {
-  return authApi.post<LoginResponse>('/login', data);
+  return authApi.post<LoginResponse | LoginChallenge>('/login', data);
+};
+
+export const completeLogin = (challenge: string, code: string) => {
+  return authApi.post<LoginResponse>('/complete', { challenge, code });
 };
 
 /** 用户注册 */
@@ -44,7 +49,9 @@ export const getWechatQrcode = async (): Promise<{ blob: Blob; scene: string }> 
 
 /** 查询微信扫码状态 */
 export const getWechatScene = async (scene: string) => {
-  return authApi.get<{ status: string; access_token?: string }>(`/wechat/scene/${scene}`);
+  return authApi.get<{ status: string; access_token?: string; challenge?: string }>(
+    `/wechat/scene/${scene}`
+  );
 };
 
 /** 登出（通知后端清除 session） */
@@ -56,10 +63,4 @@ export const logout = async () => {
 export const getOAuthUrl = (provider: string, redirect: string) => {
   const config = useRuntimeConfig();
   return `${config.public.apiUrl}/auth/${provider}?redirect=${encodeURIComponent(redirect)}`;
-};
-
-/** 获取 OAuth 绑定跳转地址 */
-export const getOAuthBindUrl = (provider: string, redirect: string, token: string) => {
-  const config = useRuntimeConfig();
-  return `${config.public.apiUrl}/auth/${provider}?action=bind&token=${token}&redirect=${encodeURIComponent(redirect)}`;
 };

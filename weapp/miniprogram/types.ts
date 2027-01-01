@@ -122,6 +122,7 @@ export interface MomentListItem {
 // ==================== 配置相关类型 ====================
 
 export interface OAuthConfig {
+  'feishu.enabled': string;
   'github.enabled': string;
   'gitee.enabled': string;
   'google.enabled': string;

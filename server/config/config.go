@@ -109,13 +109,25 @@ type AIConfig struct {
 
 // OAuthConfig OAuth配置（从数据库动态加载）
 type OAuthConfig struct {
-	SessionSecret string // Session加密密钥（自动生成）
-	Github        OAuthProviderConfig
-	Gitee         OAuthProviderConfig
-	Google        OAuthProviderConfig
-	QQ            OAuthProviderConfig
-	Microsoft     OAuthProviderConfig
-	OIDC          OIDCConfig
+	SessionSecret  string   // Session加密密钥（自动生成）
+	AdminProviders []string // 允许用于后台登录的提供商
+	Feishu         FeishuConfig
+	WechatEnabled  bool
+	Github         OAuthProviderConfig
+	Gitee          OAuthProviderConfig
+	Google         OAuthProviderConfig
+	QQ             OAuthProviderConfig
+	Microsoft      OAuthProviderConfig
+	OIDC           OIDCConfig
+}
+
+// FeishuConfig 飞书企业自建应用，只接受指定租户的成员。
+type FeishuConfig struct {
+	Enabled     bool
+	AppID       string
+	AppSecret   string
+	TenantKey   string
+	RedirectURL string
 }
 
 // OIDCConfig 通用 OIDC 提供商配置

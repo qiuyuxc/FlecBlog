@@ -2,6 +2,7 @@ package auth
 
 import (
 	"flec_blog/config"
+	"flec_blog/pkg/auth/providers/feishu"
 	"flec_blog/pkg/auth/providers/qq"
 	"log/slog"
 	"net/http"
@@ -10,10 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gin-gonic/gin"
-	"github.com/gorilla/sessions"
 	"github.com/markbates/goth"
-	"github.com/markbates/goth/gothic"
 	"github.com/markbates/goth/providers/github"
 	"github.com/markbates/goth/providers/google"
 	"github.com/markbates/goth/providers/microsoftonline"
@@ -35,22 +33,15 @@ func SetWorkerProxy(proxy string) {
 
 // UpdateConfig 根据配置动态更新 OAuth 配置
 func UpdateConfig(cfg *config.OAuthConfig) {
-	if cfg.SessionSecret != "" {
-		store := sessions.NewCookieStore([]byte(cfg.SessionSecret))
-		store.MaxAge(86400 * 30)
-		store.Options.Path = "/"
-		store.Options.HttpOnly = true
-		store.Options.Secure = true
-		store.Options.SameSite = http.SameSiteNoneMode
-		gothic.Store = store
-	}
-
 	httpClient := &http.Client{
 		Transport: &workerTransport{base: http.DefaultTransport},
 		Timeout:   30 * time.Second,
 	}
 
 	var providers []goth.Provider
+	if cfg.Feishu.Enabled && cfg.Feishu.AppID != "" && cfg.Feishu.AppSecret != "" && cfg.Feishu.TenantKey != "" && cfg.Feishu.RedirectURL != "" {
+		providers = append(providers, feishu.New(cfg.Feishu))
+	}
 	if cfg.Github.Enabled && cfg.Github.ClientID != "" {
 		p := github.New(cfg.Github.ClientID, cfg.Github.ClientSecret, cfg.Github.RedirectURL)
 		p.HTTPClient = httpClient
@@ -143,26 +134,4 @@ func (t *workerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	newReq.Host = workerURL.Host
 
 	return t.base.RoundTrip(newReq)
-}
-
-// RedirectAuthError 将 OAuth 流程错误重定向到前端，具体原因只记录日志
-func RedirectAuthError(ctx *gin.Context, baseURL, action, redirect, reason string, err error) {
-	attrs := []any{slog.String("provider", ctx.Param("provider"))}
-	if err != nil {
-		attrs = append(attrs, slog.Any("err", err))
-	}
-	slog.ErrorContext(ctx.Request.Context(), reason, attrs...)
-
-	if baseURL == "" {
-		baseURL = "http://localhost:3000"
-	}
-	if action == "bind" {
-		target := "/profile"
-		if redirect != "" {
-			target = redirect
-		}
-		ctx.Redirect(http.StatusFound, baseURL+target+"?bind=error")
-		return
-	}
-	ctx.Redirect(http.StatusFound, baseURL+"/oauth/callback")
 }

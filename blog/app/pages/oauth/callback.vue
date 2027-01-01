@@ -1,47 +1,51 @@
 <script setup lang="ts">
 const router = useRouter();
 const route = useRoute();
-const { loginWithToken } = useAuthActions();
+const { finishLogin } = useAuthActions();
 const toast = useToast();
+const challenge = ref('');
+const redirect = route.query.redirect;
+
+function returnToBlog() {
+  // 路由已解码一层，保留 OIDC 请求中的回调地址和 state 编码。
+  router.replace(typeof redirect === 'string' && /^\/(?![\\/])/.test(redirect) ? redirect : '/');
+}
 
 onMounted(async () => {
-  // 只在客户端执行
-  if (!import.meta.client) return;
-
-  const token = route.query.token as string;
-  const redirect = route.query.redirect as string;
-
-  if (token) {
-    // 保存 Access Token 并获取用户信息
-    try {
-      await loginWithToken(token);
-    } catch (error) {
-      console.error('登录失败:', error);
-      toast.error($t('oauth.loginFailed'));
-      router.push('/');
+  const fragment = new URLSearchParams(window.location.hash.slice(1));
+  const ticket = fragment.get('challenge');
+  if (ticket) {
+    await router.replace({ path: route.path, query: route.query });
+    if (fragment.get('two_factor') === '1') {
+      challenge.value = ticket;
       return;
     }
-
-    // 跳转回原页面，如果有 redirect 参数则使用，否则回首页
-    if (typeof redirect === 'string' && /^\/(?![\\/])/.test(redirect)) {
-      // 路由已经解码过一层，保留 OIDC 请求中回调地址和 state 的编码。
-      router.replace(redirect);
-    } else {
-      router.push('/');
+    try {
+      await finishLogin(ticket);
+      returnToBlog();
+      return;
+    } catch {
+      toast.error($t('oauth.loginFailed'));
     }
   } else {
     const error = route.query.error;
     if (error === 'error.oauthRegistrationClosed') toast.error($t('error.oauthRegistrationClosed'));
     else if (error === 'error.emailExists') toast.error($t('oauth.bindExisting'));
     else toast.error($t('oauth.loginFailed'));
-    router.push('/');
   }
+  router.replace('/');
 });
 </script>
 
 <template>
   <div class="callback-page">
-    <div class="loading-content">
+    <FeaturesModalsTwoFactorDialog
+      v-if="challenge"
+      :challenge="challenge"
+      @verified="returnToBlog"
+      @close="router.replace('/')"
+    />
+    <div v-else class="loading-content">
       <i class="ri-loader-4-line spin" />
       <p>{{ $t('common.loggingIn') }}</p>
     </div>

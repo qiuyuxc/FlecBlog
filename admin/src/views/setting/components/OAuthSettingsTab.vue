@@ -1,5 +1,74 @@
 <template>
   <el-form :model="form" label-width="140px" class="setting-form">
+    <el-form-item>
+      <template #label>
+        <span :class="{ 'field-modified': isFieldModified('admin_providers') }">{{
+          t('setting.oauth.adminProviders')
+        }}</span>
+      </template>
+      <el-select
+        v-model="adminProviders"
+        multiple
+        clearable
+        :disabled="loading"
+        :placeholder="t('setting.oauth.passwordOnly')"
+      >
+        <el-option
+          v-for="provider in oauthProviders"
+          :key="provider.id"
+          :label="provider.name"
+          :value="provider.id"
+        >
+          <i :class="provider.icon" /> {{ provider.name }}
+        </el-option>
+      </el-select>
+      <div class="hint">{{ t('setting.oauth.adminHint') }}</div>
+    </el-form-item>
+    <el-segmented v-model="category" :options="categories" />
+  </el-form>
+
+  <el-form
+    v-show="category === 'enterprise'"
+    :model="form"
+    label-width="140px"
+    class="setting-form"
+  >
+    <el-divider content-position="left">{{ t('setting.oauth.divFeishu') }}</el-divider>
+    <el-form-item>
+      <template #label>
+        <span :class="{ 'field-modified': isFieldModified('feishu.enabled') }">{{
+          t('setting.oauth.enableFeishu')
+        }}</span>
+      </template>
+      <el-switch
+        v-model="form['feishu.enabled']"
+        active-value="true"
+        inactive-value="false"
+        :disabled="loading"
+        :aria-label="t('setting.oauth.enableFeishu')"
+        @change="fillCallback"
+      />
+      <div class="hint">{{ t('setting.oauth.feishuHint') }}</div>
+    </el-form-item>
+    <el-form-item v-for="field in feishuFields" :key="field.key" :required="feishuEnabled">
+      <template #label>
+        <span :class="{ 'field-modified': isFieldModified(field.key) }">{{ field.label }}</span>
+      </template>
+      <el-input
+        v-model.trim="form[field.key]"
+        :type="field.key === 'feishu.app_secret' ? 'password' : 'text'"
+        :show-password="field.key === 'feishu.app_secret'"
+        :disabled="loading"
+        :placeholder="field.placeholder"
+        autocomplete="off"
+      />
+      <div v-if="field.key === 'feishu.redirect_url'" class="hint">
+        {{ t('setting.oauth.callbackHint') }}
+      </div>
+    </el-form-item>
+  </el-form>
+
+  <el-form v-show="category === 'general'" :model="form" label-width="140px" class="setting-form">
     <template v-for="provider in providers" :key="provider.id">
       <el-divider content-position="left">{{ t(`setting.oauth.div${provider.key}`) }}</el-divider>
       <el-form-item>
@@ -298,11 +367,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import ImageUploader from '@/components/common/ImageUploader.vue';
 import { t } from '@/utils/i18n';
 import type { OAuthForm } from '@/types/setting';
 import { isSuperAdmin } from '@/utils/auth';
+import { oauthProviders } from '@/utils/oauth';
+import request from '@/utils/request';
 import OIDCClients from './OIDCClients.vue';
 
 const providers = [
@@ -311,9 +382,47 @@ const providers = [
   { id: 'google', name: 'Google', key: 'Google' },
 ] as const;
 const iconUploaderRef = ref<InstanceType<typeof ImageUploader>>();
-defineExpose({ iconUploaderRef });
-
 const form = defineModel<OAuthForm>('form', { required: true });
+const category = ref('enterprise');
+const categories = [
+  { label: t('setting.oauth.enterprise'), value: 'enterprise' },
+  { label: t('setting.oauth.general'), value: 'general' },
+];
+const adminProviders = computed({
+  get: () => form.value.admin_providers.split(',').filter(Boolean),
+  set: (names: string[]) => {
+    form.value.admin_providers = names.join(',');
+  },
+});
+const feishuEnabled = computed(() => form.value['feishu.enabled'] === 'true');
+const callback = new URL(request.getUri({ url: '/auth/feishu/callback' }), window.location.origin)
+  .href;
+const feishuFields = [
+  { key: 'feishu.app_id', label: 'App ID', placeholder: 'cli_…' },
+  { key: 'feishu.app_secret', label: 'App Secret', placeholder: 'App Secret' },
+  { key: 'feishu.tenant_key', label: 'Tenant Key', placeholder: t('setting.oauth.tenantKey') },
+  { key: 'feishu.redirect_url', label: t('setting.oauth.redirectUrl'), placeholder: callback },
+] as const;
+
+function fillCallback() {
+  if (feishuEnabled.value && !form.value['feishu.redirect_url']) {
+    form.value['feishu.redirect_url'] = callback;
+  }
+}
+
+function validationError() {
+  if (!feishuEnabled.value) return;
+  const address = form.value['feishu.redirect_url'];
+  if (
+    feishuFields.some(field => !form.value[field.key]) ||
+    !/^https?:\/\/[^?#\s]+\/auth\/feishu\/callback$/.test(address)
+  ) {
+    category.value = 'enterprise';
+    return t('setting.oauth.invalidFeishu');
+  }
+}
+
+defineExpose({ iconUploaderRef, validationError });
 
 defineProps<{
   blogUrl: string;
@@ -323,11 +432,44 @@ defineProps<{
 </script>
 
 <style lang="scss" scoped>
+.hint {
+  width: 100%;
+  margin-top: 5px;
+  color: var(--el-text-color-secondary);
+  line-height: 1.6;
+  font-size: 13px;
+}
+
+.el-segmented {
+  margin-bottom: 6px;
+  max-width: 100%;
+}
+
 // 移动端适配
 @media (max-width: 768px) {
-  :deep(.el-form-item__label) {
-    width: 100px !important;
+  .setting-form {
+    min-width: 0 !important;
+  }
+
+  .setting-form :deep(.el-form-item) {
+    display: block;
+    margin-bottom: 14px;
+  }
+
+  .setting-form :deep(.el-form-item__label) {
+    width: auto !important;
+    height: auto;
+    line-height: 1.6;
+    margin-bottom: 5px;
     font-size: 13px;
+  }
+
+  .setting-form :deep(.el-form-item__content) {
+    margin-left: 0 !important;
+  }
+
+  .setting-form :deep(.el-divider__text) {
+    padding: 0 8px;
   }
 }
 </style>

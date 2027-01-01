@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"crypto/rand"
 	"fmt"
 	"time"
 
@@ -24,33 +25,43 @@ const (
 	RefreshTokenExpireHours = 24 * 30 // Refresh Token 过期时间: 30天
 )
 
+// LoginSource 刷新令牌时沿用首次登录的入口和身份，避免前台会话升级为后台会话。
+type LoginSource struct {
+	Admin   bool   `json:"admin,omitempty"`
+	Method  string `json:"method,omitempty"`
+	Binding string `json:"binding,omitempty"`
+}
+
 // Claims JWT 声明结构
 type Claims struct {
 	UserID       uint           `json:"user_id"`
 	Role         model.UserRole `json:"role"`
 	TokenType    TokenType      `json:"token_type"`    // token类型
 	TokenVersion uint           `json:"token_version"` // token版本号
+	LoginSource
 	jwt.RegisteredClaims
 }
 
 // GenerateAccessToken 生成访问令牌
-func GenerateAccessToken(userID uint, role model.UserRole, tokenVersion uint, cfg *config.JWTConfig) (string, error) {
-	return generateToken(userID, role, tokenVersion, AccessToken, AccessTokenExpireHours, cfg)
+func GenerateAccessToken(user *model.User, source LoginSource, cfg *config.JWTConfig) (string, error) {
+	return generateToken(user, source, AccessToken, AccessTokenExpireHours, cfg)
 }
 
 // GenerateRefreshToken 生成刷新令牌
-func GenerateRefreshToken(userID uint, role model.UserRole, tokenVersion uint, cfg *config.JWTConfig) (string, error) {
-	return generateToken(userID, role, tokenVersion, RefreshToken, RefreshTokenExpireHours, cfg)
+func GenerateRefreshToken(user *model.User, source LoginSource, cfg *config.JWTConfig) (string, error) {
+	return generateToken(user, source, RefreshToken, RefreshTokenExpireHours, cfg)
 }
 
 // generateToken 生成指定类型的token
-func generateToken(userID uint, role model.UserRole, tokenVersion uint, tokenType TokenType, expireHours int, cfg *config.JWTConfig) (string, error) {
+func generateToken(user *model.User, source LoginSource, tokenType TokenType, expireHours int, cfg *config.JWTConfig) (string, error) {
 	claims := &Claims{
-		UserID:       userID,
-		Role:         role,
+		UserID:       user.ID,
+		Role:         user.Role,
 		TokenType:    tokenType,
-		TokenVersion: tokenVersion,
+		TokenVersion: user.TokenVersion,
+		LoginSource:  source,
 		RegisteredClaims: jwt.RegisteredClaims{
+			ID:        rand.Text(),
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour * time.Duration(expireHours))),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
 			NotBefore: jwt.NewNumericDate(time.Now()),

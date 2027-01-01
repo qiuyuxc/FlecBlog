@@ -3,6 +3,7 @@ import type { RegisterParams } from '../../types/auth';
 import { ref, computed } from 'vue';
 import {
   login,
+  completeLogin,
   register,
   sendRegistrationCode,
   forgotPassword,
@@ -11,10 +12,9 @@ import {
   getWechatScene,
   logout,
   getOAuthUrl,
-  getOAuthBindUrl,
 } from './api/auth';
 import { getUserProfile } from './api/user';
-import { waitUserInfo } from './useUser';
+import { userInfo, waitUserInfo } from './useUser';
 
 // ============ Token 管理 ============
 
@@ -67,6 +67,7 @@ export const logoutUser = (): void => {
 // ============ 认证流程 ============
 
 const socialProviders = [
+  { id: 'feishu', name: 'Feishu', icon: 'ri-building-2-fill' },
   { id: 'github', name: 'GitHub', icon: 'ri-github-fill' },
   { id: 'gitee', name: 'Gitee', icon: 'ri-gitee-fill' },
   { id: 'google', name: 'Google', icon: 'ri-google-fill' },
@@ -84,6 +85,7 @@ export function useRegistration() {
       .filter(({ id }) => oauthConfig.value[`${id}.enabled`] === 'true')
       .map(provider => ({
         ...provider,
+        name: provider.id === 'feishu' ? $t('security.feishu') : provider.name,
         logo: provider.id === 'oidc' ? oauthConfig.value['oidc.icon'] : undefined,
       }))
   );
@@ -101,13 +103,13 @@ export function useRegistration() {
  * @returns loginUser - 邮箱登录
  * @returns registerUser - 邮箱注册
  * @returns loginWithToken - 凭 token 登录
- * @returns bindOAuthUrl - 获取 OAuth 绑定地址
+ * @returns finishLogin - 完成 OAuth 回调或两步验证
  * @returns forgotPassword / resetPassword / getWechatQrcode / getWechatScene / getOAuthUrl - 直接暴露的 API 函数
  */
 export const useAuthActions = () => {
   const loginUser = async (data: { email: string; password: string }) => {
     const res = await login(data);
-    setAccessToken(res.access_token);
+    if ('access_token' in res) setAccessToken(res.access_token);
     return res;
   };
 
@@ -123,8 +125,11 @@ export const useAuthActions = () => {
     await useUser().fetchUserInfo();
   };
 
-  const bindOAuthUrl = (provider: string, redirect: string) =>
-    getOAuthBindUrl(provider, redirect, accessToken.value ?? '');
+  const finishLogin = async (challenge: string, code = '') => {
+    const result = await completeLogin(challenge, code);
+    setAccessToken(result.access_token);
+    userInfo.value = result.user;
+  };
 
   return {
     loginUser,
@@ -136,7 +141,7 @@ export const useAuthActions = () => {
     getWechatQrcode,
     getWechatScene,
     getOAuthUrl,
-    bindOAuthUrl,
+    finishLogin,
   };
 };
 

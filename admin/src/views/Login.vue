@@ -25,35 +25,72 @@
           </el-dropdown>
         </div>
         <div class="login-header">
-          <h1>{{ t('login.title') }}</h1>
-          <p>{{ t('login.subtitle') }}</p>
+          <h1>{{ challenge ? t('security.twoFactor') : t('login.title') }}</h1>
+          <p>{{ challenge ? t('security.codeHint') : t('login.subtitle') }}</p>
         </div>
-        <div class="login-form">
-          <div class="form-item">
-            <i class="ri-user-line"></i>
+        <form class="login-form" @submit.prevent="handleLogin">
+          <div v-if="challenge" class="form-item">
+            <i class="ri-shield-keyhole-line"></i>
             <input
+              ref="codeInput"
+              v-model.trim="code"
               type="text"
-              v-model="formState.email"
-              :placeholder="t('login.emailPlaceholder')"
-              @keyup.enter="handleLogin"
+              :placeholder="t('security.code')"
+              :aria-label="t('security.code')"
+              autocomplete="one-time-code"
+              autocapitalize="characters"
+              maxlength="32"
+              required
             />
           </div>
-          <div class="form-item">
+          <div v-if="!challenge" class="form-item">
+            <i class="ri-user-line"></i>
+            <input
+              type="email"
+              v-model.trim="formState.email"
+              :placeholder="t('login.emailPlaceholder')"
+              autocomplete="username"
+            />
+          </div>
+          <div v-if="!challenge" class="form-item">
             <i class="ri-lock-line"></i>
             <input
               type="password"
               v-model="formState.password"
               :placeholder="t('login.passwordPlaceholder')"
-              @keyup.enter="handleLogin"
+              autocomplete="current-password"
             />
           </div>
-          <button class="submit-btn" :disabled="loading" @click="handleLogin">
-            <span v-if="!loading">{{ t('login.submit') }}</span>
+          <p v-if="loginError" class="login-error" role="alert">{{ loginError }}</p>
+          <button type="submit" class="submit-btn" :disabled="loading">
+            <span v-if="!loading">{{ challenge ? t('security.verify') : t('login.submit') }}</span>
             <span v-else class="loading-text">
               <i class="ri-loader-4-line"></i>
               {{ t('login.submitting') }}
             </span>
           </button>
+        </form>
+        <button
+          v-if="challenge"
+          type="button"
+          class="back-link"
+          :disabled="loading"
+          @click="resetChallenge"
+        >
+          {{ t('security.back') }}
+        </button>
+        <div v-else-if="providers.length" class="oauth-login">
+          <div class="divider">{{ t('login.other') }}</div>
+          <div class="provider-list">
+            <a
+              v-for="provider in providers"
+              :key="provider.id"
+              :href="oauthLoginUrl(provider.id)"
+              :class="provider.id"
+            >
+              <i :class="provider.icon" />{{ provider.name }}
+            </a>
+          </div>
         </div>
       </div>
     </div>
@@ -61,10 +98,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue';
+import { computed, nextTick, onMounted, reactive, ref } from 'vue';
 import { loadRouteLocation, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
-import { login } from '@/api/user';
+import { completeLogin, getAdminProviders, login, oauthLoginUrl } from '@/api/user';
+import { oauthProviders } from '@/utils/oauth';
 import { checkAuth, fetchUserInfo, setAccessToken, clearAuthState } from '@/utils/auth';
 import { getLanguage, LANGUAGES, setLanguage, t } from '@/utils/i18n';
 import { useTheme } from '@/composables/useTheme';
@@ -79,27 +117,55 @@ const themeIcon = computed(() => {
   return 'ri-computer-line';
 });
 const loading = ref(false);
+const challenge = ref('');
+const code = ref('');
+const codeInput = ref<HTMLInputElement>();
+const loginError = ref('');
+const enabledProviders = ref<string[]>([]);
+const providers = computed(() => oauthProviders.filter(p => enabledProviders.value.includes(p.id)));
 const formState = reactive<LoginParams>({
   email: '',
   password: '',
 });
 
+function resetChallenge() {
+  challenge.value = '';
+  code.value = '';
+  loginError.value = '';
+}
+
+function promptCode(value: string) {
+  formState.password = '';
+  challenge.value = value;
+  nextTick(() => codeInput.value?.focus());
+}
+
 const handleLogin = async () => {
   if (loading.value) return;
-  if (!formState.email || !formState.password) {
+  if (!challenge.value && (!formState.email || !formState.password)) {
     ElMessage.warning(t('login.required'));
     return;
   }
 
   loading.value = true;
+  loginError.value = '';
   try {
-    const { access_token } = await login(formState);
-    setAccessToken(access_token);
+    const result = challenge.value
+      ? await completeLogin(challenge.value, code.value)
+      : await login(formState);
+    if ('challenge' in result) {
+      promptCode(result.challenge);
+      loading.value = false;
+      return;
+    }
+    setAccessToken(result.access_token);
     const user = await fetchUserInfo();
     if (!user) throw new Error(t('login.failed'));
   } catch (error) {
     clearAuthState();
-    ElMessage.error(error instanceof Error ? error.message : t('login.failed'));
+    loginError.value = error instanceof Error ? error.message : t('login.failed');
+    code.value = '';
+    codeInput.value?.focus();
     loading.value = false;
     return;
   }
@@ -122,6 +188,31 @@ const handleLogin = async () => {
     window.location.replace(dashboard.href);
   }
 };
+
+onMounted(async () => {
+  getAdminProviders()
+    .then(names => {
+      enabledProviders.value = names;
+    })
+    .catch(() => {});
+  const route = router.currentRoute.value;
+  const fragment = new URLSearchParams(window.location.hash.slice(1));
+  const ticket = fragment.get('challenge');
+  if (!ticket && !route.query.error) return;
+  await router.replace({ name: 'Login' });
+  if (!ticket) {
+    loginError.value =
+      route.query.error === 'error.forbidden' ? t('login.adminOnly') : t('login.oauthFailed');
+    return;
+  }
+  if (fragment.get('two_factor') === '1') {
+    promptCode(ticket);
+  } else {
+    challenge.value = ticket;
+    await handleLogin();
+    challenge.value = '';
+  }
+});
 </script>
 
 <style scoped lang="scss">
@@ -255,6 +346,14 @@ html.dark .admin-login {
 }
 
 .login-form {
+  .login-error {
+    color: var(--el-color-danger);
+    font-size: 14px;
+    line-height: 1.6;
+    text-align: center;
+    margin-bottom: 8px;
+  }
+
   .form-item {
     position: relative;
     margin-bottom: 20px;
@@ -330,6 +429,63 @@ html.dark .admin-login {
         transform: none;
         color: #fff;
         font-size: 16px;
+      }
+    }
+  }
+}
+
+.back-link {
+  display: block;
+  border: 0;
+  background: none;
+  color: var(--login-muted);
+  margin: 20px auto 0;
+  cursor: pointer;
+}
+
+.oauth-login {
+  .divider {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin: 24px 0 16px;
+    font-size: 13px;
+    color: var(--login-muted);
+
+    &::before,
+    &::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--login-card-border);
+    }
+  }
+
+  .provider-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(124px, 1fr));
+    gap: 10px;
+
+    a {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      color: var(--login-text);
+      font-size: 14px;
+      border: 1px solid var(--login-card-border);
+      border-radius: 10px;
+      min-height: 44px;
+      text-decoration: none;
+
+      i {
+        font-size: 19px;
+      }
+      &.feishu i {
+        color: var(--el-color-primary);
+      }
+      &:hover {
+        background: var(--login-hover-bg);
       }
     }
   }

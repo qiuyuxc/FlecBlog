@@ -6,12 +6,16 @@
       <t-icon name="user" size="80rpx" color="#0052d9" />
     </view>
     <text class="logo-title">{{appName}}</text>
-    <text class="logo-subtitle">登录您的账户</text>
+    <text class="logo-subtitle">{{challenge ? '两步验证' : '登录您的账户'}}</text>
   </view>
 
   <!-- 登录表单 -->
   <view class="form-section">
-    <view class="form-item">
+    <view class="form-item" wx:if="{{challenge}}">
+      <view class="form-label"><text>验证器动态码或一次性恢复码</text></view>
+      <input class="form-input" type="text" maxlength="32" value="{{code}}" placeholder="请输入动态码或恢复码" bindinput="onCodeInput" bindconfirm="handleSubmit" confirm-type="done" />
+    </view>
+    <view class="form-item" wx:else>
       <view class="form-label">
         <t-icon name="mail" size="36rpx" color="#999" />
         <text>邮箱</text>
@@ -27,7 +31,7 @@
       <text class="form-error" wx:if="{{emailError}}">{{emailError}}</text>
     </view>
 
-    <view class="form-item">
+    <view class="form-item" wx:if="{{!challenge}}">
       <view class="form-label">
         <t-icon name="lock-on" size="36rpx" color="#999" />
         <text>密码</text>
@@ -52,10 +56,11 @@
       disabled="{{loading}}"
       bindtap="handleSubmit"
     >
-      登录
+      {{challenge ? '验证并登录' : '登录'}}
     </t-button>
 
-    <view class="wechat-btn" bindtap="handleWechatLogin">
+    <view class="wechat-btn" wx:if="{{challenge}}" bindtap="backToLogin">返回登录</view>
+    <view class="wechat-btn" wx:else bindtap="handleWechatLogin">
       <t-loading size="48rpx" wx:if="{{wechatLoading}}" />
       <t-icon name="logo-wechat" size="48rpx" color="#07c160" wx:else />
       <text class="wechat-btn-text">微信登录</text>

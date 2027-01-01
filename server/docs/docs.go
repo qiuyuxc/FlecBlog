@@ -3032,6 +3032,58 @@ const docTemplate = `{
                 }
             }
         },
+        "/admin/profile": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "获取当前登录用户的信息",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "用户"
+                ],
+                "summary": "个人资料",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.UserResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/admin/rssfeed": {
             "get": {
                 "security": [
@@ -4790,7 +4842,7 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
-                        "description": "登录方式筛选（password/github/google/qq/microsoft）",
+                        "description": "登录方式筛选（password/feishu/github/gitee/google/qq/microsoft/oidc）",
                         "name": "login_method",
                         "in": "query"
                     },
@@ -6555,6 +6607,88 @@ const docTemplate = `{
                 }
             }
         },
+        "/auth/admin/providers": {
+            "get": {
+                "tags": [
+                    "认证"
+                ],
+                "summary": "后台 OAuth 登录方式",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/complete": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "认证"
+                ],
+                "summary": "使用一次性凭据完成登录",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "后台登录传 admin",
+                        "name": "target",
+                        "in": "query"
+                    },
+                    {
+                        "description": "登录凭据及动态码或恢复码",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.CompleteLoginRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.LoginResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/auth/forgot-password": {
             "post": {
                 "description": "通过邮箱找回密码，发送重置验证码",
@@ -6615,7 +6749,7 @@ const docTemplate = `{
         },
         "/auth/login": {
             "post": {
-                "description": "邮箱密码登录，返回 JWT token 和用户基本信息",
+                "description": "邮箱密码登录，已开启两步验证时返回短期 challenge，验证通过后签发会话",
                 "consumes": [
                     "application/json"
                 ],
@@ -6627,6 +6761,12 @@ const docTemplate = `{
                 ],
                 "summary": "用户登录",
                 "parameters": [
+                    {
+                        "type": "string",
+                        "description": "后台登录传 admin",
+                        "name": "target",
+                        "in": "query"
+                    },
                     {
                         "description": "登录信息",
                         "name": "request",
@@ -6736,6 +6876,14 @@ const docTemplate = `{
                     "认证"
                 ],
                 "summary": "刷新token",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "后台登录传 admin",
+                        "name": "target",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -7195,34 +7343,27 @@ const docTemplate = `{
         },
         "/auth/{provider}": {
             "get": {
-                "description": "跳转到第三方认证页面，支持登录和绑定",
                 "tags": [
                     "认证"
                 ],
-                "summary": "第三方认证",
+                "summary": "跳转到第三方授权页面",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "提供商 (github/google/qq)",
+                        "description": "提供商 (feishu/github/gitee/google/qq/microsoft/oidc)",
                         "name": "provider",
                         "in": "path",
                         "required": true
                     },
                     {
                         "type": "string",
-                        "description": "操作类型：login(默认) 或 bind",
-                        "name": "action",
+                        "description": "后台登录传 admin",
+                        "name": "target",
                         "in": "query"
                     },
                     {
                         "type": "string",
-                        "description": "绑定时的认证token",
-                        "name": "token",
-                        "in": "query"
-                    },
-                    {
-                        "type": "string",
-                        "description": "成功后跳转的页面路径",
+                        "description": "博客登录成功后返回的站内路径",
                         "name": "redirect",
                         "in": "query"
                     }
@@ -7232,15 +7373,14 @@ const docTemplate = `{
         },
         "/auth/{provider}/callback": {
             "get": {
-                "description": "处理第三方登录回调，返回 Token 并跳转",
                 "tags": [
                     "认证"
                 ],
-                "summary": "第三方认证回调",
+                "summary": "校验授权状态，完成绑定或跳转到前端完成登录",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "提供商 (github/google/qq)",
+                        "description": "提供商",
                         "name": "provider",
                         "in": "path",
                         "required": true
@@ -8324,6 +8464,156 @@ const docTemplate = `{
                 }
             }
         },
+        "/user/2fa/disable": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "用户"
+                ],
+                "summary": "验证动态码或恢复码后关闭两步验证并返回新会话",
+                "parameters": [
+                    {
+                        "description": "动态码或恢复码",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.TwoFactorCode"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.LoginResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/user/2fa/enable": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "用户"
+                ],
+                "summary": "验证动态码并启用两步验证，返回新会话及一次性恢复码",
+                "parameters": [
+                    {
+                        "description": "配对凭据及动态码",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.TwoFactorCode"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.LoginResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/user/2fa/setup": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "用户"
+                ],
+                "summary": "生成验证器密钥与二维码",
+                "parameters": [
+                    {
+                        "description": "已设置密码时需提交 password",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "type": "object"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.TwoFactorSetup"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/user/deactivate": {
             "delete": {
                 "security": [
@@ -8382,6 +8672,49 @@ const docTemplate = `{
             }
         },
         "/user/oauth/{provider}": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "用户"
+                ],
+                "summary": "获取账号绑定授权地址",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "提供商",
+                        "name": "provider",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "string"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
             "delete": {
                 "security": [
                     {
@@ -8402,7 +8735,7 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "提供商 (github/google)",
+                        "description": "提供商 (feishu/github/gitee/google/qq/microsoft/oidc)",
                         "name": "provider",
                         "in": "path",
                         "required": true
@@ -9340,6 +9673,26 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.CompleteLoginRequest": {
+            "type": "object",
+            "required": [
+                "challenge"
+            ],
+            "properties": {
+                "challenge": {
+                    "type": "string",
+                    "maxLength": 4096
+                },
+                "code": {
+                    "type": "string",
+                    "maxLength": 32
+                },
+                "wechat_code": {
+                    "type": "string",
+                    "maxLength": 256
+                }
+            }
+        },
         "dto.ConfigUpdateRequest": {
             "type": "object",
             "required": [
@@ -9983,6 +10336,18 @@ const docTemplate = `{
                 "access_token": {
                     "type": "string"
                 },
+                "challenge": {
+                    "type": "string"
+                },
+                "recovery_codes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "two_factor_required": {
+                    "type": "boolean"
+                },
                 "user": {
                     "$ref": "#/definitions/dto.UserResponse"
                 }
@@ -10610,6 +10975,36 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.TwoFactorCode": {
+            "type": "object",
+            "required": [
+                "code"
+            ],
+            "properties": {
+                "code": {
+                    "type": "string",
+                    "maxLength": 32
+                },
+                "setup_token": {
+                    "type": "string",
+                    "maxLength": 4096
+                }
+            }
+        },
+        "dto.TwoFactorSetup": {
+            "type": "object",
+            "properties": {
+                "qr_code": {
+                    "type": "string"
+                },
+                "secret": {
+                    "type": "string"
+                },
+                "setup_token": {
+                    "type": "string"
+                }
+            }
+        },
         "dto.UpdateArticleRequest": {
             "type": "object",
             "properties": {
@@ -10909,6 +11304,9 @@ const docTemplate = `{
                 "role": {
                     "$ref": "#/definitions/model.UserRole"
                 },
+                "two_factor_enabled": {
+                    "type": "boolean"
+                },
                 "website": {
                     "type": "string"
                 }
@@ -10961,6 +11359,9 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "access_token": {
+                    "type": "string"
+                },
+                "challenge": {
                     "type": "string"
                 },
                 "status": {

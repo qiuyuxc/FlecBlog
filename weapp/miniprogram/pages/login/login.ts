@@ -3,7 +3,8 @@
  * 支持邮箱密码登录
  */
 
-import { login, wechatLogin } from '../../api/user';
+import { completeLogin, login, wechatLogin } from '../../api/user';
+import type { LoginResult } from '../../api/user';
 import { APP_CONFIG } from '../../config';
 import { setToken } from '../../utils/request';
 import { setStorage } from '../../utils/storage';
@@ -13,6 +14,9 @@ Page({
     appName: APP_CONFIG.APP_NAME,
     email: '',
     password: '',
+    challenge: '',
+    code: '',
+    wechatCode: '',
     loading: false,
     wechatLoading: false,
     emailError: '',
@@ -37,6 +41,27 @@ Page({
       password: e.detail.value,
       passwordError: '',
     });
+  },
+
+  onCodeInput(e: WechatMiniprogram.InputEvent) {
+    this.setData({ code: e.detail.value.trim() });
+  },
+
+  backToLogin() {
+    this.setData({ challenge: '', code: '', wechatCode: '' });
+  },
+
+  handleResult(result: LoginResult, wechatCode = '') {
+    if ('challenge' in result) {
+      this.setData({ challenge: result.challenge, password: '', wechatCode });
+      return;
+    }
+    setToken(result.access_token);
+    setStorage('user_info', result.user);
+    wx.showToast({ title: '登录成功', icon: 'success' });
+    setTimeout(() => {
+      wx.switchTab({ url: '/pages/profile/profile' });
+    }, 1000);
   },
 
   /**
@@ -69,14 +94,23 @@ Page({
    * 提交登录
    */
   async handleSubmit() {
-    if (!this.validateForm()) return;
-    if (this.data.loading) return;
+    if (this.data.loading || this.data.wechatLoading) return;
+    if (!this.data.challenge && !this.validateForm()) return;
 
     const { email, password } = this.data;
 
     this.setData({ loading: true });
 
     try {
+      if (this.data.challenge) {
+        const { challenge, code, wechatCode } = this.data;
+        if (!code) {
+          wx.showToast({ title: '请输入动态码或恢复码', icon: 'none' });
+          return;
+        }
+        this.handleResult(await completeLogin(challenge, code, wechatCode));
+        return;
+      }
       // 获取微信 code 用于绑定微信身份
       let wechatCode = '';
       try {
@@ -88,20 +122,13 @@ Page({
         // wx.login 失败不影响邮箱登录
       }
 
-      const { access_token, user } = await login({
+      const result = await login({
         email: email.trim(),
         password,
         wechat_code: wechatCode || undefined,
       });
 
-      setToken(access_token);
-      setStorage('user_info', user);
-
-      wx.showToast({ title: '登录成功', icon: 'success' });
-
-      setTimeout(() => {
-        wx.switchTab({ url: '/pages/profile/profile' });
-      }, 1000);
+      this.handleResult(result, wechatCode);
     } catch (error) {
       const err = error as Error;
       wx.showToast({
@@ -117,19 +144,13 @@ Page({
    * 微信登录
    */
   async handleWechatLogin() {
-    if (this.data.wechatLoading) return;
+    if (this.data.wechatLoading || this.data.loading) return;
     this.setData({ wechatLoading: true });
     try {
       const { code } = await new Promise<WechatMiniprogram.LoginSuccessCallbackResult>((resolve, reject) => {
         wx.login({ success: resolve, fail: reject });
       });
-      const { access_token, user } = await wechatLogin(code);
-      setToken(access_token);
-      setStorage('user_info', user);
-      wx.showToast({ title: '登录成功', icon: 'success' });
-      setTimeout(() => {
-        wx.switchTab({ url: '/pages/profile/profile' });
-      }, 1000);
+      this.handleResult(await wechatLogin(code));
     } catch (error) {
       wx.showToast({
         title: (error as Error).message || '登录失败',

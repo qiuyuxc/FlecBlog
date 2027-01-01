@@ -14,6 +14,8 @@ export interface LoginResponse {
   user: UserInfo;
 }
 
+export type LoginResult = LoginResponse | { two_factor_required: true; challenge: string };
+
 /**
  * 登录请求参数
  */
@@ -26,15 +28,19 @@ export interface LoginParams {
 /**
  * 用户登录
  */
-export function login(params: LoginParams): Promise<LoginResponse> {
-  return post<LoginResponse>('/auth/login', params);
+export function login(params: LoginParams): Promise<LoginResult> {
+  return post<LoginResult>('/auth/login', params);
+}
+
+export function completeLogin(challenge: string, code: string, wechatCode?: string): Promise<LoginResponse> {
+  return post<LoginResponse>('/auth/complete', { challenge, code, wechat_code: wechatCode });
 }
 
 /**
  * 微信小程序登录
  */
-export function wechatLogin(code: string): Promise<LoginResponse> {
-  return post<LoginResponse>('/auth/wechat', { code });
+export function wechatLogin(code: string): Promise<LoginResult> {
+  return post<LoginResult>('/auth/wechat', { code });
 }
 
 /**

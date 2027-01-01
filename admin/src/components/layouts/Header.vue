@@ -50,6 +50,10 @@
               <el-icon><User /></el-icon>
               <span>{{ nickname }}</span>
             </el-dropdown-item>
+            <el-dropdown-item @click="showSecurity = true">
+              <i class="ri-shield-keyhole-line" />
+              <span>{{ t('security.title') }}</span>
+            </el-dropdown-item>
             <el-dropdown-item divided @click="handleLogout">
               <el-icon><SwitchButton /></el-icon>
               <span>{{ t('layout.logout') }}</span>
@@ -57,16 +61,18 @@
           </el-dropdown-menu>
         </template>
       </el-dropdown>
+      <AccountSecurity v-if="showSecurity" @close="showSecurity = false" />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { User, SwitchButton, ArrowDown } from '@element-plus/icons-vue';
 import NotificationBell from '@/components/common/NotificationBell.vue';
+import AccountSecurity from '@/components/common/AccountSecurity.vue';
 import { logout as logoutApi } from '@/api/user';
 import { clearAuthState, getUserInfo } from '@/utils/auth';
 import { getLanguage, LANGUAGES, setLanguage, t } from '@/utils/i18n';
@@ -124,6 +130,17 @@ const themeIcon = computed(() => {
 const DEFAULT_AVATAR = 'https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png';
 const nickname = computed(() => getUserInfo()?.nickname || 'Admin');
 const userAvatar = computed(() => getUserInfo()?.avatar || DEFAULT_AVATAR);
+const showSecurity = ref(false);
+
+onMounted(() => {
+  if (!route.query.bind) return;
+  showSecurity.value = true;
+  if (route.query.bind === 'success') ElMessage.success(t('security.bound'));
+  else if (route.query.error === 'error.oauthAlreadyBound')
+    ElMessage.error(t('error.oauthAlreadyBound'));
+  else ElMessage.error(t('security.bindFailed'));
+  router.replace({ path: route.path });
+});
 
 // 接收 props
 interface Props {

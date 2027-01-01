@@ -10,6 +10,18 @@ export interface LoginParams {
 export interface LoginResponse {
   access_token: string;
   user: UserInfo;
+  recovery_codes?: string[];
+}
+
+export interface LoginChallenge {
+  challenge: string;
+  two_factor_required: true;
+}
+
+export interface TwoFactorSetup {
+  qr_code: string;
+  secret: string;
+  setup_token: string;
 }
 
 /** 注册请求参数 */

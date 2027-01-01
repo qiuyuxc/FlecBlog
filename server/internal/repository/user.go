@@ -52,7 +52,7 @@ func (r *UserRepository) Register(ctx context.Context, user *model.User, verific
 		} else {
 			result = tx.Model(user).Where("role = ? AND is_enabled AND email = ?", model.RoleGuest, user.Email).
 				Select("email_verified", "password", "has_password", "nickname", "website", "role", "last_login",
-					"github_id", "gitee_id", "google_id", "qq_id", "microsoft_id", "oidc_id", "wechat_open_id").Updates(user)
+					"feishu_id", "github_id", "gitee_id", "google_id", "qq_id", "microsoft_id", "oidc_id", "wechat_open_id").Updates(user)
 		}
 		if result.Error == nil && result.RowsAffected == 0 {
 			return gorm.ErrDuplicatedKey
@@ -74,11 +74,40 @@ func (r *UserRepository) Get(id uint) (*model.User, error) {
 // Update 只更新有效账号，避免并发删除时 Save 回退到插入或覆盖令牌版本。
 func (r *UserRepository) Update(user *model.User) error {
 	result := r.db.Model(user).Where("token_version = ?", user.TokenVersion).
-		Select("*").Omit("id", "created_at", "deleted_at", "token_version", "email_reserved").Updates(user)
+		Select("email", "email_verified", "password", "has_password", "nickname", "avatar", "badge", "website", "is_enabled", "role").Updates(user)
 	if result.Error == nil && result.RowsAffected == 0 {
 		return gorm.ErrRecordNotFound
 	}
 	return result.Error
+}
+
+// WithAuthLock 串行消费同一账号的临时登录凭据、动态码和恢复码。
+func (r *UserRepository) WithAuthLock(id, version uint, fn func(*UserRepository, *model.User) error) error {
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		var user model.User
+		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("token_version = ? AND is_enabled", version).First(&user, id).Error
+		if err != nil {
+			return err
+		}
+		return fn(NewUserRepository(tx), &user)
+	})
+}
+
+func (r *UserRepository) RecordLogin(user *model.User) error {
+	now := time.Now()
+	user.LastLogin = &now
+	result := r.db.Model(user).Where("token_version = ? AND is_enabled AND role = ?", user.TokenVersion, user.Role).
+		Update("last_login", now)
+	if result.Error == nil && result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return result.Error
+}
+
+func (r *UserRepository) SaveTwoFactor(user *model.User) error {
+	return r.db.Model(user).Select("two_factor_secret", "two_factor_recovery", "two_factor_step",
+		"two_factor_failures", "two_factor_retry_at", "token_version").Updates(user).Error
 }
 
 // Trash 管理员删除保留原有登录方式和启用状态，注销和合并账号则主动释放邮箱。
@@ -103,6 +132,7 @@ func (r *UserRepository) Trash(user *model.User, recoverable bool) error {
 		if !recoverable {
 			updates["email"], updates["email_verified"] = "", false
 			updates["password"], updates["has_password"] = "", false
+			updates["two_factor_secret"], updates["two_factor_recovery"] = "", ""
 			updates["is_enabled"], updates["avatar"] = false, ""
 		}
 		result := tx.Model(&model.User{}).
@@ -128,7 +158,12 @@ func (r *UserRepository) Merge(primary, secondary *model.User) error {
 		if err := repo.Trash(secondary, false); err != nil {
 			return err
 		}
-		return repo.Update(primary)
+		result := tx.Model(primary).Where("token_version = ?", primary.TokenVersion).
+			Select("avatar", "github_id", "gitee_id", "google_id", "qq_id", "microsoft_id", "oidc_id").Updates(primary)
+		if result.Error == nil && result.RowsAffected == 0 {
+			return gorm.ErrRecordNotFound
+		}
+		return result.Error
 	})
 }
 
@@ -252,7 +287,7 @@ func (r *UserRepository) List(
 		switch loginMethod {
 		case "password":
 			query = query.Where("has_password = ?", true)
-		case "github", "gitee", "google", "qq", "microsoft", "oidc":
+		case "feishu", "github", "gitee", "google", "qq", "microsoft", "oidc":
 			query = query.Where(oauthColumns[loginMethod] + " <> ''")
 		}
 	}
@@ -275,7 +310,7 @@ func (r *UserRepository) List(
 		order = "deleted_at DESC, id DESC"
 	}
 	err = query.
-		Select("id, email, nickname, avatar, badge, website, is_enabled, role, last_login, created_at, updated_at, deleted_at, email_reserved, has_password, github_id, gitee_id, google_id, qq_id, microsoft_id, oidc_id").
+		Select("id, email, nickname, avatar, badge, website, is_enabled, role, last_login, created_at, updated_at, deleted_at, email_reserved, has_password, feishu_id, github_id, gitee_id, google_id, qq_id, microsoft_id, oidc_id").
 		Order(order).
 		Offset(offset).Limit(limit).Find(&users).Error
 	if err != nil {
@@ -355,6 +390,7 @@ func (r *UserRepository) IncrementTokenVersion(userID uint) error {
 
 // 只有白名单中的提供商可以映射到数据库列。
 var oauthColumns = map[string]string{
+	"feishu": "feishu_id",
 	"github": "github_id", "gitee": "gitee_id", "google": "google_id", "qq": "qq_id",
 	"microsoft": "microsoft_id", "oidc": "oidc_id", "wechat": "wechat_open_id",
 }

@@ -33,7 +33,7 @@ func RequestLogger() gin.HandlerFunc {
 
 		// 拼接完整路径
 		fullPath := path
-		if query != "" {
+		if query != "" && !strings.HasPrefix(path, "/api/v1/auth/") && c.Query("token") == "" {
 			fullPath = path + "?" + query
 		}
 

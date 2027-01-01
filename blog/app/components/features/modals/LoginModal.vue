@@ -41,6 +41,7 @@ const route = useRoute();
 const currentPath = computed(() => route.fullPath);
 
 const oauthLoading = ref<string | null>(null);
+const challenge = ref('');
 
 const handleOAuthClick = (provider: string) => {
   oauthLoading.value = provider;
@@ -97,7 +98,10 @@ const startWechatPoll = (scene: string) => {
     }
     try {
       const res = await getWechatScene(scene);
-      if (res.status === 'confirmed' && res.access_token) {
+      if (res.status === 'confirmed' && res.challenge) {
+        backToLoginForm();
+        challenge.value = res.challenge;
+      } else if (res.status === 'confirmed' && res.access_token) {
         clearWechatPoll();
         await loginWithToken(res.access_token);
         emit('loginSuccess');
@@ -171,6 +175,7 @@ watch([mode, () => formData.value.email], () => {
 });
 
 const closeModal = () => {
+  challenge.value = '';
   emit('update:modelValue', false);
   pauseCountdown();
   clearWechatPoll();
@@ -182,6 +187,11 @@ const closeModal = () => {
     mode.value = 'login';
     wechatQR.value = { visible: false, imageUrl: '', scene: '', status: '', error: '' };
   }, 300);
+};
+
+const loginSuccess = () => {
+  emit('loginSuccess');
+  closeModal();
 };
 
 const sendCode = async () => {
@@ -281,9 +291,13 @@ const handleSubmit = async () => {
 
   try {
     if (mode.value === 'login') {
-      await loginUser({ email, password });
-      emit('loginSuccess');
-      closeModal();
+      const result = await loginUser({ email, password });
+      if ('challenge' in result) {
+        formData.value.password = '';
+        challenge.value = result.challenge;
+        return;
+      }
+      loginSuccess();
     } else if (mode.value === 'register') {
       await registerUser({
         email,
@@ -311,9 +325,15 @@ const handleSubmit = async () => {
 </script>
 
 <template>
+  <FeaturesModalsTwoFactorDialog
+    v-if="modelValue && challenge"
+    :challenge="challenge"
+    @close="challenge = ''"
+    @verified="loginSuccess"
+  />
   <Teleport to="body">
     <Transition name="modal">
-      <div v-if="modelValue" class="modal-overlay" @click.self="closeModal">
+      <div v-if="modelValue && !challenge" class="modal-overlay" @click.self="closeModal">
         <div :key="mode" class="modal-container" :class="{ registering: mode === 'register' }">
           <!-- 关闭按钮 -->
           <button class="close-btn" @click="closeModal">
@@ -534,6 +554,7 @@ const handleSubmit = async () => {
               >
                 <i v-if="oauthLoading === provider.id" class="ri-loader-4-line spin" />
                 <UiProviderIcon v-else :icon="provider.icon" :logo="provider.logo" />
+                <span v-if="provider.id === 'feishu'">{{ provider.name }}</span>
               </button>
             </div>
           </div>
@@ -698,6 +719,16 @@ const handleSubmit = async () => {
 
       &.gitee {
         color: #c71d23;
+      }
+
+      &.feishu {
+        color: #3370ff;
+        gap: 0.35rem;
+        width: auto;
+        padding-inline: 0.75rem;
+        span {
+          font-size: 0.875rem;
+        }
       }
 
       &.github {

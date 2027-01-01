@@ -19,6 +19,7 @@ export interface UserInfo {
   created_at: string;
   role: UserRole;
   has_password: boolean;
+  two_factor_enabled: boolean;
   linked_oauths: string[];
 }
 

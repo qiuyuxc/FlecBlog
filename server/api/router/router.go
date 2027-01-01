@@ -105,7 +105,7 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 	})
 
 	// 初始化控制器
-	userController := v1.NewUserController(userService, verificationService, settingService, conf)
+	userController := v1.NewUserController(userService, verificationService, settingService)
 	captcha := &v1.CaptchaController{Settings: settingService, Captcha: service.NewCaptchaService(db.DB)}
 	oidc := &v1.OIDCController{Provider: service.NewOIDCProvider(db.DB)}
 	articleController := v1.NewArticleController(articleService)
@@ -188,11 +188,13 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 			// OAuth 第三方登录
 			authGroup.GET("/:provider", userController.BeginAuth)
 			authGroup.GET("/:provider/callback", userController.AuthCallback)
+			authGroup.GET("/admin/providers", userController.AdminProviders)
 
 			// 公开接口
 			authGroup.POST("/register/code", captcha.Registration(true), userController.SendRegistrationCode)
 			authGroup.POST("/register", captcha.Registration(false), userController.Register)
 			authGroup.POST("/login", captcha.Require, userController.Login)
+			authGroup.POST("/complete", userController.CompleteLogin)
 			authGroup.POST("/wechat", userController.WechatLogin)
 			authGroup.GET("/wechat/qrcode", userController.GetWechatQRCode)
 			authGroup.GET("/wechat/scene/:scene", userController.PollWechatScene)
@@ -213,10 +215,15 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 		{
 			userGroup.GET("/profile", userController.GetProfile)              // 获取当前用户信息
 			userGroup.PATCH("/profile", userController.UpdateForWeb)          // 更新当前用户信息
-			userGroup.PUT("/password", userController.ChangePassword)         // 修改当前用户密码
-			userGroup.POST("/password", userController.SetPassword)           // 设置密码（OAuth用户首次设置）
 			userGroup.DELETE("/deactivate", userController.DeactivateAccount) // 注销账号
-			userGroup.DELETE("/oauth/:provider", userController.UnbindOAuth)  // 解绑第三方账号
+			security := userGroup.Group("", middleware.ManageLogin(userService))
+			security.PUT("/password", userController.ChangePassword)
+			security.POST("/password", userController.SetPassword)
+			security.POST("/oauth/:provider", userController.BeginBind)
+			security.DELETE("/oauth/:provider", userController.UnbindOAuth)
+			security.POST("/2fa/setup", middleware.RateLimit(10, 5, "user"), userController.SetupTwoFactor)
+			security.POST("/2fa/enable", userController.EnableTwoFactor)
+			security.POST("/2fa/disable", userController.DisableTwoFactor)
 		}
 
 		// ==================== 文章相关 ====================
@@ -335,6 +342,7 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 	adminAPI := r.Group("/api/v1/admin")
 	adminAPI.Use(middleware.Auth(userService), middleware.IsAdminOrAbove())
 	{
+		adminAPI.GET("/profile", userController.GetProfile)
 		// ==================== 用户管理 ====================
 		userManagement := adminAPI.Group("/users")
 		{

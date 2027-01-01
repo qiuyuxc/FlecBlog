@@ -6,7 +6,7 @@ let userInfoPromise: Promise<User | null> | null = null;
 let userInfoRequestId = 0;
 let redirectingToLogin = false;
 
-const ACCESS_TOKEN_KEY = 'access_token';
+const ACCESS_TOKEN_KEY = 'admin_access_token';
 
 /**
  * 获取内存中的 access token
@@ -51,7 +51,7 @@ export const clearAuthState = (): void => {
 /**
  * 设置当前登录用户信息
  */
-const setUserInfo = (user: User | null): void => {
+export const setUserInfo = (user: User | null): void => {
   currentUser.value = user;
 };
 
@@ -90,6 +90,10 @@ export const fetchUserInfo = async (): Promise<User | null> => {
           return currentUser.value;
         }
 
+        if (user.role !== 'admin' && user.role !== 'super_admin') {
+          clearAuthState();
+          throw new Error('Forbidden');
+        }
         setUserInfo(user);
         return user;
       })

@@ -59,6 +59,7 @@ const defaultOauth: Record<string, string> = {
   session_secret: '',
   worker_proxy: '',
   'gitee.enabled': 'false',
+  'feishu.enabled': 'false',
   'github.enabled': 'false',
   'github.client_id': '',
   'github.client_secret': '',

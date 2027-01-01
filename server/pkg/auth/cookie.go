@@ -16,11 +16,21 @@ func SetCommentPassCookie(ctx *gin.Context, pass string, ttl time.Duration) {
 	ctx.SetCookie(CommentPassCookie, pass, int(ttl.Seconds()), ctx.Request.URL.Path, "", isHTTPS(ctx), true)
 }
 
-// SetRefreshTokenCookie 设置 refresh token 到 HttpOnly Cookie
-func SetRefreshTokenCookie(ctx *gin.Context, refreshToken string) {
+func refreshCookieName(admin bool) string {
+	if admin {
+		return "admin_refresh_token"
+	}
+	return "refresh_token"
+}
+
+// SetRefreshTokenCookie 前后台独立轮换刷新令牌，防止同一浏览器的两个登录互相覆盖。
+func SetRefreshTokenCookie(ctx *gin.Context, refreshToken string, admin bool) {
+	if refreshToken == "" {
+		return
+	}
 	ctx.SetSameSite(getSameSiteMode(ctx))
 	ctx.SetCookie(
-		"refresh_token",
+		refreshCookieName(admin),
 		refreshToken,
 		utils.RefreshTokenExpireHours*3600,
 		"/",
@@ -31,10 +41,10 @@ func SetRefreshTokenCookie(ctx *gin.Context, refreshToken string) {
 }
 
 // ClearRefreshTokenCookie 清除 refresh token Cookie
-func ClearRefreshTokenCookie(ctx *gin.Context) {
+func ClearRefreshTokenCookie(ctx *gin.Context, admin bool) {
 	ctx.SetSameSite(getSameSiteMode(ctx))
 	ctx.SetCookie(
-		"refresh_token",
+		refreshCookieName(admin),
 		"",
 		-1,
 		"/",
@@ -45,9 +55,14 @@ func ClearRefreshTokenCookie(ctx *gin.Context) {
 }
 
 // GetRefreshTokenFromCookie 从 Cookie 获取 refresh token
-func GetRefreshTokenFromCookie(ctx *gin.Context) string {
-	token, _ := ctx.Cookie("refresh_token")
+func GetRefreshTokenFromCookie(ctx *gin.Context, admin bool) string {
+	token, _ := ctx.Cookie(refreshCookieName(admin))
 	return token
+}
+
+func SetOAuthCookie(ctx *gin.Context, name, value string, ttl time.Duration) {
+	ctx.SetSameSite(getSameSiteMode(ctx))
+	ctx.SetCookie(name, value, int(ttl.Seconds()), "/", "", isHTTPS(ctx), true)
 }
 
 // getSameSiteMode HTTPS 用 None（兼容跨域），HTTP 用 Lax（开发环境）

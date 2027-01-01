@@ -3,12 +3,8 @@ package v1
 import (
 	"log/slog"
 	"net/http"
-	"net/url"
 	"strconv"
-	"strings"
-	"time"
 
-	"flec_blog/config"
 	"flec_blog/internal/dto"
 	"flec_blog/internal/model"
 	"flec_blog/internal/service"
@@ -16,10 +12,10 @@ import (
 	"flec_blog/pkg/errcode"
 	"flec_blog/pkg/response"
 	"flec_blog/pkg/upload"
+	"flec_blog/pkg/utils"
 	"flec_blog/pkg/wechat"
 
 	"github.com/gin-gonic/gin"
-	"github.com/markbates/goth/gothic"
 )
 
 // UserController 用户控制器
@@ -27,170 +23,18 @@ type UserController struct {
 	userService         *service.UserService
 	verificationService *service.VerificationService
 	settingService      *service.SettingService
-	config              *config.Config
 }
 
 // NewUserController 创建用户控制器
-func NewUserController(userService *service.UserService, verificationService *service.VerificationService, settingService *service.SettingService, cfg *config.Config) *UserController {
+func NewUserController(userService *service.UserService, verificationService *service.VerificationService, settingService *service.SettingService) *UserController {
 	return &UserController{
 		userService:         userService,
 		verificationService: verificationService,
 		settingService:      settingService,
-		config:              cfg,
 	}
 }
 
 // ============ 认证接口 ============
-
-// BeginAuth 第三方认证
-//
-//	@Summary		第三方认证
-//	@Description	跳转到第三方认证页面，支持登录和绑定
-//	@Tags			认证
-//	@Param			provider	path	string	true	"提供商 (github/gitee/google/qq/microsoft/oidc)"
-//	@Param			action		query	string	false	"操作类型：login(默认) 或 bind"
-//	@Param			token		query	string	false	"绑定时的认证token"
-//	@Param			redirect	query	string	false	"成功后跳转的页面路径"
-//	@Router			/auth/{provider} [get]
-func (c *UserController) BeginAuth(ctx *gin.Context) {
-	provider := ctx.Param("provider")
-	action := ctx.DefaultQuery("action", "login")
-	redirect := ctx.Query("redirect")
-
-	// 构建state参数
-	var state string
-	if action == "bind" {
-		token := ctx.Query("token")
-		if token == "" {
-			auth.RedirectAuthError(ctx, c.config.Basic.BlogURL, action, redirect, "绑定操作缺少认证 token", nil)
-			return
-		}
-		user, err := c.userService.ValidateToken(token)
-		if err != nil {
-			auth.RedirectAuthError(ctx, c.config.Basic.BlogURL, action, redirect, "绑定操作的认证 token 无效", err)
-			return
-		}
-		state = "bind:" + strconv.FormatUint(uint64(user.ID), 10)
-	} else if redirect != "" {
-		state = "redirect:" + redirect
-	}
-
-	// 添加redirect到绑定state
-	if action == "bind" && redirect != "" {
-		state += "|redirect:" + redirect
-	}
-
-	// 设置OAuth参数并跳转
-	q := ctx.Request.URL.Query()
-	q.Set("provider", provider)
-	if state != "" {
-		q.Set("state", state)
-	}
-	ctx.Request.URL.RawQuery = q.Encode()
-
-	gothic.BeginAuthHandler(ctx.Writer, ctx.Request)
-}
-
-// AuthCallback 第三方认证回调
-//
-//	@Summary		第三方认证回调
-//	@Description	处理第三方登录回调，返回 Token 并跳转
-//	@Tags			认证
-//	@Param			provider	path	string	true	"提供商 (github/gitee/google/qq/microsoft/oidc)"
-//	@Router			/auth/{provider}/callback [get]
-func (c *UserController) AuthCallback(ctx *gin.Context) {
-	provider := ctx.Param("provider")
-	state := ctx.Query("state")
-
-	// 解析state
-	var action string
-	var bindUserID uint
-	var redirect string
-	switch {
-	case strings.HasPrefix(state, "bind:"):
-		action = "bind"
-		parts := strings.Split(state, "|")
-		if len(parts) > 0 {
-			idStr := strings.TrimPrefix(parts[0], "bind:")
-			if id, err := strconv.ParseUint(idStr, 10, 32); err == nil {
-				bindUserID = uint(id)
-			}
-		}
-		if len(parts) > 1 && strings.HasPrefix(parts[1], "redirect:") {
-			redirect = strings.TrimPrefix(parts[1], "redirect:")
-		}
-	case strings.HasPrefix(state, "redirect:"):
-		action = "login"
-		redirect = strings.TrimPrefix(state, "redirect:")
-	default:
-		action = "login"
-	}
-
-	frontendBaseURL := c.config.Basic.BlogURL
-	if frontendBaseURL == "" {
-		frontendBaseURL = "http://localhost:3000"
-	}
-
-	// 完成OAuth认证
-	q := ctx.Request.URL.Query()
-	q.Set("provider", provider)
-	ctx.Request.URL.RawQuery = q.Encode()
-
-	oauthUser, err := gothic.CompleteUserAuth(ctx.Writer, ctx.Request)
-	if err != nil || oauthUser.UserID == "" || (provider == "gitee" && oauthUser.UserID == "0") {
-		auth.RedirectAuthError(ctx, frontendBaseURL, action, redirect, "OAuth 认证失败", err)
-		return
-	}
-
-	// 获取昵称和邮箱（公共逻辑）
-	nickname := oauthUser.NickName
-	if nickname == "" {
-		nickname = oauthUser.Name
-	}
-	if nickname == "" {
-		nickname = "用户" + strconv.FormatInt(time.Now().UnixMilli()%1000000, 10)
-	}
-	email := oauthUser.Email
-	if email == "" {
-		email = provider + "_" + oauthUser.UserID + "@virtual.local"
-	}
-
-	host := upload.ExtractHostFromContext(ctx)
-
-	// 处理绑定或登录
-	if action == "bind" {
-		_, err := c.userService.BindOAuth(bindUserID, provider, oauthUser.UserID, email, oauthUser.AvatarURL, host)
-		if err != nil {
-			auth.RedirectAuthError(ctx, frontendBaseURL, action, redirect, "绑定第三方账号失败", err)
-			return
-		}
-		// 跳转到个人资料页
-		targetPath := "/profile"
-		if redirect != "" {
-			targetPath = redirect
-		}
-		ctx.Redirect(http.StatusFound, frontendBaseURL+targetPath+"?bind=success&provider="+provider)
-	} else {
-		// 处理登录
-		loginResp, refreshToken, err := c.userService.LoginBySocial(ctx.Request.Context(), provider, oauthUser.UserID, email, nickname, oauthUser.AvatarURL, host)
-		if reason, ok := err.(*errcode.Error); ok && (reason == errcode.OAuthRegistrationClosed || reason == errcode.EmailExists) {
-			ctx.Redirect(http.StatusFound, frontendBaseURL+"/oauth/callback?error="+reason.GetKey())
-			return
-		}
-		if err != nil {
-			auth.RedirectAuthError(ctx, frontendBaseURL, action, redirect, "社交登录失败", err)
-			return
-		}
-		// 设置 refresh token 到 HttpOnly Cookie
-		auth.SetRefreshTokenCookie(ctx, refreshToken)
-		// 跳转到前端回调页（只传递 access_token）
-		frontendURL := frontendBaseURL + "/oauth/callback?token=" + loginResp.AccessToken
-		if redirect != "" {
-			frontendURL += "&redirect=" + url.QueryEscape(redirect)
-		}
-		ctx.Redirect(http.StatusFound, frontendURL)
-	}
-}
 
 // SendRegistrationCode 发送注册验证码
 //
@@ -254,18 +98,17 @@ func (c *UserController) Register(ctx *gin.Context) {
 	}
 
 	// 设置 refresh token 到 HttpOnly Cookie
-	auth.SetRefreshTokenCookie(ctx, refreshToken)
-
-	response.Success(ctx, loginResp)
+	c.sendLogin(ctx, loginResp, refreshToken, "")
 }
 
 // Login 用户登录
 //
 //	@Summary		用户登录
-//	@Description	邮箱密码登录，返回 JWT token 和用户基本信息
+//	@Description	邮箱密码登录，已开启两步验证时返回短期 challenge，验证通过后签发会话
 //	@Tags			认证
 //	@Accept			json
 //	@Produce		json
+//	@Param			target query string false "后台登录传 admin"
 //	@Param			request	body		dto.LoginRequest	true	"登录信息"
 //	@Success		200		{object}	response.Response{data=dto.LoginResponse}
 //	@Failure		400		{object}	response.Response
@@ -281,30 +124,30 @@ func (c *UserController) Login(ctx *gin.Context) {
 		return
 	}
 
-	loginResp, refreshToken, err := c.userService.Login(&req)
+	loginResp, refreshToken, err := c.userService.Login(&req, ctx.Query("target") == "admin")
 	if err != nil {
 		response.Error(ctx, err)
 		return
 	}
 
-	// 如果提供了微信 code，绑定微信身份到该用户
-	if req.WechatCode != "" {
-		settings, err := c.settingService.GetByGroup("oauth")
-		if err == nil {
+	c.sendLogin(ctx, loginResp, refreshToken, req.WechatCode)
+}
+
+// 微信绑定与 Cookie 签发都必须等到两步验证成功后。
+func (c *UserController) sendLogin(ctx *gin.Context, result *dto.LoginResponse, refreshToken, wechatCode string) {
+	ctx.Header("Cache-Control", "no-store")
+	if result.AccessToken != "" && result.Source.Method == "password" && !result.Source.Admin && wechatCode != "" {
+		settings, err := c.settingService.GetByGroup(model.SettingGroupOAuth)
+		if err == nil && settings[service.KeyOAuthWechatEnabled] == "true" {
 			appID := settings[service.KeyOAuthWechatAppID]
-			appSecret := settings[service.KeyOAuthWechatSecret]
-			if appID != "" && appSecret != "" {
-				if openID, err := wechat.Code2Session(appID, appSecret, req.WechatCode); err == nil {
-					_ = c.userService.BindWechatToUser(loginResp.User.ID, openID)
-				}
+			secret := settings[service.KeyOAuthWechatSecret]
+			if openID, err := wechat.Code2Session(appID, secret, wechatCode); err == nil && openID != "" {
+				_ = c.userService.BindWechatToUser(result.User.ID, openID)
 			}
 		}
 	}
-
-	// 设置 refresh token 到 HttpOnly Cookie
-	auth.SetRefreshTokenCookie(ctx, refreshToken)
-
-	response.Success(ctx, loginResp)
+	auth.SetRefreshTokenCookie(ctx, refreshToken, result.Source.Admin)
+	response.Success(ctx, result)
 }
 
 // WechatLogin 微信小程序登录
@@ -360,8 +203,7 @@ func (c *UserController) WechatLogin(ctx *gin.Context) {
 		return
 	}
 
-	auth.SetRefreshTokenCookie(ctx, refreshToken)
-	response.Success(ctx, loginResp)
+	c.sendLogin(ctx, loginResp, refreshToken, "")
 }
 
 // GetWechatQRCode 获取微信扫码登录二维码
@@ -425,7 +267,7 @@ func (c *UserController) PollWechatScene(ctx *gin.Context) {
 		return
 	}
 
-	status, userID, exists := c.userService.GetWechatLoginScene(scene)
+	status, confirmed, exists := c.userService.GetWechatLoginScene(scene)
 	if !exists {
 		response.Success(ctx, dto.WechatPollResponse{Status: "expired"})
 		return
@@ -435,15 +277,17 @@ func (c *UserController) PollWechatScene(ctx *gin.Context) {
 	case "pending":
 		response.Success(ctx, dto.WechatPollResponse{Status: "pending"})
 	case "confirmed":
-		loginResp, refreshToken, err := c.userService.GetLoginResponseByUserID(ctx.Request.Context(), userID)
+		loginResp, refreshToken, err := c.userService.LoginByWechatScene(confirmed)
 		if err != nil {
-			response.Error(ctx, errcode.UserInfoFetchFailed)
+			response.Success(ctx, dto.WechatPollResponse{Status: "expired"})
 			return
 		}
-		auth.SetRefreshTokenCookie(ctx, refreshToken)
+		ctx.Header("Cache-Control", "no-store")
+		auth.SetRefreshTokenCookie(ctx, refreshToken, false)
 		response.Success(ctx, dto.WechatPollResponse{
 			Status:      "confirmed",
 			AccessToken: loginResp.AccessToken,
+			Challenge:   loginResp.Challenge,
 		})
 	default:
 		response.Success(ctx, dto.WechatPollResponse{Status: "expired"})
@@ -490,13 +334,13 @@ func (c *UserController) ConfirmWechatLogin(ctx *gin.Context) {
 	}
 
 	// 通过 openid 查找或创建用户
-	loginResp, _, err := c.userService.LoginByWechat(ctx.Request.Context(), openID)
+	user, err := c.userService.WechatUser(ctx.Request.Context(), openID)
 	if err != nil {
 		response.Error(ctx, err)
 		return
 	}
 
-	if !c.userService.ConfirmWechatLoginScene(req.Scene, loginResp.User.ID) {
+	if !c.userService.ConfirmWechatLoginScene(req.Scene, user) {
 		response.Error(ctx, errcode.WechatSceneExpired)
 		return
 	}
@@ -508,6 +352,7 @@ func (c *UserController) ConfirmWechatLogin(ctx *gin.Context) {
 //
 //	@Summary		刷新token
 //	@Description	刷新访问令牌
+//	@Param			target query string false "后台登录传 admin"
 //	@Tags			认证
 //	@Accept			json
 //	@Produce		json
@@ -518,20 +363,21 @@ func (c *UserController) ConfirmWechatLogin(ctx *gin.Context) {
 //	@Failure		500		{object}	response.Response
 //	@Router			/auth/refresh [post]
 func (c *UserController) RefreshToken(ctx *gin.Context) {
-	refreshToken := auth.GetRefreshTokenFromCookie(ctx)
+	admin := ctx.Query("target") == "admin"
+	refreshToken := auth.GetRefreshTokenFromCookie(ctx, admin)
 	if refreshToken == "" {
 		response.Error(ctx, errcode.RefreshTokenRequired)
 		return
 	}
 
-	refreshResp, newRefreshToken, err := c.userService.RefreshToken(ctx.Request.Context(), refreshToken)
+	refreshResp, newRefreshToken, err := c.userService.RefreshToken(refreshToken, admin)
 	if err != nil {
 		response.Error(ctx, err)
 		return
 	}
 
 	// 设置新的 refresh token 到 Cookie（Refresh Token 轮换）
-	auth.SetRefreshTokenCookie(ctx, newRefreshToken)
+	auth.SetRefreshTokenCookie(ctx, newRefreshToken, admin)
 
 	response.Success(ctx, refreshResp)
 }
@@ -620,7 +466,8 @@ func (c *UserController) Logout(ctx *gin.Context) {
 	}
 
 	// 从 Cookie 获取 refresh token
-	refreshToken := auth.GetRefreshTokenFromCookie(ctx)
+	admin := ctx.MustGet("login_source").(utils.LoginSource).Admin
+	refreshToken := auth.GetRefreshTokenFromCookie(ctx, admin)
 
 	if err := c.userService.Logout(ctx.Request.Context(), token, refreshToken); err != nil {
 		response.Error(ctx, err)
@@ -628,7 +475,7 @@ func (c *UserController) Logout(ctx *gin.Context) {
 	}
 
 	// 清除 Refresh Token Cookie
-	auth.ClearRefreshTokenCookie(ctx)
+	auth.ClearRefreshTokenCookie(ctx, admin)
 
 	response.Success(ctx, nil)
 }
@@ -647,6 +494,7 @@ func (c *UserController) Logout(ctx *gin.Context) {
 //	@Failure		401	{object}	response.Response
 //	@Failure		500	{object}	response.Response
 //	@Router			/user/profile [get]
+//	@Router			/admin/profile [get]
 func (c *UserController) GetProfile(ctx *gin.Context) {
 	userID, exists := ctx.Get("user_id")
 	if !exists {
@@ -737,7 +585,7 @@ func (c *UserController) ChangePassword(ctx *gin.Context) {
 		return
 	}
 
-	auth.ClearRefreshTokenCookie(ctx)
+	auth.ClearRefreshTokenCookie(ctx, ctx.MustGet("login_source").(utils.LoginSource).Admin)
 
 	response.Success(ctx, nil)
 }
@@ -809,7 +657,7 @@ func (c *UserController) DeactivateAccount(ctx *gin.Context) {
 		return
 	}
 
-	auth.ClearRefreshTokenCookie(ctx)
+	auth.ClearRefreshTokenCookie(ctx, ctx.MustGet("login_source").(utils.LoginSource).Admin)
 
 	response.Success(ctx, nil)
 }
@@ -822,7 +670,7 @@ func (c *UserController) DeactivateAccount(ctx *gin.Context) {
 //	@Accept			json
 //	@Produce		json
 //	@Security		BearerAuth
-//	@Param			provider	path		string	true	"提供商 (github/gitee/google/qq/microsoft/oidc)"
+//	@Param			provider	path		string	true	"提供商 (feishu/github/gitee/google/qq/microsoft/oidc)"
 //	@Success		200			{object}	response.Response
 //	@Failure		400			{object}	response.Response
 //	@Failure		401			{object}	response.Response
@@ -838,7 +686,7 @@ func (c *UserController) UnbindOAuth(ctx *gin.Context) {
 
 	// 验证提供商类型
 	provider := ctx.Param("provider")
-	if provider != "github" && provider != "gitee" && provider != "google" && provider != "qq" && provider != "oidc" && provider != "microsoft" {
+	if !service.IsOAuthProvider(provider) {
 		response.Error(ctx, errcode.LoginTypeUnsupported)
 		return
 	}
@@ -868,7 +716,7 @@ func (c *UserController) UnbindOAuth(ctx *gin.Context) {
 //	@Param			role		query		string	false	"角色筛选（super_admin/admin/user/guest）"
 //	@Param			is_enabled	query		bool	false	"状态筛选（true:启用 false:禁用）"
 //	@Param			is_deleted	query		bool	false	"是否已删除（true:已删除 false:未删除）"
-//	@Param			login_method	query		string	false	"登录方式筛选（password/github/gitee/google/qq/microsoft/oidc）"
+//	@Param			login_method	query		string	false	"登录方式筛选（password/feishu/github/gitee/google/qq/microsoft/oidc）"
 //	@Param			last_login_start	query		string	false	"最后登录开始时间（格式：2006-01-02）"
 //	@Param			last_login_end	query		string	false	"最后登录结束时间（格式：2006-01-02）"
 //	@Param			start_time	query		string	false	"注册开始时间（格式：2006-01-02）"

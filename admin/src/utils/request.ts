@@ -130,7 +130,9 @@ request.interceptors.response.use(
       isRefreshing = true;
 
       try {
-        const data: { access_token: string } = await request.post('/auth/refresh');
+        const data: { access_token: string } = await request.post('/auth/refresh', null, {
+          params: { target: 'admin' },
+        });
 
         setAccessToken(data.access_token);
 

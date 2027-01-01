@@ -4,6 +4,7 @@ import type {
   ChangePasswordParams,
   DeactivateAccountParams,
 } from '../../../types/user';
+import type { LoginResponse, TwoFactorSetup } from '../../../types/auth';
 import { createApi } from './createApi';
 
 const userApi = createApi<UserInfo>('/user');
@@ -31,6 +32,16 @@ export const setPassword = async (data: { password: string; confirm_password: st
 /** 注销账户 */
 export const deactivateAccount = async (data: DeactivateAccountParams) => {
   await userApi.deleteRequest('/deactivate', data);
+};
+
+export const bindOAuth = (provider: string) => userApi.post<{ url: string }>(`/oauth/${provider}`);
+
+export const setupTwoFactor = (password: string) =>
+  userApi.post<TwoFactorSetup>('/2fa/setup', { password });
+
+export const changeTwoFactor = (code: string, setupToken?: string) => {
+  const action = setupToken ? 'enable' : 'disable';
+  return userApi.post<LoginResponse>(`/2fa/${action}`, { code, setup_token: setupToken });
 };
 
 /** 解绑第三方账号 */

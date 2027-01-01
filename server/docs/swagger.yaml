@@ -457,6 +457,20 @@ definitions:
             type: string
         type: object
     type: object
+  dto.CompleteLoginRequest:
+    properties:
+      challenge:
+        maxLength: 4096
+        type: string
+      code:
+        maxLength: 32
+        type: string
+      wechat_code:
+        maxLength: 256
+        type: string
+    required:
+    - challenge
+    type: object
   dto.ConfigUpdateRequest:
     properties:
       config:
@@ -895,6 +909,14 @@ definitions:
     properties:
       access_token:
         type: string
+      challenge:
+        type: string
+      recovery_codes:
+        items:
+          type: string
+        type: array
+      two_factor_required:
+        type: boolean
       user:
         $ref: '#/definitions/dto.UserResponse'
     type: object
@@ -1323,6 +1345,26 @@ definitions:
         description: 访客量
         type: integer
     type: object
+  dto.TwoFactorCode:
+    properties:
+      code:
+        maxLength: 32
+        type: string
+      setup_token:
+        maxLength: 4096
+        type: string
+    required:
+    - code
+    type: object
+  dto.TwoFactorSetup:
+    properties:
+      qr_code:
+        type: string
+      secret:
+        type: string
+      setup_token:
+        type: string
+    type: object
   dto.UpdateArticleRequest:
     properties:
       ai_summary:
@@ -1531,6 +1573,8 @@ definitions:
         type: string
       role:
         $ref: '#/definitions/model.UserRole'
+      two_factor_enabled:
+        type: boolean
       website:
         type: string
     type: object
@@ -1565,6 +1609,8 @@ definitions:
   dto.WechatPollResponse:
     properties:
       access_token:
+        type: string
+      challenge:
         type: string
       status:
         type: string
@@ -3574,6 +3620,36 @@ paths:
       summary: 更新动态
       tags:
       - 动态管理
+  /admin/profile:
+    get:
+      consumes:
+      - application/json
+      description: 获取当前登录用户的信息
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.UserResponse'
+              type: object
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/response.Response'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - BearerAuth: []
+      summary: 个人资料
+      tags:
+      - 用户
   /admin/rssfeed:
     get:
       description: 获取RSS订阅文章列表
@@ -4665,7 +4741,7 @@ paths:
         in: query
         name: is_deleted
         type: boolean
-      - description: 登录方式筛选（password/github/google/qq/microsoft）
+      - description: 登录方式筛选（password/feishu/github/gitee/google/qq/microsoft/oidc）
         in: query
         name: login_method
         type: string
@@ -5763,40 +5839,81 @@ paths:
       - 订阅
   /auth/{provider}:
     get:
-      description: 跳转到第三方认证页面，支持登录和绑定
       parameters:
-      - description: 提供商 (github/google/qq)
+      - description: 提供商 (feishu/github/gitee/google/qq/microsoft/oidc)
         in: path
         name: provider
         required: true
         type: string
-      - description: 操作类型：login(默认) 或 bind
+      - description: 后台登录传 admin
         in: query
-        name: action
+        name: target
         type: string
-      - description: 绑定时的认证token
-        in: query
-        name: token
-        type: string
-      - description: 成功后跳转的页面路径
+      - description: 博客登录成功后返回的站内路径
         in: query
         name: redirect
         type: string
       responses: {}
-      summary: 第三方认证
+      summary: 跳转到第三方授权页面
       tags:
       - 认证
   /auth/{provider}/callback:
     get:
-      description: 处理第三方登录回调，返回 Token 并跳转
       parameters:
-      - description: 提供商 (github/google/qq)
+      - description: 提供商
         in: path
         name: provider
         required: true
         type: string
       responses: {}
-      summary: 第三方认证回调
+      summary: 校验授权状态，完成绑定或跳转到前端完成登录
+      tags:
+      - 认证
+  /auth/admin/providers:
+    get:
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  items:
+                    type: string
+                  type: array
+              type: object
+      summary: 后台 OAuth 登录方式
+      tags:
+      - 认证
+  /auth/complete:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 后台登录传 admin
+        in: query
+        name: target
+        type: string
+      - description: 登录凭据及动态码或恢复码
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CompleteLoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.LoginResponse'
+              type: object
+      summary: 使用一次性凭据完成登录
       tags:
       - 认证
   /auth/forgot-password:
@@ -5841,8 +5958,12 @@ paths:
     post:
       consumes:
       - application/json
-      description: 邮箱密码登录，返回 JWT token 和用户基本信息
+      description: 邮箱密码登录，已开启两步验证时返回短期 challenge，验证通过后签发会话
       parameters:
+      - description: 后台登录传 admin
+        in: query
+        name: target
+        type: string
       - description: 登录信息
         in: body
         name: request
@@ -5910,6 +6031,11 @@ paths:
       consumes:
       - application/json
       description: 刷新访问令牌
+      parameters:
+      - description: 后台登录传 admin
+        in: query
+        name: target
+        type: string
       produces:
       - application/json
       responses:
@@ -6872,6 +6998,90 @@ paths:
       summary: 文件上传
       tags:
       - 文件
+  /user/2fa/disable:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 动态码或恢复码
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.TwoFactorCode'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.LoginResponse'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 验证动态码或恢复码后关闭两步验证并返回新会话
+      tags:
+      - 用户
+  /user/2fa/enable:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 配对凭据及动态码
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.TwoFactorCode'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.LoginResponse'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 验证动态码并启用两步验证，返回新会话及一次性恢复码
+      tags:
+      - 用户
+  /user/2fa/setup:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 已设置密码时需提交 password
+        in: body
+        name: request
+        required: true
+        schema:
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.TwoFactorSetup'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 生成验证器密钥与二维码
+      tags:
+      - 用户
   /user/deactivate:
     delete:
       consumes:
@@ -6914,7 +7124,7 @@ paths:
       - application/json
       description: 解绑已绑定的第三方账号
       parameters:
-      - description: 提供商 (github/google)
+      - description: 提供商 (feishu/github/gitee/google/qq/microsoft/oidc)
         in: path
         name: provider
         required: true
@@ -6941,6 +7151,30 @@ paths:
       security:
       - BearerAuth: []
       summary: 解绑第三方账号
+      tags:
+      - 用户
+    post:
+      parameters:
+      - description: 提供商
+        in: path
+        name: provider
+        required: true
+        type: string
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  additionalProperties:
+                    type: string
+                  type: object
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 获取账号绑定授权地址
       tags:
       - 用户
   /user/password:

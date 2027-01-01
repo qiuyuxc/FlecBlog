@@ -12,6 +12,9 @@ export interface User {
   deleted_at?: string;
   email_reserved?: boolean;
   has_password: boolean; // 是否设置了密码
+  two_factor_enabled: boolean;
+  linked_oauths: string[];
+  feishu_id: string;
   github_id: string; // GitHub ID
   gitee_id: string;
   oidc_id: string;
@@ -29,7 +32,19 @@ export interface LoginParams {
 // 登录响应
 export interface LoginResponse {
   access_token: string;
-  user?: User;
+  user: User;
+  recovery_codes?: string[];
+}
+
+export interface LoginChallenge {
+  challenge: string;
+  two_factor_required: true;
+}
+
+export interface TwoFactorSetup {
+  qr_code: string;
+  secret: string;
+  setup_token: string;
 }
 
 // 创建用户请求

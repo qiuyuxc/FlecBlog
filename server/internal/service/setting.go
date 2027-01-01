@@ -96,36 +96,12 @@ const (
 // 配置键常量 - OAuth 相关
 // #nosec G101 - 这些是配置项键名，不是实际凭证
 const (
-	KeyOAuthGithubEnabled         = "github.enabled"
-	KeyOAuthGithubClientID        = "github.client_id"
-	KeyOAuthGithubClientSecret    = "github.client_secret" // #nosec G101 - 配置键名
-	KeyOAuthGithubRedirectURL     = "github.redirect_url"
-	KeyOAuthGiteeEnabled          = "gitee.enabled"
-	KeyOAuthGiteeClientID         = "gitee.client_id"
-	KeyOAuthGiteeClientSecret     = "gitee.client_secret"
-	KeyOAuthGiteeRedirectURL      = "gitee.redirect_url"
-	KeyOAuthGoogleEnabled         = "google.enabled"
-	KeyOAuthGoogleClientID        = "google.client_id"
-	KeyOAuthGoogleClientSecret    = "google.client_secret" // #nosec G101 - 配置键名
-	KeyOAuthGoogleRedirectURL     = "google.redirect_url"
-	KeyOAuthQQEnabled             = "qq.enabled"
-	KeyOAuthQQClientID            = "qq.client_id"     // QQ AppID
-	KeyOAuthQQClientSecret        = "qq.client_secret" // QQ AppKey #nosec G101 - 配置键名
-	KeyOAuthQQRedirectURL         = "qq.redirect_url"
-	KeyOAuthMicrosoftEnabled      = "microsoft.enabled"
-	KeyOAuthMicrosoftClientID     = "microsoft.client_id"
-	KeyOAuthMicrosoftClientSecret = "microsoft.client_secret"
-	KeyOAuthMicrosoftRedirectURL  = "microsoft.redirect_url"
-	KeyOAuthOIDCEnabled           = "oidc.enabled"
-	KeyOAuthOIDCIcon              = "oidc.icon"
-	KeyOAuthOIDCIssuerURL         = "oidc.issuer_url"
-	KeyOAuthOIDCClientID          = "oidc.client_id"
-	KeyOAuthOIDCClientSecret      = "oidc.client_secret"
-	KeyOAuthOIDCRedirectURL       = "oidc.redirect_url"
-	KeyOAuthSessionSecret         = "session_secret" // Session 加密密钥
-	KeyOAuthWechatEnabled         = "wechat.enabled" // 微信小程序是否启用
-	KeyOAuthWechatAppID           = "wechat.appid"   // 微信小程序 AppID
-	KeyOAuthWechatSecret          = "wechat.secret"  // 微信小程序 AppSecret
+	KeyOAuthAdminProviders = "admin_providers"
+	KeyOAuthOIDCIcon       = "oidc.icon"
+	KeyOAuthSessionSecret  = "session_secret" // Session 加密密钥
+	KeyOAuthWechatEnabled  = "wechat.enabled" // 微信小程序是否启用
+	KeyOAuthWechatAppID    = "wechat.appid"   // 微信小程序 AppID
+	KeyOAuthWechatSecret   = "wechat.secret"  // 微信小程序 AppSecret
 )
 
 // SettingService 配置服务
@@ -182,7 +158,7 @@ func (s *SettingService) GetByGroup(group string, isPublicOnly ...bool) (map[str
 
 // GetGroupForCaller 获取配置分组，根据调用者角色决定是否脱敏敏感字段
 func (s *SettingService) GetGroupForCaller(group string, callerRole string) (map[string]string, error) {
-	if (group == model.SettingGroupCaptcha || group == model.SettingGroupIndexing || group == model.SettingGroupPanel) && callerRole != string(model.RoleSuperAdmin) {
+	if (group == model.SettingGroupCaptcha || group == model.SettingGroupIndexing || group == model.SettingGroupPanel || group == model.SettingGroupOAuth) && callerRole != string(model.RoleSuperAdmin) {
 		return s.repo.GetByGroup(group, true)
 	}
 	settings, err := s.repo.GetByGroup(group)
@@ -191,6 +167,9 @@ func (s *SettingService) GetGroupForCaller(group string, callerRole string) (map
 	}
 	if group == model.SettingGroupUpload {
 		settings["panel_enabled"] = strconv.FormatBool(panel.Enabled())
+	}
+	if group == model.SettingGroupOAuth {
+		delete(settings, KeyOAuthSessionSecret)
 	}
 	if group != model.SettingGroupAI || callerRole == string(model.RoleSuperAdmin) || settings == nil {
 		return settings, nil
@@ -289,11 +268,19 @@ func (s *SettingService) UpdateGroup(group string, updates map[string]string) er
 		}
 		return s.repo.UpdateGroup(group, updates)
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	var oldSettings map[string]string
-	if s.fileService != nil && (group == model.SettingGroupBasic || group == model.SettingGroupAdmin || group == model.SettingGroupOAuth) {
-		settings, err := s.repo.GetByGroup(group)
-		if err == nil {
-			oldSettings = settings
+	if group == model.SettingGroupOAuth || (s.fileService != nil && (group == model.SettingGroupBasic || group == model.SettingGroupAdmin)) {
+		var err error
+		oldSettings, err = s.repo.GetByGroup(group)
+		if err != nil {
+			return err
+		}
+	}
+	if group == model.SettingGroupOAuth {
+		if err := validateOAuthUpdate(oldSettings, updates); err != nil {
+			return err
 		}
 	}
 
@@ -334,8 +321,6 @@ func (s *SettingService) UpdateGroup(group string, updates map[string]string) er
 
 	// 自动重载配置到内存（热重载）
 	if s.config != nil {
-		s.mu.Lock()
-		defer s.mu.Unlock()
 		return s.ApplyDatabaseConfig(s.config)
 	}
 
@@ -560,99 +545,8 @@ func (s *SettingService) ApplyDatabaseConfig(cfg *config.Config) error {
 			KeyOAuthSessionSecret: sessionSecret,
 		})
 	}
+	cfg.OAuth = loadOAuthConfig(oauthSettings)
 	cfg.OAuth.SessionSecret = sessionSecret
-
-	if len(oauthSettings) > 0 {
-		// GitHub
-		if v, ok := oauthSettings[KeyOAuthGithubEnabled]; ok && v != "" {
-			if enabled, err := strconv.ParseBool(v); err == nil {
-				cfg.OAuth.Github.Enabled = enabled
-			}
-		}
-		if v, ok := oauthSettings[KeyOAuthGithubClientID]; ok && v != "" {
-			cfg.OAuth.Github.ClientID = v
-		}
-		if v, ok := oauthSettings[KeyOAuthGithubClientSecret]; ok && v != "" {
-			cfg.OAuth.Github.ClientSecret = v
-		}
-		if v, ok := oauthSettings[KeyOAuthGithubRedirectURL]; ok && v != "" {
-			cfg.OAuth.Github.RedirectURL = v
-		}
-
-		cfg.OAuth.Gitee = config.OAuthProviderConfig{
-			Enabled:      oauthSettings[KeyOAuthGiteeEnabled] == "true",
-			ClientID:     oauthSettings[KeyOAuthGiteeClientID],
-			ClientSecret: oauthSettings[KeyOAuthGiteeClientSecret],
-			RedirectURL:  oauthSettings[KeyOAuthGiteeRedirectURL],
-		}
-
-		// Google
-		if v, ok := oauthSettings[KeyOAuthGoogleEnabled]; ok && v != "" {
-			if enabled, err := strconv.ParseBool(v); err == nil {
-				cfg.OAuth.Google.Enabled = enabled
-			}
-		}
-		if v, ok := oauthSettings[KeyOAuthGoogleClientID]; ok && v != "" {
-			cfg.OAuth.Google.ClientID = v
-		}
-		if v, ok := oauthSettings[KeyOAuthGoogleClientSecret]; ok && v != "" {
-			cfg.OAuth.Google.ClientSecret = v
-		}
-		if v, ok := oauthSettings[KeyOAuthGoogleRedirectURL]; ok && v != "" {
-			cfg.OAuth.Google.RedirectURL = v
-		}
-
-		// QQ
-		if v, ok := oauthSettings[KeyOAuthQQEnabled]; ok && v != "" {
-			if enabled, err := strconv.ParseBool(v); err == nil {
-				cfg.OAuth.QQ.Enabled = enabled
-			}
-		}
-		if v, ok := oauthSettings[KeyOAuthQQClientID]; ok && v != "" {
-			cfg.OAuth.QQ.ClientID = v
-		}
-		if v, ok := oauthSettings[KeyOAuthQQClientSecret]; ok && v != "" {
-			cfg.OAuth.QQ.ClientSecret = v
-		}
-		if v, ok := oauthSettings[KeyOAuthQQRedirectURL]; ok && v != "" {
-			cfg.OAuth.QQ.RedirectURL = v
-		}
-
-		// Microsoft
-		if v, ok := oauthSettings[KeyOAuthMicrosoftEnabled]; ok && v != "" {
-			if enabled, err := strconv.ParseBool(v); err == nil {
-				cfg.OAuth.Microsoft.Enabled = enabled
-			}
-		}
-		if v, ok := oauthSettings[KeyOAuthMicrosoftClientID]; ok && v != "" {
-			cfg.OAuth.Microsoft.ClientID = v
-		}
-		if v, ok := oauthSettings[KeyOAuthMicrosoftClientSecret]; ok && v != "" {
-			cfg.OAuth.Microsoft.ClientSecret = v
-		}
-		if v, ok := oauthSettings[KeyOAuthMicrosoftRedirectURL]; ok && v != "" {
-			cfg.OAuth.Microsoft.RedirectURL = v
-		}
-
-		// OIDC
-		if v, ok := oauthSettings[KeyOAuthOIDCEnabled]; ok && v != "" {
-			if enabled, err := strconv.ParseBool(v); err == nil {
-				cfg.OAuth.OIDC.Enabled = enabled
-			}
-		}
-		if v, ok := oauthSettings[KeyOAuthOIDCIssuerURL]; ok && v != "" {
-			cfg.OAuth.OIDC.IssuerURL = v
-		}
-		if v, ok := oauthSettings[KeyOAuthOIDCClientID]; ok && v != "" {
-			cfg.OAuth.OIDC.ClientID = v
-		}
-		if v, ok := oauthSettings[KeyOAuthOIDCClientSecret]; ok && v != "" {
-			cfg.OAuth.OIDC.ClientSecret = v
-		}
-		if v, ok := oauthSettings[KeyOAuthOIDCRedirectURL]; ok && v != "" {
-			cfg.OAuth.OIDC.RedirectURL = v
-		}
-	}
 
 	// 应用 OAuth 配置到 Goth (热重载)
 	auth.UpdateConfig(&cfg.OAuth)

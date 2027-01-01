@@ -1,7 +1,9 @@
 import request from '@/utils/request';
 import type {
   LoginParams,
+  LoginChallenge,
   LoginResponse,
+  TwoFactorSetup,
   User,
   UserListData,
   UserListQuery,
@@ -9,13 +11,37 @@ import type {
   UpdateUserRequest,
 } from '@/types/user';
 
-/**
- * 用户登录
- * @param data 登录参数
- * @returns Promise<LoginResponse>
- */
-export function login(data: LoginParams): Promise<LoginResponse> {
-  return request.post('/auth/login', data);
+export function login(data: LoginParams): Promise<LoginResponse | LoginChallenge> {
+  return request.post('/auth/login', data, { params: { target: 'admin' } });
+}
+
+export function completeLogin(challenge: string, code: string): Promise<LoginResponse> {
+  return request.post('/auth/complete', { challenge, code }, { params: { target: 'admin' } });
+}
+
+export function getAdminProviders(): Promise<string[]> {
+  return request.get('/auth/admin/providers');
+}
+
+export function oauthLoginUrl(provider: string): string {
+  return request.getUri({ url: `/auth/${provider}`, params: { target: 'admin' } });
+}
+
+export function bindOAuth(provider: string): Promise<{ url: string }> {
+  return request.post(`/user/oauth/${provider}`);
+}
+
+export function unbindOAuth(provider: string): Promise<void> {
+  return request.delete(`/user/oauth/${provider}`);
+}
+
+export function setupTwoFactor(password: string): Promise<TwoFactorSetup> {
+  return request.post('/user/2fa/setup', { password });
+}
+
+export function changeTwoFactor(code: string, setupToken?: string): Promise<LoginResponse> {
+  const action = setupToken ? 'enable' : 'disable';
+  return request.post(`/user/2fa/${action}`, { code, setup_token: setupToken });
 }
 
 /**
@@ -23,7 +49,7 @@ export function login(data: LoginParams): Promise<LoginResponse> {
  * @returns Promise<User>
  */
 export function getProfile(): Promise<User> {
-  return request.get('/user/profile');
+  return request.get('/admin/profile');
 }
 
 /**
