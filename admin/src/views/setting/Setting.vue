@@ -59,6 +59,7 @@
         <!-- OAuth 配置标签页 -->
         <el-tab-pane :label="t('setting.tabOauth')" name="oauth">
           <OAuthSettingsTab
+            ref="oauthTabRef"
             v-model:form="oauthForm"
             :blog-url="basicForm.blog_url"
             :is-field-modified="oauthIsFieldModified"
@@ -129,6 +130,7 @@ const canEditSettings = computed(() => isSuperAdmin());
 
 // 标签页引用（用于图片上传）
 const basicTabRef = ref<InstanceType<typeof BasicSettingsTab>>();
+const oauthTabRef = ref<InstanceType<typeof OAuthSettingsTab>>();
 const adminTabRef = ref<InstanceType<typeof AdminSettingsTab>>();
 
 // 原始配置快照（用于比较修改）
@@ -231,11 +233,15 @@ const aiForm = ref<AIForm>({
 });
 
 // OAuth 配置表单
-const oauthForm = ref<OAuthForm>({
+const oauthDefaults: OAuthForm = {
   'github.enabled': 'false',
   'github.client_id': '',
   'github.client_secret': '',
   'github.redirect_url': '',
+  'gitee.enabled': 'false',
+  'gitee.client_id': '',
+  'gitee.client_secret': '',
+  'gitee.redirect_url': '',
   'google.enabled': 'false',
   'google.client_id': '',
   'google.client_secret': '',
@@ -250,6 +256,7 @@ const oauthForm = ref<OAuthForm>({
   'microsoft.redirect_url': '',
   'oidc.enabled': 'false',
   'oidc_provider.enabled': 'false',
+  'oidc.icon': '',
   'oidc.issuer_url': '',
   'oidc.client_id': '',
   'oidc.client_secret': '',
@@ -257,7 +264,8 @@ const oauthForm = ref<OAuthForm>({
   'wechat.enabled': 'false',
   'wechat.appid': '',
   'wechat.secret': '',
-});
+};
+const oauthForm = ref<OAuthForm>({ ...oauthDefaults });
 
 // 后台配置表单
 const adminForm = ref<AdminForm>({
@@ -395,33 +403,10 @@ const loadAIConfigs = async () => {
 const loadOAuthConfigs = async () => {
   try {
     const configs = await loadConfigs('oauth');
-    const data = {
-      'github.enabled': configs['github.enabled'] || 'false',
-      'github.client_id': configs['github.client_id'] || '',
-      'github.client_secret': configs['github.client_secret'] || '',
-      'github.redirect_url': configs['github.redirect_url'] || '',
-      'google.enabled': configs['google.enabled'] || 'false',
-      'google.client_id': configs['google.client_id'] || '',
-      'google.client_secret': configs['google.client_secret'] || '',
-      'google.redirect_url': configs['google.redirect_url'] || '',
-      'qq.enabled': configs['qq.enabled'] || 'false',
-      'qq.client_id': configs['qq.client_id'] || '',
-      'qq.client_secret': configs['qq.client_secret'] || '',
-      'qq.redirect_url': configs['qq.redirect_url'] || '',
-      'microsoft.enabled': configs['microsoft.enabled'] || 'false',
-      'microsoft.client_id': configs['microsoft.client_id'] || '',
-      'microsoft.client_secret': configs['microsoft.client_secret'] || '',
-      'microsoft.redirect_url': configs['microsoft.redirect_url'] || '',
-      'oidc.enabled': configs['oidc.enabled'] || 'false',
-      'oidc_provider.enabled': configs['oidc_provider.enabled'] || 'false',
-      'oidc.issuer_url': configs['oidc.issuer_url'] || '',
-      'oidc.client_id': configs['oidc.client_id'] || '',
-      'oidc.client_secret': configs['oidc.client_secret'] || '',
-      'oidc.redirect_url': configs['oidc.redirect_url'] || '',
-      'wechat.enabled': configs['wechat.enabled'] || 'false',
-      'wechat.appid': configs['wechat.appid'] || '',
-      'wechat.secret': configs['wechat.secret'] || '',
-    };
+    const data = { ...oauthDefaults };
+    for (const key of Object.keys(data) as (keyof OAuthForm)[]) {
+      data[key] = configs[key] || oauthDefaults[key];
+    }
     Object.assign(oauthForm.value, data);
     originalOAuthForm.value = { ...data };
   } catch {
@@ -526,6 +511,15 @@ const handleSave = async () => {
       }
     }
 
+    const iconUploader = oauthTabRef.value?.iconUploaderRef;
+    if (iconUploader?.getPendingCount()) {
+      uploadPromises.push(
+        iconUploader.uploadPendingFile().then(url => {
+          if (url) oauthForm.value['oidc.icon'] = url;
+        })
+      );
+    }
+
     const adminUploader = adminTabRef.value?.faviconUploaderRef;
     if (adminUploader?.getPendingCount()) {
       uploadPromises.push(
@@ -621,33 +615,7 @@ const handleSave = async () => {
     };
 
     // OAuth 配置
-    const oauthPayload: Record<string, string> = {
-      'github.enabled': oauthForm.value['github.enabled'],
-      'github.client_id': oauthForm.value['github.client_id'],
-      'github.client_secret': oauthForm.value['github.client_secret'],
-      'github.redirect_url': oauthForm.value['github.redirect_url'],
-      'google.enabled': oauthForm.value['google.enabled'],
-      'google.client_id': oauthForm.value['google.client_id'],
-      'google.client_secret': oauthForm.value['google.client_secret'],
-      'google.redirect_url': oauthForm.value['google.redirect_url'],
-      'qq.enabled': oauthForm.value['qq.enabled'],
-      'qq.client_id': oauthForm.value['qq.client_id'],
-      'qq.client_secret': oauthForm.value['qq.client_secret'],
-      'qq.redirect_url': oauthForm.value['qq.redirect_url'],
-      'microsoft.enabled': oauthForm.value['microsoft.enabled'],
-      'microsoft.client_id': oauthForm.value['microsoft.client_id'],
-      'microsoft.client_secret': oauthForm.value['microsoft.client_secret'],
-      'microsoft.redirect_url': oauthForm.value['microsoft.redirect_url'],
-      'oidc.enabled': oauthForm.value['oidc.enabled'],
-      'oidc_provider.enabled': oauthForm.value['oidc_provider.enabled'],
-      'oidc.issuer_url': oauthForm.value['oidc.issuer_url'],
-      'oidc.client_id': oauthForm.value['oidc.client_id'],
-      'oidc.client_secret': oauthForm.value['oidc.client_secret'],
-      'oidc.redirect_url': oauthForm.value['oidc.redirect_url'],
-      'wechat.enabled': oauthForm.value['wechat.enabled'],
-      'wechat.appid': oauthForm.value['wechat.appid'],
-      'wechat.secret': oauthForm.value['wechat.secret'],
-    };
+    const oauthPayload = { ...oauthForm.value };
 
     // 后台配置
     const adminPayload: Record<string, string> = {

@@ -21,7 +21,7 @@
   </view>
 
   <!-- 空状态 -->
-  <view wx:elif="{{isEmpty}}" class="state-wrapper">
+  <view wx:elif="{{moments.length === 0}}" class="state-wrapper">
     <t-icon name="file-unknown" size="80rpx" color="#999999" />
     <text class="state-text">暂无动态</text>
   </view>
@@ -88,15 +88,11 @@
       </view>
     </view>
 
-    <!-- 加载更多 -->
-    <view wx:if="{{loading && moments.length > 0}}" class="loading-more">
-      <t-loading size="40rpx" />
-      <text class="loading-text">加载中...</text>
-    </view>
-
-    <!-- 没有更多 -->
-    <view wx:elif="{{!hasMore && moments.length > 0}}" class="no-more">
-      <text>没有更多了</text>
+    <view wx:if="{{totalPages > 1}}" class="moment-pagination">
+      <t-button size="small" disabled="{{loading || page === 1}}" bindtap="previousPage">上一页</t-button>
+      <t-loading wx:if="{{loading}}" size="40rpx" />
+      <text wx:else>{{page}} / {{totalPages}}</text>
+      <t-button size="small" disabled="{{loading || page === totalPages}}" bindtap="nextPage">下一页</t-button>
     </view>
   </view>
 </view>

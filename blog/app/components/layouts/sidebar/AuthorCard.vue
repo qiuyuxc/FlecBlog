@@ -20,7 +20,7 @@ const contacts = computed(() => {
 <template>
   <div class="card-widget card-info">
     <div class="author-avatar">
-      <NuxtImg :src="avatarUrl" :alt="$t('common.avatar')" loading="lazy" />
+      <NuxtImg :src="avatarUrl" :alt="$t('common.avatar')" loading="lazy" decoding="async" />
     </div>
     <div class="author-name">{{ basicConfig.author }}</div>
     <div class="author-desc">{{ basicConfig.author_desc }}</div>

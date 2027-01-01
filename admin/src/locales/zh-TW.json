@@ -155,7 +155,8 @@
     "wechatLoginFailed": "微信登入失敗",
     "wechatNotConfigured": "微信小程式未配置",
     "wechatSceneExpired": "確認失敗，場景可能已過期",
-    "wechatVerifyFailed": "微信身份驗證失敗"
+    "wechatVerifyFailed": "微信身份驗證失敗",
+    "oauthAlreadyBound": "第三方身分已連結其他帳號，請先解除連結。"
   },
   "common": {
     "create": "新增",
@@ -207,7 +208,8 @@
     "visits": "訪問日誌",
     "systems": "系統資訊",
     "theme": "主題配置",
-    "settings": "系統設定"
+    "settings": "系統設定",
+    "announcements": "公告管理"
   },
   "login": {
     "title": "後臺管理系統",
@@ -391,7 +393,7 @@
     "fetchFailed": "獲取評論列表失敗",
     "statusUpdateFailed": "狀態切換失敗",
     "pinFailed": "置頂操作失敗",
-    "deleteConfirm": "確定要刪除這條評論嗎？",
+    "deleteConfirm": "永久刪除這則留言？其他人的回覆會保留。",
     "tipTitle": "提示",
     "replyContentRequired": "請輸入回覆內容",
     "commentInvalid": "評論資訊錯誤",
@@ -408,7 +410,10 @@
     "rangeSeparator": "至",
     "startDate": "開始日期",
     "endDate": "結束日期",
-    "replyTo": "回覆"
+    "replyTo": "回覆",
+    "targetMoment": "動態",
+    "restore": "還原",
+    "purge": "永久刪除"
   },
   "file": {
     "trash": "資源回收筒",
@@ -614,7 +619,7 @@
     "edit": "編輯",
     "delete": "刪除",
     "fetchFailed": "獲取使用者列表失敗",
-    "deleteConfirm": "確定要刪除這個使用者嗎？",
+    "deleteConfirm": "要將此使用者移入資源回收筒嗎？帳號和留言將在前台隱藏，電子郵件地址會保留至手動釋放或永久刪除。",
     "deleteTitle": "提示",
     "filterTitle": "篩選條件",
     "keyword": "關鍵詞",
@@ -630,7 +635,16 @@
     "selectRole": "選擇角色",
     "selectLoginMethod": "選擇登入方式",
     "loginPassword": "密碼登入",
-    "lastLoginTime": "最後登入時間"
+    "lastLoginTime": "最後登入時間",
+    "restore": "還原",
+    "restored": "使用者已還原",
+    "releaseEmail": "釋放信箱",
+    "emailReleased": "信箱已釋放",
+    "releaseConfirm": "釋放 {email} 後，此地址可用於新帳號。還原使用者時需重新指定信箱。",
+    "restoreEmail": "請輸入可用的電子郵件地址。舊版已清除的密碼需在還原後重設。",
+    "purge": "永久刪除",
+    "purgeConfirm": "永久刪除「{name}」的帳號與其所有留言？此操作無法復原。",
+    "restoredDisabled": "使用者已還原。帳號仍為停用狀態，可在使用者清單編輯並啟用。"
   },
   "visit": {
     "pageTitle": "訪問日誌",
@@ -1254,7 +1268,11 @@
       "wechatAppIdPlaceholder": "微信小程式 AppID",
       "wechatAppSecretPlaceholder": "微信小程式 AppSecret",
       "divOidc": "OIDC 登入",
-      "enableOidc": "啟用 OIDC"
+      "enableOidc": "啟用 OIDC",
+      "divGitee": "Gitee 登入",
+      "enableGitee": "啟用 Gitee",
+      "icon": "提供者標誌",
+      "iconUrl": "上傳圖片或填寫標誌網址"
     },
     "upload": {
       "divBasic": "基礎配置",
@@ -1490,5 +1508,13 @@
     "selectImageFile": "請選擇圖片檔案",
     "uploading": "正在上傳...",
     "uploadFailed": "上傳失敗"
+  },
+  "announcement": {
+    "create": "新增公告",
+    "edit": "編輯公告",
+    "hint": "輸入公告內容，可使用換行、連結和粗體等簡單 HTML 格式。",
+    "publish": "發布",
+    "publishedAt": "發布時間",
+    "deleteConfirm": "確定要永久刪除這則公告嗎？"
   }
 }

@@ -11,6 +11,7 @@
     "/friend",
     "/fcircle",
     "/moment",
+    "/announcements",
     "/message",
     "/about",
     "/feedback",
@@ -102,7 +103,7 @@
     },
     "moments_size": {
       "type": "integer",
-      "title": "动态数量",
+      "title": "首页轮播动态条数",
       "default": 30,
       "min": 1,
       "max": 100
@@ -120,12 +121,6 @@
       "type": "string",
       "title": "歌单 ID",
       "placeholder": "网易云 / QQ 音乐的歌单 ID",
-      "default": ""
-    },
-    "announcement": {
-      "type": "string",
-      "title": "公告",
-      "format": "textarea",
       "default": ""
     },
     "message_content": {

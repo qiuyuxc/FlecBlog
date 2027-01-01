@@ -111,6 +111,7 @@ type AIConfig struct {
 type OAuthConfig struct {
 	SessionSecret string // Session加密密钥（自动生成）
 	Github        OAuthProviderConfig
+	Gitee         OAuthProviderConfig
 	Google        OAuthProviderConfig
 	QQ            OAuthProviderConfig
 	Microsoft     OAuthProviderConfig

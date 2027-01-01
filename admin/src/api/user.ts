@@ -52,6 +52,18 @@ export function deleteUser(id: number): Promise<void> {
   return request.delete(`/admin/users/${id}`);
 }
 
+export function restoreUser(id: number, email?: string): Promise<void> {
+  return request.post(`/admin/users/${id}/restore`, { email });
+}
+
+export function releaseUserEmail(id: number): Promise<void> {
+  return request.post(`/admin/users/${id}/release-email`);
+}
+
+export function purgeUser(id: number): Promise<void> {
+  return request.delete(`/admin/users/${id}/permanent`);
+}
+
 /**
  * 创建用户
  * @param data 用户数据

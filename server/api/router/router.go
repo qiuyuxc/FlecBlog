@@ -59,7 +59,7 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 	r.Use(middleware.RateLimit(500, 1, "ip")) // 全局IP限流: 500次/分钟
 
 	// 注册本地静态文件服务
-	r.Static("/uploads", "/app/data/uploads")
+	r.Group("", middleware.CacheUploadedImages).Static("/uploads", "/app/data/uploads")
 
 	// 根路径欢迎页面
 	r.GET("/", func(c *gin.Context) { c.String(200, "Flec-Server 运行成功") })
@@ -81,7 +81,7 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 	notificationService := service.NewNotificationService(notificationRepo, notificationSvc)
 	commentService := service.NewCommentService(commentRepo, articleRepo, userRepo, notificationService, fileService)
 	friendService := service.NewFriendService(friendRepo, fileService, notificationService)
-	momentService := service.NewMomentService(momentRepo, fileService)
+	momentService := service.NewMomentService(momentRepo, fileService, commentRepo)
 	themeService := service.NewThemeService(themeRepo, fileService)
 	feedbackService := service.NewFeedbackService(feedbackRepo, notificationService, fileService)
 	subscriberService := service.NewSubscriberService(subscriberRepo, emailClient, conf)
@@ -115,6 +115,7 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 	fileController := v1.NewFileController(fileService)
 	statsHandler := v1.NewStatsHandler(statsService)
 	pageController := &v1.PageController{Pages: pageRepo, Stats: statsService}
+	announcementController := &v1.AnnouncementController{Announcements: repository.NewAnnouncementRepository(db.DB)}
 	linkController := &v1.PageController{Pages: repository.NewLinkRepository(db.DB), Config: conf}
 	friendController := v1.NewFriendController(friendService)
 	momentController := v1.NewMomentController(momentService)
@@ -164,6 +165,8 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 			provider.POST("/userinfo", oidc.UserInfo)
 		}
 		frontendAPI.GET("/pages", pageController.Published)
+		frontendAPI.GET("/announcements", announcementController.Published)
+		frontendAPI.GET("/announcements/:id", announcementController.Detail)
 		frontendAPI.POST("/pages/:id/visit", pageController.Visit)
 		frontendAPI.GET("/links/:id/redirect", linkController.Redirect)
 		frontendAPI.POST("/links/:id/redirect", linkController.Redirect)
@@ -264,6 +267,9 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 		{
 			// 公开接口
 			momentGroup.GET("", momentController.ListForWeb) // 获取动态列表
+			likes := momentGroup.Group("/:id/like", middleware.Auth(userService), middleware.IsUserOrAbove())
+			likes.PUT("", momentController.SetLiked)
+			likes.DELETE("", momentController.SetLiked)
 		}
 
 		// ==================== 主题相关 ====================
@@ -331,10 +337,13 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 		// ==================== 用户管理 ====================
 		userManagement := adminAPI.Group("/users")
 		{
-			userManagement.GET("", userController.List)          // 获取用户列表
-			userManagement.POST("", userController.Create)       // 创建用户
-			userManagement.PUT("/:id", userController.Update)    // 更新用户信息
-			userManagement.DELETE("/:id", userController.Delete) // 删除用户
+			userManagement.GET("", userController.List)       // 获取用户列表
+			userManagement.POST("", userController.Create)    // 创建用户
+			userManagement.PUT("/:id", userController.Update) // 更新用户信息
+			userManagement.DELETE("/:id", userController.Delete)
+			userManagement.POST("/:id/restore", userController.Restore)
+			userManagement.POST("/:id/release-email", userController.ReleaseEmail)
+			userManagement.DELETE("/:id/permanent", userController.Purge)
 		}
 
 		// ==================== 文章管理 ====================
@@ -351,6 +360,14 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 
 			// 文章下载
 			articleManagement.GET("/:id/download/zip", articleController.DownloadZip) // 下载为 Markdown
+		}
+
+		announcements := adminAPI.Group("/announcements")
+		{
+			announcements.GET("", announcementController.List)
+			announcements.POST("", announcementController.Save)
+			announcements.PUT("/:id", announcementController.Save)
+			announcements.DELETE("/:id", announcementController.Delete)
 		}
 
 		pages := adminAPI.Group("/pages")
@@ -423,7 +440,8 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 			commentManagement.GET("", commentController.List)                                    // 获取评论列表
 			commentManagement.PUT("/:id/toggle-status", commentController.ToggleStatus)          // 切换评论状态
 			commentManagement.PUT("/:id/toggle-pinned", commentController.TogglePinned)          // 切换评论置顶
-			commentManagement.DELETE("/:id", commentController.Delete)                           // 删除评论（管理员硬删除）
+			commentManagement.POST("/:id/restore", commentController.Restore)
+			commentManagement.DELETE("/:id", commentController.Delete) // 删除评论（管理员硬删除）
 
 			// 数据导入
 			commentManagement.POST("/import", commentController.ImportComments) // 导入评论数据（Artalk等）

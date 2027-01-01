@@ -157,7 +157,7 @@
     "cancelReply": "取消回复",
     "contentPlaceholder": "写下你的评论...支持 Markdown 语法",
     "deleteComment": "删除评论",
-    "deleteConfirm": "确定要删除这条评论吗？删除后将无法恢复。",
+    "deleteConfirm": "撤回这条评论？其他人的回复会保留。",
     "emoji": "表情",
     "emojiLoadFailed": "加载表情包失败",
     "emojiNotConfigured": "未配置表情包",
@@ -221,6 +221,8 @@
     "linkCopied": "链接已复制到剪贴板",
     "loadMore": "加载更多",
     "loading": "加载中",
+    "previousPage": "上一页",
+    "nextPage": "下一页",
     "loadingEllipsis": "加载中...",
     "loadingFriends": "正在加载友链",
     "loggingIn": "正在登录中，请稍候...",
@@ -229,6 +231,7 @@
     "moreOptions": "更多选项",
     "noCircleContent": "暂无友圈内容",
     "noFriendLinks": "暂无友链数据",
+    "noAnnouncements": "暂无公告",
     "noMoments": "暂无动态",
     "noNotifications": "暂无通知",
     "normalUser": "普通用户",
@@ -263,7 +266,8 @@
     "uploadImage": "上传图片",
     "uploading": "上传中...",
     "user": "用户",
-    "video": "视频"
+    "video": "视频",
+    "colon": "："
   },
   "content": {
     "ask": {
@@ -493,7 +497,6 @@
         "t6": "：播放器的音量、进度、播放顺序等状态",
         "t7": "：跳过绑定邮箱提醒的时间",
         "t8": "：功能提示是否已经展示过",
-        "announcement": "记录你已关闭的首页公告",
         "t9": "此外，页面跳转时会用 SessionStorage 临时记录滚动位置，用于返回列表时恢复浏览进度，关闭标签页即失效。"
       },
       "s4": {
@@ -649,27 +652,8 @@
     },
     "friend-guide": {
       "notice": {
-        "t1": "友链页免责声明",
-        "t2": "本博客遵守中华人民共和国相关法律。本页内容仅作为方便学习而产生的快速链接的链接方式，对与友情链接中存在的链接、好文推荐链接等均为其他网站。我本人能力有限无法逐个甄别每篇文章的每个字，并无法获知是否在收录后原作者是否对链接增加了违反法律甚至其他破坏用户计算机等行为。因为部分友链网站甚至没有做备案、域名并未做实名认证等，所以友链网站均可能存在风险，请你须知。",
-        "t3": "所以在我力所能及的情况下，我会包括但不限于：",
-        "t4": "针对收录的博客中的绝大多数内容通过标题来鉴别是否存在有风险的内容",
-        "t5": "在收录的友链好文推荐中检查是否存在风险内容",
-        "t6": "但是你在访问的时候，仍然无法避免，包括但不限于：",
-        "t7": "作者更换了超链接的指向，替换成了其他内容",
-        "t8": "作者的服务器被恶意攻击、劫持、被注入恶意内容",
-        "t9": "作者的域名到期，被不法分子用作他用",
-        "t10": "作者修改了文章内容，增加钓鱼网站、广告等无效信息",
-        "t11": "不完善的隐私保护对用户的隐私造成了侵害、泄漏",
-        "t12": "如果因为从本页跳转给你造成了损失，深表歉意，并且建议用户如果发现存在问题在本页面进行回复。通常会很快处理。如果长时间无法得到处理，建议联系",
-        "t13": "。",
-        "t14": "网站管理员"
-      },
-      "applyTemplate": {
-        "t1": "网站名称：",
-        "t2": "网站地址：",
-        "t3": "头像图片链接：",
-        "t4": "站点描述：",
-        "t5": "网站截图（可选）："
+        "title": "访问外部站点",
+        "body": "友链指向由各自站长维护的网站，内容和地址可能随时变化。如果遇到失效链接、异常跳转或其他问题，欢迎在本页留言或联系我。"
       }
     },
     "privacy": {
@@ -723,7 +707,7 @@
         "t5": "音乐接口",
         "t6": "：获取歌单与歌曲信息时会向第三方音乐接口发起请求",
         "t7": "第三方登录",
-        "t8": "：启用 GitHub、Google、Microsoft、QQ、微信、飞书或通用 OIDC 登录时，由对应平台完成身份验证，我们只接收其返回的账号标识",
+        "t8": "：启用 GitHub、Gitee、Google、Microsoft、QQ、微信、飞书或通用 OIDC 登录时，由对应平台完成身份验证，我们只接收其返回的账号标识",
         "t9": "邮件服务",
         "t10": "：用于发送订阅推送、评论回复通知与账号相关邮件"
       },
@@ -1002,10 +986,8 @@
   },
   "friend": {
     "addSite": "添加本站",
-    "applied": "友链申请已提交！感谢您的申请，我们会尽快处理。",
-    "applyRequiresLogin": "友链申请需要",
-    "applyRequiresLoginHighlight": "登录后",
-    "applyRequiresLoginSuffix": "才能提交，确保申请的真实性和可追踪性。",
+    "applied": "已收到你的友链申请，感谢分享！",
+    "applyRequiresLogin": "使用表单需要登录，也可以选择留言模板。",
     "applyTitle": "友链申请",
     "description": "浏览我的友情链接，发现更多优秀的博客和网站",
     "fieldScreenshot": "网站截图",
@@ -1014,44 +996,35 @@
     "fieldSiteLink": "站点链接",
     "fieldSiteName": "站点名称",
     "fieldSiteScreenshot": "站点截图",
-    "formApplyIntro": "使用表单申请更加便捷！只需填写您网站的基本信息，系统会收到您的申请并通知管理员，减少信息填写错误，管理员会尽快处理您的申请。",
+    "formApplyIntro": "填写站点信息后，申请会直接发送给站长审核。",
     "formApplyTab": "表单申请",
-    "formSubmit": "表单提交",
-    "formatOne": "格式一",
-    "formatTwo": "格式二",
+    "formSubmit": "填写申请表",
+    "formatOne": "YAML 留言",
+    "formatTwo": "文本留言",
     "general": "通用",
     "lostLinks": "失联友链",
-    "mutualRules": "互链规则",
-    "quickApply": "快速申请",
-    "quickSubmit": "快速提交",
-    "recommendForm": "推荐使用表单申请",
-    "rule1Highlight1": "博客网站",
-    "rule1Highlight2": "原创文章在5篇以上",
-    "rule1Middle": " 且 ",
-    "rule1Prefix": "确保贵站是 ",
-    "rule1Suffix": "。",
-    "rule2": "为了友链相关页面的统一性和美观性，可能会对你的昵称进行缩短处理。",
-    "rule3Highlight": "免费",
-    "rule3Prefix": "如果贵站使用的是 ",
-    "rule3Suffix": " 域名，将视站点质量进行添加。",
-    "rule4Highlight": "站点三个月以上不进行维护或存在违规内容将会删除友链",
-    "rule4Prefix": "若发现 ",
-    "rule4Suffix": "，若网站恢复正常可联系我重新添加友链。",
-    "siteAvatarPlaceholder": "请提供网站头像或Logo的链接地址",
+    "mutualRules": "互链说明",
+    "quickApply": "申请友链",
+    "quickSubmit": "填入评论框",
+    "siteAvatarPlaceholder": "选填，请输入头像或 Logo 链接",
     "siteDescPlaceholder": "请简单描述您的网站",
     "siteNamePlaceholder": "请输入网站名称",
-    "siteScreenshotPlaceholder": "可选：提供网站截图链接",
+    "siteScreenshotPlaceholder": "选填，请输入截图链接",
     "submitApplication": "提交申请",
-    "textAvatar": "头像图片链接（请提供尽可能清晰的图片，我会上传到我自己的图床）：",
-    "textDescr": "站点描述：",
-    "textLink": "网站地址（要求博客地址，请勿提交个人主页）：",
-    "textName": "网站名称（不易过长）：",
-    "textScreenshot": "网站截图（可选）：",
-    "yamlAvatar": "头像图片链接（请提供尽可能清晰的图片，我会上传到我自己的图床）",
-    "yamlDescr": "网站描述",
-    "yamlLink": "网站地址（要求博客地址，请勿提交个人主页）",
-    "yamlName": "网站名称（不易过长）",
-    "yamlScreenshot": "网站截图（可选）"
+    "textAvatar": "头像链接（可选）：",
+    "textDescr": "网站简介：",
+    "textLink": "网站地址：",
+    "textName": "网站名称：",
+    "textScreenshot": "截图链接（可选）：",
+    "yamlAvatar": "头像链接（可选）",
+    "yamlDescr": "网站简介",
+    "yamlLink": "网站地址",
+    "yamlName": "网站名称",
+    "yamlScreenshot": "截图链接（可选）",
+    "rule1": "欢迎分享你在用心维护的博客或个人网站。申请前，请确认首页和文章都能正常访问。",
+    "rule2": "交换链接时，可以从下方复制本站信息，也欢迎附上你的友链页地址。",
+    "rule3": "请提供站点名称、网址和简短介绍。头像和截图选填，填写时请使用可公开访问的图片链接。",
+    "rule4": "站点迁移或信息有变，欢迎在本页留言更新。长期无法访问或跳转异常的链接会暂时下架，恢复后可联系我重新收录。"
   },
   "index": {
     "commentCount": "{n}条评论",
@@ -1090,9 +1063,12 @@
     "imageType": "图片动态",
     "linkType": "链接分享",
     "musicType": "音乐动态",
-    "recentOnly": "只显示最近{n}条动态",
     "title": "动态",
-    "videoType": "视频动态"
+    "videoType": "视频动态",
+    "all": "查看全部动态",
+    "reply": "回复",
+    "like": "点赞",
+    "unlike": "取消点赞"
   },
   "nav": {
     "themeMode": "当前为{current}模式，点击切换至{next}",
@@ -1146,7 +1122,8 @@
     "viewAllTags": "查看全部 {n} 个标签",
     "viewCategory": "查看分类 {name}，共 {n} 篇文章",
     "viewTag": "查看标签：{name}，共 {n} 篇文章",
-    "visitContact": "访问 {name}"
+    "visitContact": "访问 {name}",
+    "announcementCenter": "公告中心"
   },
   "notification": {
     "description": "查看您的所有通知，及时了解最新动态",
@@ -1243,7 +1220,8 @@
     "websiteLabel": "网站",
     "websitePlaceholder": "https://example.com（选填）",
     "wrongOldPassword": "原密码错误",
-    "wrongPassword": "密码错误，请重新输入"
+    "wrongPassword": "密码错误，请重新输入",
+    "linkProvider": "绑定 {provider}"
   },
   "search": {
     "notFound": "未找到相关文章",
@@ -1252,6 +1230,7 @@
   "seo": {
     "aboutDescription": "了解博主的个人信息、经历和故事",
     "aboutTitle": "关于",
+    "announcementsDescription": "按发布时间浏览本站公告与更新。",
     "archiveDescription": "浏览所有文章归档，共 {n} 篇文章，按时间顺序查看历史文章",
     "archiveListTitle": "归档 - {year}年{month}月",
     "archiveYearMonthDescription": "浏览 {year}年{month}月发布的所有文章，共 {n} 篇",

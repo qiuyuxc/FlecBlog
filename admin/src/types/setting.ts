@@ -87,6 +87,10 @@ export interface OAuthForm {
   'github.client_id': string;
   'github.client_secret': string;
   'github.redirect_url': string;
+  'gitee.enabled': string;
+  'gitee.client_id': string;
+  'gitee.client_secret': string;
+  'gitee.redirect_url': string;
   'google.enabled': string;
   'google.client_id': string;
   'google.client_secret': string;
@@ -104,6 +108,7 @@ export interface OAuthForm {
   'wechat.secret': string;
   'oidc.enabled': string;
   'oidc_provider.enabled': string;
+  'oidc.icon': string;
   'oidc.issuer_url': string;
   'oidc.client_id': string;
   'oidc.client_secret': string;

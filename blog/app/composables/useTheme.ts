@@ -1,5 +1,4 @@
-import type { ThemeMenuItem, ThemePageItem } from '../../types/theme';
-import { getThemeConfig } from './api/theme';
+import type { ThemeConfigResponse, ThemeMenuItem, ThemePageItem } from '../../types/theme';
 
 function hideStatsLinks(items: ThemeMenuItem[], links: Set<string>): ThemeMenuItem[] {
   const result: ThemeMenuItem[] = [];
@@ -23,7 +22,7 @@ function hideStatsLinks(items: ThemeMenuItem[], links: Set<string>): ThemeMenuIt
  * @returns getPage(path) - 按路径获取页面项
  */
 export function useTheme() {
-  const { data } = useAsyncData('theme-fetch', () => getThemeConfig(), { dedupe: 'defer' });
+  const { data } = useNuxtData<ThemeConfigResponse>('theme-fetch');
   const { basicConfig, showVisitStats } = useSysConfig();
 
   const allMenus = computed(() => data.value?.menus ?? {});

@@ -20,6 +20,7 @@
       v-model:page="queryParams.page"
       v-model:page-size="queryParams.page_size"
       :create-text="t('user.createUser')"
+      :show-create="!inTrash"
       @create="handleCreate"
       @refresh="fetchUsers"
       @filter="toggleFilter"
@@ -28,6 +29,10 @@
     >
       <!-- 快速筛选 -->
       <template #toolbar-before>
+        <el-button :disabled="loading" @click="toggleTrash">
+          <i :class="inTrash ? 'ri-arrow-left-line' : 'ri-delete-bin-line'" />
+          {{ inTrash ? t('user.pageTitle') : t('file.trash') }}
+        </el-button>
         <template v-if="!showFilter">
           <el-select
             v-model="quickFilters.role"
@@ -87,7 +92,10 @@
           <div style="display: flex; align-items: center; justify-content: center; gap: 8px">
             <span v-if="row.email">{{ row.email }}</span>
             <span v-else style="color: var(--el-text-color-secondary)">-</span>
-            <el-tag v-if="!row.is_enabled" type="danger" size="small">{{
+            <el-tag v-if="row.deleted_at && !row.email_reserved" type="info" size="small">{{
+              t('user.emailReleased')
+            }}</el-tag>
+            <el-tag v-else-if="!row.is_enabled" type="danger" size="small">{{
               t('user.disabled')
             }}</el-tag>
           </div>
@@ -126,6 +134,8 @@
             <template v-if="row.github_id">
               <i class="ri-github-fill"></i>
             </template>
+            <i v-if="row.gitee_id" class="ri-gitee-fill" title="Gitee" />
+            <i v-if="row.oidc_id" class="ri-door-open-fill" title="OIDC" />
 
             <template v-if="row.google_id">
               <i class="ri-google-fill"></i>
@@ -142,13 +152,17 @@
         </template>
       </el-table-column>
 
-      <el-table-column :label="t('user.lastLogin')" width="180" align="center">
+      <el-table-column
+        :label="inTrash ? t('file.deletedAt') : t('user.lastLogin')"
+        width="180"
+        align="center"
+      >
         <template #default="{ row }">
-          {{ formatDateTime(row.last_login) }}
+          {{ formatDateTime(inTrash ? row.deleted_at : row.last_login) }}
         </template>
       </el-table-column>
 
-      <el-table-column :label="t('user.actions')" width="180" align="center" fixed="right">
+      <el-table-column :label="t('user.actions')" width="235" align="center" fixed="right">
         <template #default="{ row }">
           <template v-if="!row.deleted_at && canOperateUser(row)">
             <el-button type="primary" link size="small" @click="handleEdit(row)">{{
@@ -157,6 +171,23 @@
             <el-button type="danger" link size="small" @click="handleDelete(row.id)">{{
               t('user.delete')
             }}</el-button>
+          </template>
+          <template v-else-if="row.deleted_at && canOperateUser(row)">
+            <el-button type="primary" link size="small" @click="handleRestore(row)">
+              {{ t('user.restore') }}
+            </el-button>
+            <el-button
+              v-if="row.email_reserved"
+              type="warning"
+              link
+              size="small"
+              @click="handleRelease(row)"
+            >
+              {{ t('user.releaseEmail') }}
+            </el-button>
+            <el-button type="danger" link size="small" @click="handlePurge(row)">
+              {{ t('user.purge') }}
+            </el-button>
           </template>
         </template>
       </el-table-column>
@@ -179,7 +210,7 @@ import { User } from '@element-plus/icons-vue';
 import CommonList from '@/components/common/CommonList.vue';
 import UserFilter from './components/UserFilter.vue';
 import type { User as UserType, UserListQuery } from '@/types/user';
-import { getUsers, deleteUser } from '@/api/user';
+import { getUsers, deleteUser, restoreUser, releaseUserEmail, purgeUser } from '@/api/user';
 import UserFormDialog from './components/UserFormDialog.vue';
 import { formatDateTime } from '@/utils/date';
 import { getCurrentUserRole } from '@/utils/auth';
@@ -189,7 +220,8 @@ const loading = ref(false);
 const userList = ref<UserType[]>([]);
 const total = ref(0);
 const showFilter = ref(false);
-const queryParams = ref<UserListQuery>({ page: 1, page_size: 20 });
+const queryParams = ref<UserListQuery>({ page: 1, page_size: 20, is_deleted: false });
+const inTrash = computed(() => queryParams.value.is_deleted === true);
 const currentRole = computed(() => getCurrentUserRole());
 
 // 快速筛选相关
@@ -206,7 +238,7 @@ const filterCount = computed(() => {
   if (queryParams.value.keyword) count++;
   if (queryParams.value.role) count++;
   if (queryParams.value.is_enabled !== undefined) count++;
-  if (queryParams.value.is_deleted !== undefined) count++;
+  if (inTrash.value) count++;
   if (queryParams.value.login_method) count++;
   if (queryParams.value.last_login_start && queryParams.value.last_login_end) count++;
   if (queryParams.value.start_time && queryParams.value.end_time) count++;
@@ -231,6 +263,16 @@ const syncQuickFiltersFromQueryParams = () => {
   quickFilters.is_enabled = queryParams.value.is_enabled;
 };
 
+function toggleTrash() {
+  queryParams.value = {
+    page: 1,
+    page_size: queryParams.value.page_size,
+    is_deleted: !inTrash.value,
+  };
+  syncQuickFiltersFromQueryParams();
+  fetchUsers();
+}
+
 /**
  * 处理快速筛选变化
  */
@@ -254,10 +296,7 @@ const canOperateUser = (user: UserType) =>
 const fetchUsers = async () => {
   loading.value = true;
   try {
-    const [result] = await Promise.all([
-      getUsers(queryParams.value),
-      new Promise(resolve => setTimeout(resolve, 300)),
-    ]);
+    const result = await getUsers(queryParams.value);
     userList.value = result.list;
     total.value = result.total;
   } catch {
@@ -278,6 +317,54 @@ const handleEdit = (user: UserType) => {
   dialogVisible.value = true;
 };
 
+async function handleRestore(row: UserType) {
+  try {
+    let email: string | undefined;
+    if (!row.email_reserved) {
+      const result = await ElMessageBox.prompt(t('user.restoreEmail'), t('user.restore'), {
+        inputValue: row.email,
+        inputType: 'email',
+        inputValidator: value => !!value.trim() || t('error.invalidEmail'),
+      });
+      email = result.value.trim();
+    }
+    await restoreUser(row.id, email);
+    ElMessage.success(t(row.is_enabled ? 'user.restored' : 'user.restoredDisabled'));
+    if (inTrash.value && userList.value.length === 1 && queryParams.value.page > 1)
+      queryParams.value.page--;
+    await fetchUsers();
+  } catch (error) {
+    if (error instanceof Error) ElMessage.error(error.message);
+  }
+}
+
+async function handleRelease(row: UserType) {
+  try {
+    await ElMessageBox.confirm(
+      t('user.releaseConfirm', { email: row.email }),
+      t('user.releaseEmail'),
+      { type: 'warning' }
+    );
+    await releaseUserEmail(row.id);
+    await fetchUsers();
+  } catch (error) {
+    if (error instanceof Error) ElMessage.error(error.message);
+  }
+}
+
+async function handlePurge(row: UserType) {
+  try {
+    await ElMessageBox.confirm(t('user.purgeConfirm', { name: row.nickname }), t('user.purge'), {
+      type: 'warning',
+    });
+    await purgeUser(row.id);
+    if (userList.value.length === 1 && queryParams.value.page > 1) queryParams.value.page--;
+    await fetchUsers();
+  } catch (error) {
+    if (error instanceof Error) ElMessage.error(error.message);
+  }
+}
+
 const handleDelete = async (id: number) => {
   const target = userList.value.find(user => user.id === id);
   if (target && !canOperateUser(target)) return;
@@ -287,6 +374,7 @@ const handleDelete = async (id: number) => {
       type: 'warning',
     });
     await deleteUser(id);
+    if (userList.value.length === 1 && queryParams.value.page > 1) queryParams.value.page--;
     fetchUsers();
   } catch (error) {
     if (error !== 'cancel' && error instanceof Error) ElMessage.error(error.message);

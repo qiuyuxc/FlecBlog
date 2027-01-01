@@ -10,8 +10,11 @@ export interface User {
   is_enabled: boolean; // 是否启用
   last_login: string;
   deleted_at?: string;
+  email_reserved?: boolean;
   has_password: boolean; // 是否设置了密码
   github_id: string; // GitHub ID
+  gitee_id: string;
+  oidc_id: string;
   google_id: string; // Google ID
   qq_id: string; // QQ ID
   microsoft_id: string; // Microsoft ID

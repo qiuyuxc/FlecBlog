@@ -155,7 +155,8 @@
     "wechatLoginFailed": "WeChat ログインに失敗しました",
     "wechatNotConfigured": "WeChat ミニプログラムが設定されていません",
     "wechatSceneExpired": "確認に失敗しました。シーンの有効期限が切れている可能性があります",
-    "wechatVerifyFailed": "WeChat の本人確認に失敗しました"
+    "wechatVerifyFailed": "WeChat の本人確認に失敗しました",
+    "oauthAlreadyBound": "この認証情報は別のアカウントに連携されています。先に連携を解除してください。"
   },
   "common": {
     "create": "新規作成",
@@ -207,7 +208,8 @@
     "visits": "アクセスログ",
     "systems": "システム情報",
     "theme": "テーマ設定",
-    "settings": "システム設定"
+    "settings": "システム設定",
+    "announcements": "お知らせ管理"
   },
   "login": {
     "title": "管理システム",
@@ -391,7 +393,7 @@
     "fetchFailed": "コメント一覧の取得に失敗しました",
     "statusUpdateFailed": "状態の変更に失敗しました",
     "pinFailed": "固定操作に失敗しました",
-    "deleteConfirm": "このコメントを削除しますか？",
+    "deleteConfirm": "このコメントを完全に削除しますか？他の返信は残ります。",
     "tipTitle": "ヒント",
     "replyContentRequired": "返信内容を入力してください",
     "commentInvalid": "コメント情報が正しくありません",
@@ -408,7 +410,10 @@
     "rangeSeparator": "～",
     "startDate": "開始日",
     "endDate": "終了日",
-    "replyTo": "返信"
+    "replyTo": "返信",
+    "targetMoment": "近況",
+    "restore": "復元",
+    "purge": "完全削除"
   },
   "file": {
     "trash": "ゴミ箱",
@@ -614,7 +619,7 @@
     "edit": "編集",
     "delete": "削除",
     "fetchFailed": "ユーザー一覧の取得に失敗しました",
-    "deleteConfirm": "このユーザーを削除しますか？",
+    "deleteConfirm": "このユーザーをゴミ箱に移しますか？アカウントとコメントは非表示になります。メールアドレスは解放または完全削除するまで保持されます。",
     "deleteTitle": "確認",
     "filterTitle": "絞り込み条件",
     "keyword": "キーワード",
@@ -630,7 +635,16 @@
     "selectRole": "役割を選択",
     "selectLoginMethod": "ログイン方法を選択",
     "loginPassword": "パスワードログイン",
-    "lastLoginTime": "最終ログイン日時"
+    "lastLoginTime": "最終ログイン日時",
+    "restore": "復元",
+    "restored": "ユーザーを復元しました",
+    "releaseEmail": "メールを解放",
+    "emailReleased": "解放済み",
+    "releaseConfirm": "{email} を別のアカウントで使えるようにしますか？復元には空いているアドレスが必要です。",
+    "restoreEmail": "利用可能なメールアドレスを入力してください。旧バージョンで消去されたパスワードは復元後に再設定してください。",
+    "purge": "完全削除",
+    "purgeConfirm": "「{name}」のアカウントと本人のコメントをすべて削除しますか？この操作は取り消せません。",
+    "restoredDisabled": "ユーザーを復元しました。ログインを許可するにはユーザー一覧でアカウントを有効にしてください。"
   },
   "visit": {
     "pageTitle": "アクセスログ",
@@ -1254,7 +1268,11 @@
       "wechatAppIdPlaceholder": "WeChat ミニプログラム AppID",
       "wechatAppSecretPlaceholder": "WeChat ミニプログラム AppSecret",
       "divOidc": "OIDC ログイン",
-      "enableOidc": "OIDC を有効化"
+      "enableOidc": "OIDC を有効化",
+      "divGitee": "Gitee ログイン",
+      "enableGitee": "Gitee を有効にする",
+      "icon": "プロバイダーのロゴ",
+      "iconUrl": "画像をアップロードするか URL を入力"
     },
     "upload": {
       "divBasic": "基本設定",
@@ -1490,5 +1508,13 @@
     "selectImageFile": "画像ファイルを選択してください",
     "uploading": "アップロード中...",
     "uploadFailed": "アップロードに失敗しました"
+  },
+  "announcement": {
+    "create": "お知らせを追加",
+    "edit": "お知らせを編集",
+    "hint": "改行、リンク、太字などの簡単な HTML が使えます。",
+    "publish": "公開",
+    "publishedAt": "公開日時",
+    "deleteConfirm": "このお知らせを完全に削除しますか？"
   }
 }

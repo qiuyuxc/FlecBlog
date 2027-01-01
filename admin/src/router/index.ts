@@ -75,6 +75,12 @@ const routes: RouteRecordRaw[] = [
         meta: { requiresAuth: true, title: 'nav.moments', keepAlive: true },
       },
       {
+        path: 'announcements',
+        name: 'Announcements',
+        component: () => import('@/views/announcement/AnnouncementList.vue'),
+        meta: { requiresAuth: true, title: 'nav.announcements', keepAlive: true },
+      },
+      {
         path: 'theme',
         name: 'ThemeConfig',
         component: () => import('@/views/theme/ThemeConfig.vue'),

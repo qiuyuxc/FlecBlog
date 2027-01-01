@@ -2,14 +2,16 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"flec_blog/internal/model"
-	"flec_blog/pkg/random"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
+
+var ErrLastSuperAdmin = errors.New("必须保留至少一个超级管理员")
 
 // UserRepository 用户仓储
 type UserRepository struct {
@@ -50,7 +52,7 @@ func (r *UserRepository) Register(ctx context.Context, user *model.User, verific
 		} else {
 			result = tx.Model(user).Where("role = ? AND is_enabled AND email = ?", model.RoleGuest, user.Email).
 				Select("email_verified", "password", "has_password", "nickname", "website", "role", "last_login",
-					"github_id", "google_id", "qq_id", "microsoft_id", "oidc_id", "wechat_open_id").Updates(user)
+					"github_id", "gitee_id", "google_id", "qq_id", "microsoft_id", "oidc_id", "wechat_open_id").Updates(user)
 		}
 		if result.Error == nil && result.RowsAffected == 0 {
 			return gorm.ErrDuplicatedKey
@@ -69,37 +71,112 @@ func (r *UserRepository) Get(id uint) (*model.User, error) {
 	return &user, nil
 }
 
-// Update 更新用户信息
+// Update 只更新有效账号，避免并发删除时 Save 回退到插入或覆盖令牌版本。
 func (r *UserRepository) Update(user *model.User) error {
-	return r.db.Save(user).Error
+	result := r.db.Model(user).Where("token_version = ?", user.TokenVersion).
+		Select("*").Omit("id", "created_at", "deleted_at", "token_version", "email_reserved").Updates(user)
+	if result.Error == nil && result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return result.Error
 }
 
-// Delete 软删除用户
-func (r *UserRepository) Delete(id uint) error {
+// Trash 管理员删除保留原有登录方式和启用状态，注销和合并账号则主动释放邮箱。
+func (r *UserRepository) Trash(user *model.User, recoverable bool) error {
 	return r.db.Transaction(func(tx *gorm.DB) error {
-		// 获取用户信息
-		var user model.User
-		if err := tx.First(&user, id).Error; err != nil {
+		if user.Role == model.RoleSuperAdmin {
+			// 固定顺序加锁，避免两位管理员同时删除对方后无人管理站点。
+			var ids []uint
+			if err := tx.Model(&model.User{}).Clauses(clause.Locking{Strength: "UPDATE"}).
+				Where("role = ?", model.RoleSuperAdmin).Order("id").Pluck("id", &ids).Error; err != nil {
+				return err
+			}
+			if len(ids) <= 1 {
+				return ErrLastSuperAdmin
+			}
+		}
+		updates := map[string]any{
+			"deleted_at":     time.Now(),
+			"token_version":  gorm.Expr("token_version + 1"),
+			"email_reserved": recoverable,
+		}
+		if !recoverable {
+			updates["email"], updates["email_verified"] = "", false
+			updates["password"], updates["has_password"] = "", false
+			updates["is_enabled"], updates["avatar"] = false, ""
+		}
+		result := tx.Model(&model.User{}).
+			Where("id = ? AND role = ? AND email = ? AND token_version = ?", user.ID, user.Role, user.Email, user.TokenVersion).
+			Updates(updates)
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected == 0 {
+			return gorm.ErrRecordNotFound
+		}
+		if err := tx.Exec("DELETE FROM oidc_grants WHERE user_id = ?", user.ID).Error; err != nil {
 			return err
 		}
-
-		// 生成短随机后缀
-		suffix := random.Code(4)
-
-		// 更新邮箱，避免唯一索引冲突
-		user.Email = user.Email + "_" + suffix
-		user.Avatar = ""
-		user.IsEnabled = false
-		user.Password = ""
-
-		// 保存更新
-		if err := tx.Save(&user).Error; err != nil {
-			return err
-		}
-
-		// 软删除
-		return tx.Delete(&model.User{}, id).Error
+		return tx.Where("email = ?", user.Email).Delete(&model.Verification{}).Error
 	})
+}
+
+// Merge 先释放副账号的第三方标识，再更新主账号，两步必须同时成功。
+func (r *UserRepository) Merge(primary, secondary *model.User) error {
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		repo := NewUserRepository(tx)
+		if err := repo.Trash(secondary, false); err != nil {
+			return err
+		}
+		return repo.Update(primary)
+	})
+}
+
+// WithDeletedUser 在持有行锁的事务中校验角色和删除状态，防止恢复、释放和彻底删除交错执行。
+func (r *UserRepository) WithDeletedUser(id uint, action func(*UserRepository, *model.User) error) error {
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		var user model.User
+		err := tx.Unscoped().Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("deleted_at IS NOT NULL").First(&user, id).Error
+		if err != nil {
+			return err
+		}
+		return action(NewUserRepository(tx), &user)
+	})
+}
+
+func (r *UserRepository) ReleaseEmail(user *model.User) error {
+	return r.db.Unscoped().Model(user).Where("deleted_at IS NOT NULL").Updates(map[string]any{
+		"email": "", "email_verified": false, "email_reserved": false,
+	}).Error
+}
+
+func (r *UserRepository) Restore(user *model.User, email string) error {
+	return r.db.Unscoped().Model(user).Where("deleted_at IS NOT NULL").Updates(map[string]any{
+		"deleted_at": nil, "email": email, "email_reserved": false,
+		"email_verified": user.EmailVerified && user.Email == email,
+		"token_version":  gorm.Expr("token_version + 1"),
+	}).Error
+}
+
+// Purge 只移除该账号的评论，保留其他用户发表的回复。
+func (r *UserRepository) Purge(user *model.User) ([]string, error) {
+	var contents []string
+	own := r.db.Unscoped().Model(&model.Comment{}).Where("user_id = ?", user.ID)
+	if err := own.Pluck("content", &contents).Error; err != nil {
+		return nil, err
+	}
+	ids := r.db.Unscoped().Model(&model.Comment{}).Select("id").Where("user_id = ?", user.ID)
+	if err := detachReplies(r.db, ids); err != nil {
+		return nil, err
+	}
+	if err := r.db.Unscoped().Model(&model.Comment{}).Where("reply_to = ?", user.ID).UpdateColumn("reply_to", nil).Error; err != nil {
+		return nil, err
+	}
+	if err := r.db.Where("user_id = ?", user.ID).Delete(&model.TokenBlacklist{}).Error; err != nil {
+		return nil, err
+	}
+	return contents, r.db.Unscoped().Where("deleted_at IS NOT NULL").Delete(user).Error
 }
 
 // ============ 查询方法 ============
@@ -117,7 +194,7 @@ func (r *UserRepository) GetByEmail(email string) (*model.User, error) {
 // ExistsByEmail 检查邮箱是否存在
 func (r *UserRepository) ExistsByEmail(email string) bool {
 	var count int64
-	r.db.Model(&model.User{}).Where("email = ?", email).Count(&count)
+	r.db.Unscoped().Model(&model.User{}).Where("email = ? AND (deleted_at IS NULL OR email_reserved)", email).Count(&count)
 	return count > 0
 }
 
@@ -175,16 +252,8 @@ func (r *UserRepository) List(
 		switch loginMethod {
 		case "password":
 			query = query.Where("has_password = ?", true)
-		case "github":
-			query = query.Where("github_id IS NOT NULL AND github_id != ''")
-		case "google":
-			query = query.Where("google_id IS NOT NULL AND google_id != ''")
-		case "qq":
-			query = query.Where("qq_id IS NOT NULL AND qq_id != ''")
-		case "microsoft":
-			query = query.Where("microsoft_id IS NOT NULL AND microsoft_id != ''")
-		case "oidc":
-			query = query.Where("oidc_id IS NOT NULL AND oidc_id != ''")
+		case "github", "gitee", "google", "qq", "microsoft", "oidc":
+			query = query.Where(oauthColumns[loginMethod] + " <> ''")
 		}
 	}
 
@@ -201,9 +270,13 @@ func (r *UserRepository) List(
 	}
 
 	// 获取列表
+	order := "created_at DESC, id DESC"
+	if isDeleted != nil && *isDeleted {
+		order = "deleted_at DESC, id DESC"
+	}
 	err = query.
-		Select("id, email, nickname, avatar, badge, website, is_enabled, role, last_login, created_at, updated_at, deleted_at, has_password, github_id, google_id, qq_id, microsoft_id, oidc_id").
-		Order("created_at DESC").
+		Select("id, email, nickname, avatar, badge, website, is_enabled, role, last_login, created_at, updated_at, deleted_at, email_reserved, has_password, github_id, gitee_id, google_id, qq_id, microsoft_id, oidc_id").
+		Order(order).
 		Offset(offset).Limit(limit).Find(&users).Error
 	if err != nil {
 		return nil, 0, err
@@ -215,7 +288,7 @@ func (r *UserRepository) List(
 // ExistsByAvatar 检查是否有用户头像引用该文件
 func (r *UserRepository) ExistsByAvatar(url string) (bool, error) {
 	var count int64
-	err := r.db.Model(&model.User{}).Where("strpos(avatar, ?) > 0", url).Count(&count).Error
+	err := r.db.Unscoped().Model(&model.User{}).Where("strpos(avatar, ?) > 0", url).Count(&count).Error
 	return count > 0, err
 }
 
@@ -280,75 +353,32 @@ func (r *UserRepository) IncrementTokenVersion(userID uint) error {
 
 // ============ OAuth 相关 ============
 
-// GetByOAuthID 通过 OAuth ID 获取用户
-func (r *UserRepository) GetByOAuthID(provider, providerID string) (*model.User, error) {
-	var user model.User
-	var query string
+// 只有白名单中的提供商可以映射到数据库列。
+var oauthColumns = map[string]string{
+	"github": "github_id", "gitee": "gitee_id", "google": "google_id", "qq": "qq_id",
+	"microsoft": "microsoft_id", "oidc": "oidc_id", "wechat": "wechat_open_id",
+}
 
-	// 根据提供商选择查询字段
-	switch provider {
-	case "github":
-		query = "github_id = ?"
-	case "google":
-		query = "google_id = ?"
-	case "qq":
-		query = "qq_id = ?"
-	case "microsoft":
-		query = "microsoft_id = ?"
-	case "oidc":
-		query = "oidc_id = ?"
-	case "wechat":
-		query = "wechat_open_id = ?"
-	default:
+func (r *UserRepository) GetByOAuthID(provider, providerID string) (*model.User, error) {
+	column, ok := oauthColumns[provider]
+	if !ok || providerID == "" {
 		return nil, gorm.ErrRecordNotFound
 	}
-
-	// 执行查询
-	err := r.db.Where(query, providerID).First(&user).Error
-	if err != nil {
+	var user model.User
+	if err := r.db.Where(column+" = ?", providerID).First(&user).Error; err != nil {
 		return nil, err
 	}
 	return &user, nil
 }
 
-// UpdateOAuthBinding 更新 OAuth 绑定
 func (r *UserRepository) UpdateOAuthBinding(userID uint, provider, providerID string) error {
-	// 根据提供商选择更新字段
-	switch provider {
-	case "github":
-		return r.db.Model(&model.User{}).Where("id = ?", userID).Update("github_id", providerID).Error
-	case "google":
-		return r.db.Model(&model.User{}).Where("id = ?", userID).Update("google_id", providerID).Error
-	case "qq":
-		return r.db.Model(&model.User{}).Where("id = ?", userID).Update("qq_id", providerID).Error
-	case "microsoft":
-		return r.db.Model(&model.User{}).Where("id = ?", userID).Update("microsoft_id", providerID).Error
-	case "oidc":
-		return r.db.Model(&model.User{}).Where("id = ?", userID).Update("oidc_id", providerID).Error
-	case "wechat":
-		return r.db.Model(&model.User{}).Where("id = ?", userID).Update("wechat_open_id", providerID).Error
-	default:
+	column, ok := oauthColumns[provider]
+	if !ok {
 		return gorm.ErrInvalidData
 	}
+	return r.db.Model(&model.User{}).Where("id = ?", userID).Update(column, providerID).Error
 }
 
-// ClearOAuthBinding 清除 OAuth 绑定
 func (r *UserRepository) ClearOAuthBinding(userID uint, provider string) error {
-	// 根据提供商选择清除字段
-	switch provider {
-	case "github":
-		return r.db.Model(&model.User{}).Where("id = ?", userID).Update("github_id", "").Error
-	case "google":
-		return r.db.Model(&model.User{}).Where("id = ?", userID).Update("google_id", "").Error
-	case "qq":
-		return r.db.Model(&model.User{}).Where("id = ?", userID).Update("qq_id", "").Error
-	case "microsoft":
-		return r.db.Model(&model.User{}).Where("id = ?", userID).Update("microsoft_id", "").Error
-	case "oidc":
-		return r.db.Model(&model.User{}).Where("id = ?", userID).Update("oidc_id", "").Error
-	case "wechat":
-		return r.db.Model(&model.User{}).Where("id = ?", userID).Update("wechat_open_id", "").Error
-	default:
-		return gorm.ErrInvalidData
-	}
+	return r.UpdateOAuthBinding(userID, provider, "")
 }

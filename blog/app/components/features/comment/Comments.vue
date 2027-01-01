@@ -3,27 +3,26 @@ import type { CommentTargetType } from '~~/types';
 
 // 组件属性
 const props = defineProps<{
-  targetType: CommentTargetType; // 目标类型 (article/page)
-  targetKey: string | number; // 目标键值 (文章slug或页面key)
+  targetType: CommentTargetType;
+  targetKey: string | number;
 }>();
 
 // 使用评论 store
-const { comments, fetchComments, addComment, removeComment, resetComments, flattenComments } =
-  useComments();
+const {
+  comments,
+  loaded,
+  fetchComments,
+  addComment,
+  removeComment,
+  resetComments,
+  flattenComments,
+} = useComments();
 
-// 加载表情映射
+// 先显示文字，表情映射到达后自动更新。
 const { basicConfig } = useSysConfig();
-const emojiMapLoaded = ref(false);
-
-const initEmojiMap = async () => {
-  const emojisUrl = basicConfig.value.emojis;
-  if (emojisUrl) {
-    await loadEmojiMap(emojisUrl);
-  }
-  emojiMapLoaded.value = true;
-};
-
-onMounted(initEmojiMap);
+onMounted(() => {
+  if (basicConfig.value.emojis) void loadEmojiMap(basicConfig.value.emojis);
+});
 
 // 全局登录弹窗
 const { open: openLogin } = useLoginModal();
@@ -56,7 +55,7 @@ watch(
   () => [props.targetType, props.targetKey],
   ([type, key]) => {
     // 只在 targetKey 有效时才加载评论，避免传递 undefined
-    if (key) {
+    if (import.meta.client && key) {
       fetchComments(type as CommentTargetType, key as string | number);
     }
   },
@@ -93,11 +92,7 @@ const hasComments = computed(() => comments.value.length > 0);
 const flatComments = computed(() => flattenComments(comments.value));
 
 // 计算所有评论总数（包括回复）
-const totalCommentsCount = computed(() => {
-  const count = (list: typeof comments.value): number =>
-    list.reduce((total, c) => total + 1 + (c.replies?.length ? count(c.replies) : 0), 0);
-  return count(comments.value);
-});
+const totalCommentsCount = computed(() => flatComments.value.length);
 
 // 处理评论提交（顶层评论）
 const handleAddComment = async (
@@ -192,10 +187,10 @@ provideCommentContext({
     </ClientOnly>
 
     <!-- 评论列表 -->
-    <FeaturesCommentList v-if="emojiMapLoaded && hasComments" :comments="flatComments" />
+    <FeaturesCommentList v-if="hasComments" :comments="flatComments" />
 
     <!-- 无评论状态 -->
-    <FeaturesCommentEmpty v-else-if="emojiMapLoaded && !hasComments" />
+    <FeaturesCommentEmpty v-else-if="loaded" />
   </div>
 </template>
 

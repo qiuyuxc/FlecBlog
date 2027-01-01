@@ -33,8 +33,8 @@ func NewCommentController(commentService *service.CommentService) *CommentContro
 //	@Tags			评论
 //	@Accept			json
 //	@Produce		json
-//	@Param			target_type	query		string	true	"目标类型(article/page)"
-//	@Param			target_key	query		string	true	"目标标识(文章slug或页面key)"
+//	@Param			target_type	query		string	true	"目标类型(article/page/moment)"
+//	@Param			target_key	query		string	true	"目标标识(文章ID、动态ID或页面key)"
 //	@Param			page		query		int		false	"页码"
 //	@Param			page_size	query		int		false	"每页数量（不传则返回全部）"
 //	@Success		200			{object}	response.Response{data=response.PageResult}
@@ -318,6 +318,19 @@ func (c *CommentController) Delete(ctx *gin.Context) {
 		return
 	}
 
+	response.Success(ctx, nil)
+}
+
+func (c *CommentController) Restore(ctx *gin.Context) {
+	id, err := strconv.ParseUint(ctx.Param("id"), 10, 32)
+	if err != nil || id == 0 {
+		response.Error(ctx, errcode.InvalidID)
+		return
+	}
+	if err := c.commentService.Restore(ctx.Request.Context(), uint(id)); err != nil {
+		response.Error(ctx, err)
+		return
+	}
 	response.Success(ctx, nil)
 }
 

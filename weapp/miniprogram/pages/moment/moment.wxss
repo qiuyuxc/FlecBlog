@@ -226,24 +226,11 @@
   border-radius: 6rpx;
 }
 
-/* 加载更多 */
-.loading-more {
+.moment-pagination {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 16rpx;
-  padding: 32rpx 0;
-}
-
-.loading-text {
+  justify-content: space-between;
+  padding: 8rpx 12rpx 32rpx;
   font-size: 26rpx;
-  color: #999;
-}
-
-/* 没有更多 */
-.no-more {
-  text-align: center;
-  padding: 32rpx 0;
-  font-size: 26rpx;
-  color: #999;
+  color: #666;
 }

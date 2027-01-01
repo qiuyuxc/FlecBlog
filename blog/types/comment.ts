@@ -3,7 +3,7 @@ import type { UserRole } from './user';
 /**
  * 评论目标类型
  */
-export type CommentTargetType = 'article' | 'page';
+export type CommentTargetType = 'article' | 'page' | 'moment';
 
 /**
  * 评论数据结构

@@ -15,7 +15,6 @@ import (
 	"flec_blog/internal/model"
 	"flec_blog/internal/repository"
 	"flec_blog/pkg/errcode"
-	"flec_blog/pkg/i18n"
 	"flec_blog/pkg/logsetup"
 	"flec_blog/pkg/utils"
 
@@ -58,7 +57,7 @@ func (s *CommentService) GetForWeb(ctx context.Context, id uint) (*dto.CommentRe
 		return nil, err
 	}
 
-	return s.toCommentResponse(comment), nil
+	return toCommentResponse(comment), nil
 }
 
 // ============ 前台服务 ============
@@ -77,7 +76,7 @@ func (s *CommentService) GetByTarget(ctx context.Context, targetType, targetKey 
 	}
 
 	if len(topComments) == 0 {
-		return []dto.CommentResponse{}, 0, nil
+		return []dto.CommentResponse{}, total, nil
 	}
 
 	// 收集顶级评论ID
@@ -92,42 +91,19 @@ func (s *CommentService) GetByTarget(ctx context.Context, targetType, targetKey 
 		return nil, 0, err
 	}
 
-	// 构建回复映射表
-	repliesMap := make(map[uint][]dto.CommentResponse)
-	for _, reply := range replies {
+	result := make([]dto.CommentResponse, len(topComments))
+	byID := make(map[uint]*dto.CommentResponse, len(topComments))
+	for i := range topComments {
+		result[i] = *toCommentResponse(&topComments[i])
+		byID[result[i].ID] = &result[i]
+	}
+	for i := range replies {
+		reply := &replies[i]
 		if reply.RootID != nil {
-			replyDTO := s.toCommentResponse(&reply)
-			replyDTO.Replies = []dto.CommentResponse{}
-			repliesMap[*reply.RootID] = append(repliesMap[*reply.RootID], *replyDTO)
+			root := byID[*reply.RootID]
+			root.Replies = append(root.Replies, *toCommentResponse(reply))
 		}
 	}
-
-	// 构建扁平化结构，将正常评论和已删除/隐藏评论分开
-	var normalComments []dto.CommentResponse
-	var hiddenComments []dto.CommentResponse
-
-	for _, comment := range topComments {
-		commentResp := s.toCommentResponse(&comment)
-
-		// 添加回复列表
-		if replies, ok := repliesMap[comment.ID]; ok {
-			commentResp.Replies = replies
-		} else {
-			commentResp.Replies = []dto.CommentResponse{}
-		}
-
-		// 区分正常评论和已删除/隐藏评论
-		if comment.DeletedAt.Valid || comment.Status == 0 {
-			hiddenComments = append(hiddenComments, *commentResp)
-		} else {
-			normalComments = append(normalComments, *commentResp)
-		}
-	}
-
-	// 正常评论在前，已删除/隐藏评论在后（排序到末尾）
-	//nolint:gocritic // 有意创建新切片，不修改原切片
-	result := append(normalComments, hiddenComments...)
-
 	return result, total, nil
 }
 
@@ -136,6 +112,20 @@ func (s *CommentService) Create(ctx context.Context, req *dto.CreateCommentReque
 	req.Email = strings.TrimSpace(req.Email)
 	if req.Email != "" && !utils.IsValidEmail(req.Email) {
 		return nil, errcode.InvalidEmail
+	}
+
+	if req.TargetType == "moment" {
+		id, err := strconv.ParseUint(req.TargetKey, 10, 63)
+		if err != nil || id == 0 || strconv.FormatUint(id, 10) != req.TargetKey {
+			return nil, errcode.MomentNotFound
+		}
+		published, err := s.repo.MomentPublished(ctx, uint(id))
+		if err != nil {
+			return nil, err
+		}
+		if !published {
+			return nil, errcode.MomentNotFound
+		}
 	}
 
 	// 如果 userID 为 0，说明是游客评论
@@ -210,7 +200,7 @@ func (s *CommentService) Update(ctx context.Context, id uint, req *dto.UpdateCom
 
 	s.updateImageStatus(oldContent, req.Content)
 
-	return s.toCommentResponse(comment), nil
+	return toCommentResponse(comment), nil
 }
 
 // DeleteForWeb 软删除评论
@@ -228,15 +218,8 @@ func (s *CommentService) DeleteForWeb(ctx context.Context, id uint, userID uint)
 		return errcode.CommentForbidden
 	}
 
-	// 只删除评论本身，子评论保留
-	if err := s.repo.DeleteForWeb(ctx, id); err != nil {
-		return err
-	}
-
-	// 释放被删除评论中的图片
-	s.markImagesAsUnused(comment.Content)
-
-	return nil
+	// 撤回期间保留附件，便于管理员恢复。
+	return s.repo.DeleteForWeb(ctx, id)
 }
 
 // ============ 后台管理服务 ============
@@ -274,6 +257,9 @@ func (s *CommentService) ToggleStatus(ctx context.Context, id uint) error {
 		return err
 	}
 
+	if comment.DeletedAt.Valid {
+		return errcode.CommentNotFound
+	}
 	// 切换状态
 	if comment.Status == 0 {
 		comment.Status = 1
@@ -296,29 +282,38 @@ func (s *CommentService) TogglePinned(ctx context.Context, id uint) error {
 	return nil
 }
 
-// Delete 硬删除评论
-func (s *CommentService) Delete(ctx context.Context, id uint) error {
-	if _, err := s.repo.Get(ctx, id); err != nil {
+// Restore 恢复撤回的评论，保留原审核状态。
+func (s *CommentService) Restore(ctx context.Context, id uint) error {
+	comment, err := s.repo.Get(ctx, id)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return errcode.CommentNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if err := s.repo.Restore(ctx, id); err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return errcode.CommentNotFound
 		}
 		return err
 	}
+	s.markImagesAsUsed(comment.Content)
+	return nil
+}
 
-	// 删除会级联移除子评论，先取出将被删除的内容用于释放图片
-	contents, err := s.repo.GetContentsByDeleteScope(ctx, id)
+// Delete 彻底删除一条评论。
+func (s *CommentService) Delete(ctx context.Context, id uint) error {
+	comment, err := s.repo.Get(ctx, id)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return errcode.CommentNotFound
+	}
 	if err != nil {
 		return err
 	}
-
 	if err := s.repo.Delete(ctx, id); err != nil {
 		return err
 	}
-
-	for _, content := range contents {
-		s.markImagesAsUnused(content)
-	}
-
+	s.markImagesAsUnused(comment.Content)
 	return nil
 }
 
@@ -407,132 +402,24 @@ func (s *CommentService) createComment(ctx context.Context, req *dto.CreateComme
 	return s.GetForWeb(ctx, comment.ID)
 }
 
-// toCommentResponse 转换为前台响应格式
-func (s *CommentService) toCommentResponse(comment *model.Comment) *dto.CommentResponse {
+func commentUser(user *model.User) dto.CommentUser {
+	return dto.CommentUser{
+		ID: user.ID, Nickname: user.Nickname, Avatar: user.Avatar, Badge: user.Badge,
+		EmailHash: utils.GetEmailHash(user.Email), Website: user.Website, Role: string(user.Role),
+	}
+}
+
+func toCommentResponse(comment *model.Comment) *dto.CommentResponse {
 	resp := &dto.CommentResponse{
-		ID:        comment.ID,
-		ParentID:  comment.ParentID,
-		IsPinned:  comment.IsPinned,
-		CreatedAt: utils.NewJSONTime(comment.CreatedAt),
-		Replies:   []dto.CommentResponse{},
+		ID: comment.ID, Content: comment.Content, ParentID: comment.ParentID,
+		IsPinned: comment.IsPinned, CreatedAt: utils.NewJSONTime(comment.CreatedAt),
+		Location: comment.Location, Browser: comment.Browser, OS: comment.OS,
+		User: commentUser(&comment.User), Replies: []dto.CommentResponse{},
 	}
-
-	// 处理已删除评论
-	if comment.DeletedAt.Valid {
-		resp.IsDeleted = true
-		resp.Content = i18n.Text("comment.deletedPlaceholder")
-		resp.User.ID = comment.User.ID
-		resp.User.Nickname = i18n.Text("common.anonymous")
-		resp.User.Avatar = ""
-
-		if comment.ReplyUser != nil {
-			resp.ReplyUser = &struct {
-				ID        uint   `json:"id"`
-				Nickname  string `json:"nickname"`
-				Avatar    string `json:"avatar"`
-				Badge     string `json:"badge"`
-				EmailHash string `json:"email_hash"`
-				Website   string `json:"website"`
-				Role      string `json:"role"`
-			}{
-				ID:        comment.ReplyUser.ID,
-				Nickname:  i18n.Text("common.anonymous"),
-				Avatar:    "",
-				Badge:     "",
-				EmailHash: "",
-				Website:   "",
-				Role:      "guest",
-			}
-		}
-		return resp
-	}
-
-	// 处理隐藏评论
-	if comment.Status == 0 {
-		resp.Content = i18n.Text("comment.hiddenPlaceholder")
-		resp.User.ID = comment.User.ID
-		resp.User.Nickname = i18n.Text("common.anonymous")
-		resp.User.Avatar = ""
-		resp.User.EmailHash = ""
-		resp.User.Website = ""
-
-		if comment.ReplyUser != nil {
-			resp.ReplyUser = &struct {
-				ID        uint   `json:"id"`
-				Nickname  string `json:"nickname"`
-				Avatar    string `json:"avatar"`
-				Badge     string `json:"badge"`
-				EmailHash string `json:"email_hash"`
-				Website   string `json:"website"`
-				Role      string `json:"role"`
-			}{
-				ID:        comment.ReplyUser.ID,
-				Nickname:  i18n.Text("common.anonymous"),
-				Avatar:    "",
-				Badge:     "",
-				EmailHash: "",
-				Website:   "",
-				Role:      "guest",
-			}
-		}
-		return resp
-	}
-
-	// 正常显示评论
-	resp.Content = comment.Content
-	resp.Location = comment.Location
-	resp.Browser = comment.Browser
-	resp.OS = comment.OS
-
-	// 处理用户信息
-	resp.User.ID = comment.User.ID
-	if comment.User.DeletedAt.Valid {
-		resp.User.Nickname = i18n.Text("common.deletedUser")
-		resp.User.Avatar = ""
-		resp.User.Badge = ""
-		resp.User.EmailHash = ""
-		resp.User.Website = ""
-		resp.User.Role = "guest"
-	} else {
-		resp.User.Nickname = comment.User.Nickname
-		resp.User.Avatar = comment.User.Avatar
-		resp.User.Badge = comment.User.Badge
-		resp.User.EmailHash = utils.GetEmailHash(comment.User.Email)
-		resp.User.Website = comment.User.Website
-		resp.User.Role = string(comment.User.Role)
-	}
-
-	// 处理回复用户信息
 	if comment.ReplyUser != nil {
-		resp.ReplyUser = &struct {
-			ID        uint   `json:"id"`
-			Nickname  string `json:"nickname"`
-			Avatar    string `json:"avatar"`
-			Badge     string `json:"badge"`
-			EmailHash string `json:"email_hash"`
-			Website   string `json:"website"`
-			Role      string `json:"role"`
-		}{
-			ID: comment.ReplyUser.ID,
-		}
-
-		if comment.ReplyUser.DeletedAt.Valid {
-			resp.ReplyUser.Nickname = i18n.Text("common.deletedUser")
-			resp.ReplyUser.Avatar = ""
-			resp.ReplyUser.Badge = ""
-			resp.ReplyUser.EmailHash = ""
-			resp.ReplyUser.Website = ""
-			resp.ReplyUser.Role = "guest"
-		} else {
-			resp.ReplyUser.Nickname = comment.ReplyUser.Nickname
-			resp.ReplyUser.Avatar = comment.ReplyUser.Avatar
-			resp.ReplyUser.Badge = comment.ReplyUser.Badge
-			resp.ReplyUser.EmailHash = utils.GetEmailHash(comment.ReplyUser.Email)
-			resp.ReplyUser.Website = comment.ReplyUser.Website
-			resp.ReplyUser.Role = string(comment.ReplyUser.Role)
-		}
+		user := commentUser(comment.ReplyUser)
+		resp.ReplyUser = &user
 	}
-
 	return resp
 }
 
@@ -582,6 +469,8 @@ func (s *CommentService) getTargetTitle(targetType, targetKey string) string {
 		}
 		return article.Title
 
+	case "moment":
+		return "动态 #" + targetKey
 	case "page":
 		// 页面：从配置获取固定标题
 		if title, ok := pageTitle[targetKey]; ok {
@@ -613,6 +502,8 @@ func (s *CommentService) sendNotifications(comment *model.Comment, senderID uint
 			}
 		}
 		pageLink = fmt.Sprintf("/posts/%s#comment-%d", targetKeyForLink, comment.ID)
+	} else if comment.TargetType == "moment" {
+		pageLink = fmt.Sprintf("/moment?moment=%s#comment-%d", comment.TargetKey, comment.ID)
 	} else {
 		// 页面类型（友链、动态、留言等），直接使用页面路径
 		pageLink = fmt.Sprintf("/%s#comment-%d", comment.TargetKey, comment.ID)

@@ -31,6 +31,9 @@ func NewUserResponse(user *model.User) *UserResponse {
 	if user.GithubID != "" {
 		linkedOAuths = append(linkedOAuths, "github")
 	}
+	if user.GiteeID != "" {
+		linkedOAuths = append(linkedOAuths, "gitee")
+	}
 	if user.GoogleID != "" {
 		linkedOAuths = append(linkedOAuths, "google")
 	}
@@ -143,7 +146,7 @@ type ListUsersRequest struct {
 	Role           string `form:"role"`             // 角色筛选
 	IsEnabled      *bool  `form:"is_enabled"`       // 状态筛选
 	IsDeleted      *bool  `form:"is_deleted"`       // 是否已删除
-	LoginMethod    string `form:"login_method"`     // 登录方式筛选（password/github/google/qq/microsoft）
+	LoginMethod    string `form:"login_method"`     // 登录方式筛选（password/github/gitee/google/qq/microsoft/oidc）
 	LastLoginStart string `form:"last_login_start"` // 最后登录开始时间（格式：2006-01-02）
 	LastLoginEnd   string `form:"last_login_end"`   // 最后登录结束时间（格式：2006-01-02）
 	StartTime      string `form:"start_time"`       // 注册开始时间（格式：2006-01-02）
@@ -177,21 +180,23 @@ type AdminUpdateUserRequest struct {
 
 // UserListResponse 用户列表响应
 type UserListResponse struct {
-	ID          uint            `json:"id"`
-	Email       string          `json:"email"`
-	Nickname    string          `json:"nickname"`
-	Avatar      string          `json:"avatar"`
-	Badge       string          `json:"badge"`
-	Website     string          `json:"website"`
-	Role        model.UserRole  `json:"role"`
-	IsEnabled   bool            `json:"is_enabled"`
-	LastLogin   *utils.JSONTime `json:"last_login,omitempty"`
-	CreatedAt   utils.JSONTime  `json:"created_at"`
-	DeletedAt   *utils.JSONTime `json:"deleted_at,omitempty"`
-	HasPassword bool            `json:"has_password"` // 是否设置了密码
-	GithubID    string          `json:"github_id"`    // GitHub ID
-	GoogleID    string          `json:"google_id"`    // Google ID
-	QQID        string          `json:"qq_id"`        // QQ OpenID
-	MicrosoftID string          `json:"microsoft_id"` // Microsoft ID
-	OidcID      string          `json:"oidc_id"`      // 通用 OIDC 用户ID
+	ID            uint            `json:"id"`
+	Email         string          `json:"email"`
+	Nickname      string          `json:"nickname"`
+	Avatar        string          `json:"avatar"`
+	Badge         string          `json:"badge"`
+	Website       string          `json:"website"`
+	Role          model.UserRole  `json:"role"`
+	IsEnabled     bool            `json:"is_enabled"`
+	LastLogin     *utils.JSONTime `json:"last_login,omitempty"`
+	CreatedAt     utils.JSONTime  `json:"created_at"`
+	DeletedAt     *utils.JSONTime `json:"deleted_at,omitempty"`
+	EmailReserved bool            `json:"email_reserved"`
+	HasPassword   bool            `json:"has_password"` // 是否设置了密码
+	GithubID      string          `json:"github_id"`    // GitHub ID
+	GiteeID       string          `json:"gitee_id"`     // Gitee ID
+	GoogleID      string          `json:"google_id"`    // Google ID
+	QQID          string          `json:"qq_id"`        // QQ OpenID
+	MicrosoftID   string          `json:"microsoft_id"` // Microsoft ID
+	OidcID        string          `json:"oidc_id"`      // 通用 OIDC 用户ID
 }

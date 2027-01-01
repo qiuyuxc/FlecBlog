@@ -1,11 +1,13 @@
 /**
  * 动态页面
- * 展示动态列表，支持下拉刷新和上拉加载更多
+ * 展示动态列表，支持下拉刷新和手动翻页
  */
 
 import type { MomentListItem } from '../../types';
 import { getMoments } from '../../api/moment';
 import { formatRelativeTime } from '../../utils/format';
+
+const pageSize = 12;
 
 interface MomentDisplay extends MomentListItem {
   formattedTime: string;
@@ -14,45 +16,39 @@ interface MomentDisplay extends MomentListItem {
 Page({
   data: {
     moments: [] as MomentDisplay[],
-    loading: true,
-    hasMore: true,
+    loading: false,
     page: 1,
+    totalPages: 0,
     error: '',
-    isEmpty: false,
   },
 
   onLoad() {
-    this.loadData(true);
+    this.loadPage(1);
   },
 
-  async loadData(reset = false) {
-    const { page, loading } = this.data;
-    if (!reset && loading) return;
-
-    const currentPage = reset ? 1 : page;
-    this.setData({
-      loading: !reset,
-      error: '',
-    });
+  async loadPage(page: number) {
+    if (this.data.loading) return;
+    this.setData({ loading: true, error: '' });
 
     try {
-      const result = await getMoments({ page: currentPage, page_size: 10 });
-      const { list, total } = result;
-
-      const items: MomentDisplay[] = list.map((item: MomentListItem) => ({
+      let result = await getMoments({ page, page_size: pageSize });
+      // 翻页前若最后几条动态已下架，回到仍有内容的页码。
+      if (page > 1 && !result.list.length) {
+        page = Math.max(1, Math.ceil(result.total / pageSize));
+        result = await getMoments({ page, page_size: pageSize });
+      }
+      const moments = result.list.map(item => ({
         ...item,
         formattedTime: formatRelativeTime(item.publish_time),
       }));
-
-      const newMoments = reset ? items : [...this.data.moments, ...items];
-      const hasMore = newMoments.length < total;
-
+      const pageChanged = page !== this.data.page;
       this.setData({
-        moments: newMoments,
-        page: currentPage + 1,
-        hasMore,
-        isEmpty: newMoments.length === 0,
+        moments,
+        page,
+        totalPages: Math.ceil(result.total / pageSize),
         loading: false,
+      }, () => {
+        if (pageChanged) wx.pageScrollTo({ scrollTop: 0, duration: 0 });
       });
     } catch (error) {
       const errorMsg = error instanceof Error ? '加载失败' : '请求失败';
@@ -61,20 +57,22 @@ Page({
     }
   },
 
-  onReachBottom() {
-    if (this.data.hasMore && !this.data.loading) {
-      this.loadData(false);
-    }
+  previousPage() {
+    if (this.data.page > 1) this.loadPage(this.data.page - 1);
+  },
+
+  nextPage() {
+    if (this.data.page < this.data.totalPages) this.loadPage(this.data.page + 1);
   },
 
   onPullDownRefresh() {
-    this.loadData(true).finally(() => {
+    this.loadPage(1).finally(() => {
       wx.stopPullDownRefresh();
     });
   },
 
   onRefresh() {
-    this.loadData(true);
+    this.loadPage(1);
   },
 
   onImageTap(e: any) {

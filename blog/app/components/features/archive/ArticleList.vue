@@ -68,7 +68,7 @@ const groupedArticles = computed(() => {
         <div class="article-sort-item year">{{ group.year }}</div>
         <div v-for="article in group.articles" :key="article.id" class="article-sort-item">
           <NuxtLink v-if="article.cover" :to="article.url" class="article-sort-item-img">
-            <NuxtImg :src="article.cover" :alt="article.title" loading="lazy" />
+            <NuxtImg :src="article.cover" :alt="article.title" loading="lazy" decoding="async" />
           </NuxtLink>
           <div class="article-sort-item-info">
             <div class="article-sort-item-time">
@@ -87,7 +87,7 @@ const groupedArticles = computed(() => {
     <template v-else>
       <div v-for="article in articles" :key="article.id" class="article-sort-item">
         <NuxtLink v-if="article.cover" :to="article.url" class="article-sort-item-img">
-          <NuxtImg :src="article.cover" :alt="article.title" loading="lazy" />
+          <NuxtImg :src="article.cover" :alt="article.title" loading="lazy" decoding="async" />
         </NuxtLink>
         <div class="article-sort-item-info">
           <div class="article-sort-item-time">

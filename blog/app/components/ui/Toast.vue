@@ -11,7 +11,7 @@ const ICONS: Record<ToastType, string> = {
 </script>
 
 <template>
-  <Teleport to="body">
+  <Teleport to="#teleports">
     <TransitionGroup name="toast" tag="div" class="toast" appear>
       <div
         v-for="toast in toasts"

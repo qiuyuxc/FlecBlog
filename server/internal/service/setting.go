@@ -98,6 +98,10 @@ const (
 	KeyOAuthGithubClientID        = "github.client_id"
 	KeyOAuthGithubClientSecret    = "github.client_secret" // #nosec G101 - 配置键名
 	KeyOAuthGithubRedirectURL     = "github.redirect_url"
+	KeyOAuthGiteeEnabled          = "gitee.enabled"
+	KeyOAuthGiteeClientID         = "gitee.client_id"
+	KeyOAuthGiteeClientSecret     = "gitee.client_secret"
+	KeyOAuthGiteeRedirectURL      = "gitee.redirect_url"
 	KeyOAuthGoogleEnabled         = "google.enabled"
 	KeyOAuthGoogleClientID        = "google.client_id"
 	KeyOAuthGoogleClientSecret    = "google.client_secret" // #nosec G101 - 配置键名
@@ -111,6 +115,7 @@ const (
 	KeyOAuthMicrosoftClientSecret = "microsoft.client_secret"
 	KeyOAuthMicrosoftRedirectURL  = "microsoft.redirect_url"
 	KeyOAuthOIDCEnabled           = "oidc.enabled"
+	KeyOAuthOIDCIcon              = "oidc.icon"
 	KeyOAuthOIDCIssuerURL         = "oidc.issuer_url"
 	KeyOAuthOIDCClientID          = "oidc.client_id"
 	KeyOAuthOIDCClientSecret      = "oidc.client_secret"
@@ -268,7 +273,7 @@ func (s *SettingService) UpdateGroup(group string, updates map[string]string) er
 		return s.repo.UpdateGroup(group, updates)
 	}
 	var oldSettings map[string]string
-	if s.fileService != nil && (group == model.SettingGroupBasic || group == model.SettingGroupAdmin) {
+	if s.fileService != nil && (group == model.SettingGroupBasic || group == model.SettingGroupAdmin || group == model.SettingGroupOAuth) {
 		settings, err := s.repo.GetByGroup(group)
 		if err == nil {
 			oldSettings = settings
@@ -301,6 +306,9 @@ func (s *SettingService) UpdateGroup(group string, updates map[string]string) er
 		if group == model.SettingGroupBasic {
 			handleImageChange(KeyBasicAuthorAvatar)
 			handleImageChange(KeyBasicFavicon)
+		}
+		if group == model.SettingGroupOAuth {
+			handleImageChange(KeyOAuthOIDCIcon)
 		}
 		if group == model.SettingGroupAdmin {
 			handleImageChange(KeyAdminFavicon)
@@ -552,6 +560,13 @@ func (s *SettingService) ApplyDatabaseConfig(cfg *config.Config) error {
 		}
 		if v, ok := oauthSettings[KeyOAuthGithubRedirectURL]; ok && v != "" {
 			cfg.OAuth.Github.RedirectURL = v
+		}
+
+		cfg.OAuth.Gitee = config.OAuthProviderConfig{
+			Enabled:      oauthSettings[KeyOAuthGiteeEnabled] == "true",
+			ClientID:     oauthSettings[KeyOAuthGiteeClientID],
+			ClientSecret: oauthSettings[KeyOAuthGiteeClientSecret],
+			RedirectURL:  oauthSettings[KeyOAuthGiteeRedirectURL],
 		}
 
 		// Google

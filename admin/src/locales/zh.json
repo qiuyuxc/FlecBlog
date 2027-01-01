@@ -155,7 +155,8 @@
     "wechatLoginFailed": "微信登录失败",
     "wechatNotConfigured": "微信小程序未配置",
     "wechatSceneExpired": "确认失败，场景可能已过期",
-    "wechatVerifyFailed": "微信身份验证失败"
+    "wechatVerifyFailed": "微信身份验证失败",
+    "oauthAlreadyBound": "第三方身份已绑定到其他账号，请先解除冲突的绑定。"
   },
   "common": {
     "create": "新增",
@@ -207,7 +208,8 @@
     "visits": "访问日志",
     "systems": "系统信息",
     "theme": "主题配置",
-    "settings": "系统设置"
+    "settings": "系统设置",
+    "announcements": "公告管理"
   },
   "login": {
     "title": "后台管理系统",
@@ -391,7 +393,7 @@
     "fetchFailed": "获取评论列表失败",
     "statusUpdateFailed": "状态切换失败",
     "pinFailed": "置顶操作失败",
-    "deleteConfirm": "确定要删除这条评论吗？",
+    "deleteConfirm": "永久删除这条评论？其他人的回复会保留。",
     "tipTitle": "提示",
     "replyContentRequired": "请输入回复内容",
     "commentInvalid": "评论信息错误",
@@ -408,7 +410,10 @@
     "rangeSeparator": "至",
     "startDate": "开始日期",
     "endDate": "结束日期",
-    "replyTo": "回复"
+    "replyTo": "回复",
+    "targetMoment": "动态",
+    "restore": "恢复",
+    "purge": "彻底删除"
   },
   "file": {
     "trash": "回收站",
@@ -614,7 +619,7 @@
     "edit": "编辑",
     "delete": "删除",
     "fetchFailed": "获取用户列表失败",
-    "deleteConfirm": "确定要删除这个用户吗？",
+    "deleteConfirm": "将此用户移入回收站？账号和评论会在前台隐藏，邮箱将保留到手动释放或彻底删除。",
     "deleteTitle": "提示",
     "filterTitle": "筛选条件",
     "keyword": "关键词",
@@ -630,7 +635,16 @@
     "selectRole": "选择角色",
     "selectLoginMethod": "选择登录方式",
     "loginPassword": "密码登录",
-    "lastLoginTime": "最后登录时间"
+    "lastLoginTime": "最后登录时间",
+    "restore": "恢复",
+    "restored": "用户已恢复",
+    "releaseEmail": "释放邮箱",
+    "emailReleased": "邮箱已释放",
+    "releaseConfirm": "释放 {email} 后，该地址可用于新账号。恢复此用户时需重新指定邮箱。",
+    "restoreEmail": "请输入可用的邮箱地址。旧版已清空的密码需在恢复后重新设置。",
+    "purge": "彻底删除",
+    "purgeConfirm": "永久删除「{name}」的账号和该用户发布的所有评论？此操作无法撤销。",
+    "restoredDisabled": "用户已恢复。账号仍处于停用状态，可在用户列表中编辑并启用。"
   },
   "visit": {
     "pageTitle": "访问日志",
@@ -1254,7 +1268,11 @@
       "wechatAppIdPlaceholder": "微信小程序 AppID",
       "wechatAppSecretPlaceholder": "微信小程序 AppSecret",
       "divOidc": "OIDC 登录",
-      "enableOidc": "启用 OIDC"
+      "enableOidc": "启用 OIDC",
+      "divGitee": "Gitee 登录",
+      "enableGitee": "启用 Gitee",
+      "icon": "提供商徽标",
+      "iconUrl": "上传图片或填写徽标网址"
     },
     "upload": {
       "divBasic": "基础配置",
@@ -1490,5 +1508,13 @@
     "selectImageFile": "请选择图片文件",
     "uploading": "正在上传...",
     "uploadFailed": "上传失败"
+  },
+  "announcement": {
+    "create": "新增公告",
+    "edit": "编辑公告",
+    "hint": "输入公告正文，可使用换行、链接和加粗等简单 HTML 格式。",
+    "publish": "发布",
+    "publishedAt": "发布时间",
+    "deleteConfirm": "确定要永久删除这条公告吗？"
   }
 }

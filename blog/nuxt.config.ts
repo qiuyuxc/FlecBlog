@@ -73,6 +73,9 @@ export default defineNuxtConfig({
     ],
   ],
 
+  // 图片使用原有存储地址，避免本地资源经 IPX 二次转发。
+  image: { provider: 'none' },
+
   // CSS 配置：基础排版样式在前，主题样式在后以便覆盖
   css: [
     'remixicon/fonts/remixicon.css',

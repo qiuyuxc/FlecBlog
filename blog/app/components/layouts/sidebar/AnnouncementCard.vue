@@ -1,130 +1,40 @@
 <script setup lang="ts">
-import DOMPurify from 'isomorphic-dompurify';
+import { getAnnouncementList } from '~/composables/api/announcement';
 
-const ALLOWED_TAGS = [
-  'a',
-  'br',
-  'strong',
-  'b',
-  'em',
-  'i',
-  'u',
-  's',
-  'del',
-  'ins',
-  'mark',
-  'span',
-  'sub',
-  'sup',
-  'p',
-];
-const ALLOWED_ATTR = ['style', 'href', 'target'];
-const DANGEROUS_STYLE_RE = /(?:expression\s*\(|url\s*\(|javascript:|vbscript:|data:)/i;
-const COLOR_VALUE_RE = /^(?:#[0-9a-f]{3,8}|(?:rgb|hsl)a?\(\s*[-\d.%\s,]+\)|[a-z]+)$/i;
-
-const isAllowedStyleValue = (property: string, value: string) => {
-  if (!value || DANGEROUS_STYLE_RE.test(value)) return false;
-  return property === 'color' && COLOR_VALUE_RE.test(value);
-};
-
-const sanitizeInlineStyle = (styleText: string) =>
-  styleText
-    .split(';')
-    .map(rule => rule.trim())
-    .filter(Boolean)
-    .map(rule => {
-      const [property, value] = rule.split(':').map(s => s.trim());
-      return !property || !value || !isAllowedStyleValue(property.toLowerCase(), value)
-        ? ''
-        : `${property.toLowerCase()}: ${value}`;
-    })
-    .filter(Boolean)
-    .join('; ');
-
-const renderAnnouncementHtml = (content: string) => {
-  if (!content) return '';
-  const sanitized = DOMPurify.sanitize(content, {
-    ALLOWED_TAGS,
-    ALLOWED_ATTR,
-    ALLOW_DATA_ATTR: false,
-  });
-  return sanitized.replace(
-    /\sstyle=(['"])(.*?)\1/gi,
-    (_match, quote: string, styleText: string) => {
-      const safeStyle = sanitizeInlineStyle(styleText);
-      return safeStyle ? ` style=${quote}${safeStyle}${quote}` : '';
-    }
-  );
-};
-
-const props = defineProps<{ banner?: boolean }>();
-const { themeConfig } = useTheme();
-const announcementHtml = computed(() =>
-  renderAnnouncementHtml(themeConfig.value.announcement?.trim() || '')
-);
-const preview = computed(() =>
-  DOMPurify.sanitize(announcementHtml.value.replace(/<br\s*\/?>|<\/p>/gi, ' '), {
-    ALLOWED_TAGS: [],
-    ALLOWED_ATTR: [],
-  })
-    .replace(/&nbsp;|\u00a0/gi, ' ')
-    .trim()
-);
-const open = ref(false);
-const readKey = 'read-announcement';
-
-onMounted(() => {
-  if (!props.banner) return;
-  watch(
-    announcementHtml,
-    html => {
-      try {
-        open.value = !!preview.value && localStorage.getItem(readKey) !== html;
-      } catch {
-        open.value = !!preview.value;
-      }
-    },
-    { immediate: true }
-  );
-});
-
-function close() {
-  open.value = false;
-  try {
-    localStorage.setItem(readKey, announcementHtml.value);
-  } catch {
-    // 浏览器可能禁用了本地存储。
-  }
-}
+defineProps<{ banner?: boolean }>();
+const { data } = await useAsyncData('announcement:latest', () => getAnnouncementList(1, 1));
+const latest = computed(() => data.value?.list[0]);
+const selectedId = ref<number>();
 </script>
 
 <template>
-  <div v-if="preview && banner" class="home-announcement">
-    <button type="button" class="announcement-banner" @click="open = true">
-      <i class="ri-megaphone-line announcement-icon" />
-      <strong>{{ $t('nav.announcement') }}</strong>
-      <!-- eslint-disable-next-line vue/no-v-html -- 预览已移除所有标签 -->
-      <span v-html="preview" />
-      <i class="ri-arrow-right-s-line" />
-    </button>
-    <UiBaseDialog
-      :model-value="open"
-      :title="$t('nav.announcement')"
-      @update:model-value="close"
-      @confirm="close"
-    >
-      <!-- eslint-disable-next-line vue/no-v-html -- 使用公告标签和样式白名单 -->
-      <div class="announcement-content" v-html="announcementHtml" />
-    </UiBaseDialog>
-  </div>
-  <div v-else-if="preview" class="card-widget">
-    <div class="item-headline">
-      <i class="ri-megaphone-line announcement-icon" />
-      <span>{{ $t('nav.announcement') }}</span>
+  <div v-if="latest" :class="banner ? 'home-announcement' : 'card-widget'">
+    <div :class="banner ? 'announcement-banner' : 'announcement-sidebar'">
+      <a
+        :href="`/announcements/${latest.id}`"
+        class="latest"
+        aria-haspopup="dialog"
+        @click.exact.prevent="selectedId = latest.id"
+      >
+        <i v-if="banner" class="ri-megaphone-line" aria-hidden="true" />
+        <span>{{ latest.title || $t('nav.announcement') }}</span>
+        <time v-if="!banner" :datetime="latest.published_at">{{
+          formatDate(latest.published_at)
+        }}</time>
+      </a>
+      <NuxtLink to="/announcements" class="center-link">
+        <i v-if="!banner" class="ri-megaphone-line" aria-hidden="true" />
+        {{ $t('nav.announcementCenter') }}
+        <i class="ri-arrow-right-s-line" aria-hidden="true" />
+      </NuxtLink>
     </div>
-    <!-- eslint-disable-next-line vue/no-v-html -- 使用公告标签和样式白名单 -->
-    <div class="announcement-content" v-html="announcementHtml" />
   </div>
+  <FeaturesModalsAnnouncementModal
+    v-if="selectedId"
+    :id="selectedId"
+    :key="selectedId"
+    @close="selectedId = undefined"
+  />
 </template>
 
 <style lang="scss" scoped>
@@ -140,47 +50,76 @@ function close() {
   }
 }
 
-.announcement-banner {
-  @extend .cardHover;
+.latest,
+.center-link {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 12px 20px;
-  width: 100%;
-  font: inherit;
-  cursor: pointer;
-  color: var(--font-color);
+  gap: 8px;
+  min-width: 0;
 
-  span {
-    flex: 1;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    text-align: left;
+  &:hover {
+    color: var(--theme-color);
   }
 }
 
-.announcement-icon {
+.ri-megaphone-line {
   color: #e03131;
   font-size: 1.2em;
 }
 
-.announcement-content {
-  line-height: 1.8;
-  color: var(--font-color);
-  white-space: pre-line;
-  overflow-wrap: anywhere;
+.announcement-banner {
+  @extend .cardHover;
+  display: flex;
+  align-items: center;
+  padding: 0 clamp(12px, 3vw, 20px);
+  gap: 14px;
 
-  :deep(p) {
-    margin: 0;
+  .latest {
+    flex: 1;
+    padding: 10px 0;
+
+    span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
   }
-  :deep(p + p) {
-    margin-top: 0.45rem;
+
+  .center-link {
+    flex: none;
+    gap: 3px;
+    padding: 8px 0;
+    color: var(--prose-light);
+    font-size: 0.9rem;
+    &:hover {
+      color: var(--theme-color);
+    }
   }
-  :deep(a) {
-    color: var(--theme-color);
-    text-decoration: underline;
-    text-underline-offset: 2px;
+}
+
+.announcement-sidebar {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 8px;
+
+  .center-link {
+    font-size: 1.15rem;
+    .ri-arrow-right-s-line {
+      margin-left: auto;
+    }
+  }
+
+  .latest {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+  }
+
+  time {
+    color: var(--prose-light);
+    font-size: 0.85rem;
   }
 }
 </style>

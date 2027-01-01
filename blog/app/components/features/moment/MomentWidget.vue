@@ -3,13 +3,14 @@ import type { Moment } from '~~/types';
 
 // 动态列表
 const { themeConfig } = useTheme();
-const { data: moments } = await useMomentList(() => Number(themeConfig.value.moments_size) || 30);
+const { data } = await useMomentList(() => Number(themeConfig.value.moments_size) || 30);
+const moments = computed(() => data.value?.list ?? []);
 
 // 当前显示的动态索引
 const currentIndex = ref(0);
 
 // 当前显示的动态
-const currentMoment = computed(() => moments.value?.[currentIndex.value]);
+const currentMoment = computed(() => moments.value[currentIndex.value]);
 
 const icons: Record<string, string> = {
   image: 'ri-image-fill',
@@ -38,7 +39,7 @@ const getContentTypes = (moment: Moment) => {
 
 // 下一条
 const nextMoment = () => {
-  currentIndex.value = (currentIndex.value + 1) % moments.value!.length;
+  currentIndex.value = (currentIndex.value + 1) % moments.value.length;
 };
 
 // 自动轮播
@@ -58,7 +59,7 @@ const stopAutoPlay = () => {
 
 // 初始化
 onMounted(() => {
-  if (moments.value && moments.value.length > 1) {
+  if (moments.value.length > 1) {
     startAutoPlay();
   }
 });
@@ -70,7 +71,7 @@ onUnmounted(() => {
 // 鼠标悬停停止轮播
 const onMouseEnter = stopAutoPlay;
 const onMouseLeave = () => {
-  if (moments.value && moments.value.length > 1) {
+  if (moments.value.length > 1) {
     startAutoPlay();
   }
 };
@@ -78,7 +79,7 @@ const onMouseLeave = () => {
 
 <template>
   <div
-    v-if="moments?.length"
+    v-if="currentMoment"
     class="card-widget moment-widget"
     @mouseenter="onMouseEnter"
     @mouseleave="onMouseLeave"
@@ -87,9 +88,9 @@ const onMouseLeave = () => {
       <i class="ri-send-ins-line" />{{ $t('moment.title') }}
       <i class="ri-arrow-right-s-line more-link" />
     </NuxtLink>
-    <NuxtLink to="/moment" class="widget-center">
+    <NuxtLink :to="{ path: '/moment', query: { moment: currentMoment.id } }" class="widget-center">
       <Transition name="slide" mode="out-in">
-        <div v-if="currentMoment" :key="currentMoment.id" class="moment-content-wrapper">
+        <div :key="currentMoment.id" class="moment-content-wrapper">
           <span class="moment-content">{{ currentMoment.content.text }}</span>
           <span class="content-icons">
             <i v-for="type in getContentTypes(currentMoment)" :key="type" :class="icons[type]" />

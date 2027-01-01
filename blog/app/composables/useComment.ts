@@ -26,6 +26,19 @@ export function flattenComments(commentList: Comment[], depth = 0): FlatComment[
   return result;
 }
 
+/** 删除当前行并保留其他人的回复，与服务端对已撤回父评论的处理一致。 */
+export function removeVisibleComment(items: Comment[], id: number) {
+  const index = items.findIndex(item => item.id === id);
+  if (index >= 0) items.splice(index, 1, ...(items[index]?.replies ?? []));
+  for (const item of items) {
+    if (item.parent_id === id) {
+      item.parent_id = null;
+      delete item.reply_user;
+    }
+    if (item.replies?.length) removeVisibleComment(item.replies, id);
+  }
+}
+
 /** 评论上下文接口（provide/inject 模式，供评论子组件使用） */
 export interface CommentContext {
   targetType: Ref<CommentTargetType>;
@@ -86,7 +99,7 @@ export async function fillComment(content: string) {
 }
 
 /**
- * 评论列表管理（获取/添加/删除，全局共享状态）
+ * 评论列表管理（按评论区隔离状态）
  * @returns comments - 评论列表
  * @returns fetchComments - 拉取评论
  * @returns addComment - 添加评论
@@ -95,30 +108,32 @@ export async function fillComment(content: string) {
  * @returns flattenComments - 扁平化工具
  */
 export function useComments() {
-  const comments = useState<Comment[]>('comments', () => []);
-  const currentTargetType = useState<CommentTargetType | null>('comments-targetType', () => null);
-  const currentTargetKey = useState<string | number | null>('comments-targetKey', () => null);
-  const loadedTarget = useState<string>('comments-loadedTarget', () => '');
+  const comments = ref<Comment[]>([]);
+  const loaded = ref(false);
+  let currentTarget = '';
 
   const fetchComments = async (targetType: CommentTargetType, targetKey: string | number) => {
     if (!targetType || !targetKey) return;
 
     const targetId = `${targetType}:${targetKey}`;
-    if (loadedTarget.value === targetId) return;
-
-    currentTargetType.value = targetType;
-    currentTargetKey.value = targetKey;
+    if (currentTarget === targetId) return;
+    currentTarget = targetId;
+    loaded.value = false;
+    comments.value = [];
 
     try {
       const data = await getComments({
         target_type: targetType,
         target_key: targetKey,
+        page_size: targetType === 'page' && targetKey === 'moment' ? 0 : undefined,
       });
-      comments.value = data.list || [];
-      loadedTarget.value = targetId;
+      if (currentTarget === targetId) {
+        comments.value = data.list || [];
+        loaded.value = true;
+      }
     } catch (error) {
+      if (currentTarget === targetId) currentTarget = '';
       console.error('获取评论失败:', error);
-      comments.value = [];
     }
   };
 
@@ -148,30 +163,18 @@ export function useComments() {
   const removeComment = async (commentId: number) => {
     await deleteComment(commentId);
 
-    const removeFromList = (commentList: Comment[]): boolean => {
-      const index = commentList.findIndex(c => c.id === commentId);
-      if (index !== -1) {
-        commentList.splice(index, 1);
-        return true;
-      }
-      for (const comment of commentList) {
-        if (comment.replies?.length && removeFromList(comment.replies)) return true;
-      }
-      return false;
-    };
-    removeFromList(comments.value);
+    removeVisibleComment(comments.value, commentId);
   };
 
   return {
     comments,
+    loaded,
     fetchComments,
     addComment,
     removeComment,
     resetComments: () => {
       comments.value = [];
-      currentTargetType.value = null;
-      currentTargetKey.value = null;
-      loadedTarget.value = '';
+      currentTarget = '';
     },
     flattenComments,
   };

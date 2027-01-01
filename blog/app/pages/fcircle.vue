@@ -140,6 +140,7 @@ const authorInitial = (name?: string) => name?.trim().charAt(0) || '?';
               :src="item.author.avatar"
               :alt="item.author.name"
               loading="lazy"
+              decoding="async"
               @error="failedAvatars.add(item.id)"
             />
             <span v-else class="circle-avatar-fallback">

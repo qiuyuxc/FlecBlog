@@ -37,7 +37,6 @@ const { title } = usePageSeo({
 
       <ul>
         <li><strong>theme-mode</strong> {{ $t('content.cookies.s3.t2') }}</li>
-        <li><strong>read-announcement</strong> {{ $t('content.cookies.s3.announcement') }}</li>
         <li><strong>access_token</strong>{{ $t('content.cookies.s3.t3') }}</li>
         <li><strong>guest_info</strong>{{ $t('content.cookies.s3.t4') }}</li>
         <li><strong>comment_draft</strong>{{ $t('content.cookies.s3.t5') }}</li>

@@ -7,7 +7,7 @@ import "flec_blog/pkg/utils"
 // CreateCommentRequest 创建评论请求
 type CreateCommentRequest struct {
 	Content    string `json:"content" binding:"required,min=1,max=500"`
-	TargetType string `json:"target_type" binding:"required,oneof=article page"`
+	TargetType string `json:"target_type" binding:"required,oneof=article page moment"`
 	TargetKey  string `json:"target_key" binding:"required"`
 	ParentID   *uint  `json:"parent_id"`
 
@@ -31,36 +31,30 @@ type UpdateCommentRequest struct {
 
 // ============ 通用评论响应 ============
 
+type CommentUser struct {
+	ID        uint   `json:"id"`
+	Nickname  string `json:"nickname"`
+	Avatar    string `json:"avatar"`
+	Badge     string `json:"badge"`      // 铭牌
+	EmailHash string `json:"email_hash"` // 邮箱哈希（用于 Gravatar）
+	Website   string `json:"website"`    // 网站
+	Role      string `json:"role"`       // 角色
+}
+
 // CommentResponse 评论列表响应（前台用）
 type CommentResponse struct {
-	ID        uint           `json:"id"`
-	Content   string         `json:"content"`
-	IsDeleted bool           `json:"is_deleted"`
-	IsPinned  bool           `json:"is_pinned"` // 是否置顶
-	ParentID  *uint          `json:"parent_id"`
-	CreatedAt utils.JSONTime `json:"created_at"`
-	Location  string         `json:"location,omitempty"` // 地理位置
-	Browser   string         `json:"browser,omitempty"`  // 浏览器内核
-	OS        string         `json:"os,omitempty"`       // 操作系统
-	User      struct {
-		ID        uint   `json:"id"`
-		Nickname  string `json:"nickname"`
-		Avatar    string `json:"avatar"`
-		Badge     string `json:"badge"`      // 铭牌
-		EmailHash string `json:"email_hash"` // 邮箱哈希（用于 Gravatar）
-		Website   string `json:"website"`    // 网站
-		Role      string `json:"role"`       // 角色
-	} `json:"user"`
-	ReplyUser *struct {
-		ID        uint   `json:"id"`
-		Nickname  string `json:"nickname"`
-		Avatar    string `json:"avatar"`
-		Badge     string `json:"badge"`      // 铭牌
-		EmailHash string `json:"email_hash"` // 邮箱哈希（用于 Gravatar）
-		Website   string `json:"website"`    // 网站
-		Role      string `json:"role"`       // 角色
-	} `json:"reply_user,omitempty"`
-	Replies []CommentResponse `json:"replies"`
+	ID        uint              `json:"id"`
+	Content   string            `json:"content"`
+	IsDeleted bool              `json:"is_deleted"`
+	IsPinned  bool              `json:"is_pinned"` // 是否置顶
+	ParentID  *uint             `json:"parent_id"`
+	CreatedAt utils.JSONTime    `json:"created_at"`
+	Location  string            `json:"location,omitempty"` // 地理位置
+	Browser   string            `json:"browser,omitempty"`  // 浏览器内核
+	OS        string            `json:"os,omitempty"`       // 操作系统
+	User      CommentUser       `json:"user"`
+	ReplyUser *CommentUser      `json:"reply_user,omitempty"`
+	Replies   []CommentResponse `json:"replies"`
 }
 
 // ============ 前台评论请求 ============
@@ -69,7 +63,7 @@ type CommentResponse struct {
 type CommentQueryForWebRequest struct {
 	Page       int    `form:"page,default=1" binding:"min=1"`
 	PageSize   int    `form:"page_size,default=10" binding:"min=0"`
-	TargetType string `form:"target_type" binding:"required,oneof=article page"`
+	TargetType string `form:"target_type" binding:"required,oneof=article page moment"`
 	TargetKey  string `form:"target_key" binding:"required"`
 }
 

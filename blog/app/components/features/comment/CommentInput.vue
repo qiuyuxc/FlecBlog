@@ -14,6 +14,10 @@ const { triggerOnComment } = useBindEmail();
 
 // 获取评论上下文
 const context = useCommentContext();
+const isMoment = context.targetType.value === 'moment';
+const draftKey = isMoment
+  ? `comment_draft:moment:${context.targetKey.value}:${props.commentId ?? 0}`
+  : 'comment_draft';
 
 // 状态（延迟从本地存储初始化，避免 SSR 时 localStorage 不存在）
 const nickname = ref('');
@@ -33,10 +37,11 @@ onMounted(() => {
     website.value = saved.website || '';
   }
   // 加载评论草稿
-  commentContent.value = localStorage.getItem('comment_draft') || '';
+  commentContent.value = localStorage.getItem(draftKey) || '';
   // 根据草稿内容调整输入框高度
   nextTick(() => {
     resetTextareaHeight();
+    if (isMoment) textareaRef.value?.focus();
   });
 });
 
@@ -55,7 +60,7 @@ const errors = ref({
 
 // 计算属性
 const isLoggedIn = useAuth();
-const isReplyMode = computed(() => !!props.replyTo);
+const isReplyMode = computed(() => !!props.commentId);
 const { basicConfig } = useSysConfig();
 const guestMode = computed(
   () => !isLoggedIn.value && basicConfig.value.comment_require_login === 'false'
@@ -174,14 +179,14 @@ const handleSubmitComment = async () => {
     if (isReplyMode.value && props.commentId) {
       await context.addReply(props.commentId, content, guestInfo);
       // 回复成功后关闭回复输入框
-      context.replyState.cancelReply();
+      if (!isMoment) context.replyState.cancelReply();
     } else {
       await context.addComment(content, guestInfo);
     }
 
     commentContent.value = '';
     honeypot.value = '';
-    localStorage.removeItem('comment_draft');
+    localStorage.removeItem(draftKey);
     resetToDefaultHeight();
 
     if (!isLoggedIn.value) {
@@ -329,9 +334,9 @@ const cleanupPendingImages = () => {
 // 实时保存评论内容到本地存储
 watch(commentContent, newContent => {
   if (newContent) {
-    localStorage.setItem('comment_draft', newContent);
+    localStorage.setItem(draftKey, newContent);
   } else {
-    localStorage.removeItem('comment_draft');
+    localStorage.removeItem(draftKey);
   }
 });
 
@@ -419,7 +424,7 @@ onUnmounted(() => {
         ref="textareaRef"
         v-model="commentContent"
         :placeholder="$t('comment.contentPlaceholder')"
-        rows="3"
+        :rows="isMoment ? 2 : 3"
         maxlength="500"
         :disabled="isSubmitting"
         :class="{ error: errors.content }"

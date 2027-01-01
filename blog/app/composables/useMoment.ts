@@ -1,20 +1,23 @@
 import type { MusicSource, AudioTrack } from '../../types/music';
 import { getMoments } from './api/moment';
 
-/**
- * 获取动态列表（支持 SSR）
- * @param pageSize - 每页数量，支持 ref / computed / getter，默认 30
- * @returns data - 动态数组，refresh - 刷新方法
- */
-export function useMomentList(pageSize: MaybeRefOrGetter<number> = () => 30) {
-  return useAsyncData(
-    `moments:${toValue(pageSize)}`,
-    async () => {
-      const { list } = await getMoments({ page: 1, page_size: toValue(pageSize) });
-      return list ?? [];
-    },
-    { watch: [() => toValue(pageSize)], dedupe: 'defer' }
-  );
+/** 分页获取动态，首页轮播和动态页分别缓存。 */
+export function useMomentList(
+  pageSize: MaybeRefOrGetter<number>,
+  options: {
+    page?: MaybeRefOrGetter<number>;
+    withComments?: boolean;
+    id?: MaybeRefOrGetter<number | undefined>;
+  } = {}
+) {
+  const params = computed(() => ({
+    page: toValue(options.page) ?? 1,
+    page_size: toValue(pageSize),
+    with_comments: options.withComments,
+    id: toValue(options.id),
+  }));
+  const key = computed(() => `moments:${JSON.stringify(params.value)}`);
+  return useAsyncData(key, () => getMoments(params.value), { dedupe: 'defer' });
 }
 
 /**

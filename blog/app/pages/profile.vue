@@ -279,7 +279,15 @@ watch(showDeactivateDialog, val => {
   deactivateErrors.value = {};
 });
 
-const { oauthConfig } = useSysConfig();
+const { providers } = useRegistration();
+const loginProviders = computed(() =>
+  providers.value
+    .filter(provider => provider.id !== 'wechat')
+    .map(provider => ({
+      ...provider,
+      linked: userInfo.value?.linked_oauths?.includes(provider.id) ?? false,
+    }))
+);
 
 // 处理登录方式点击
 const handleLoginMethodClick = (provider: string, enabled: boolean) => {
@@ -313,14 +321,8 @@ const handleLoginMethodClick = (provider: string, enabled: boolean) => {
 // 计算当前登录方式数量
 const getLoginMethodCount = () => {
   if (!userInfo.value) return 0;
-  let count = 0;
-  if (userInfo.value.has_password) count++;
-  if (userInfo.value.linked_oauths?.includes('github')) count++;
-  if (userInfo.value.linked_oauths?.includes('google')) count++;
-  if (userInfo.value.linked_oauths?.includes('qq')) count++;
-  if (userInfo.value.linked_oauths?.includes('microsoft')) count++;
-  if (userInfo.value.linked_oauths?.includes('oidc')) count++;
-  return count;
+  const linked = userInfo.value.linked_oauths?.filter(id => id !== 'wechat') ?? [];
+  return linked.length + Number(userInfo.value.has_password);
 };
 
 // OAuth 绑定 loading 状态
@@ -337,16 +339,7 @@ const bindOAuth = (provider: string) => {
 // 解绑 OAuth 相关
 const unbindLoading = ref(false);
 
-const getProviderName = (provider: string) => {
-  const names: Record<string, string> = {
-    github: 'GitHub',
-    google: 'Google',
-    qq: 'QQ',
-    microsoft: 'Microsoft',
-    oidc: 'OIDC',
-  };
-  return names[provider] || provider;
-};
+const getProviderName = (id: string) => providers.value.find(item => item.id === id)?.name || id;
 
 const handleUnbindSubmit = async () => {
   unbindLoading.value = true;
@@ -502,150 +495,27 @@ onMounted(async () => {
                   <i class="ri-lock-password-line" />
                 </div>
 
-                <!-- GitHub登录方式 -->
-                <div
-                  v-if="oauthConfig['github.enabled'] === 'true'"
+                <button
+                  v-for="provider in loginProviders"
+                  :key="provider.id"
+                  type="button"
                   class="method-icon clickable"
                   :class="{
-                    enabled: userInfo?.linked_oauths?.includes('github'),
-                    disabled: !userInfo?.linked_oauths?.includes('github'),
-                    loading: oauthBindLoading === 'github',
+                    enabled: provider.linked,
+                    disabled: !provider.linked,
+                    loading: oauthBindLoading === provider.id,
                   }"
+                  :disabled="!!oauthBindLoading"
                   :title="
-                    oauthBindLoading === 'github'
-                      ? $t('common.binding')
-                      : userInfo?.linked_oauths?.includes('github')
-                        ? 'GitHub'
-                        : $t('profile.bindGitHub')
+                    provider.linked
+                      ? $t('profile.unbindProvider', { provider: provider.name })
+                      : $t('profile.linkProvider', { provider: provider.name })
                   "
-                  @click="
-                    oauthBindLoading
-                      ? null
-                      : handleLoginMethodClick(
-                          'github',
-                          userInfo?.linked_oauths?.includes('github') ?? false
-                        )
-                  "
+                  @click="handleLoginMethodClick(provider.id, provider.linked)"
                 >
-                  <i v-if="oauthBindLoading === 'github'" class="ri-loader-4-line spin" />
-                  <i v-else class="ri-github-fill" />
-                </div>
-
-                <!-- Google登录方式 -->
-                <div
-                  v-if="oauthConfig['google.enabled'] === 'true'"
-                  class="method-icon clickable"
-                  :class="{
-                    enabled: userInfo?.linked_oauths?.includes('google'),
-                    disabled: !userInfo?.linked_oauths?.includes('google'),
-                    loading: oauthBindLoading === 'google',
-                  }"
-                  :title="
-                    oauthBindLoading === 'google'
-                      ? $t('common.binding')
-                      : userInfo?.linked_oauths?.includes('google')
-                        ? 'Google'
-                        : $t('profile.bindGoogle')
-                  "
-                  @click="
-                    oauthBindLoading
-                      ? null
-                      : handleLoginMethodClick(
-                          'google',
-                          userInfo?.linked_oauths?.includes('google') ?? false
-                        )
-                  "
-                >
-                  <i v-if="oauthBindLoading === 'google'" class="ri-loader-4-line spin" />
-                  <i v-else class="ri-google-fill" />
-                </div>
-
-                <!-- QQ登录方式 -->
-                <div
-                  v-if="oauthConfig['qq.enabled'] === 'true'"
-                  class="method-icon clickable"
-                  :class="{
-                    enabled: userInfo?.linked_oauths?.includes('qq'),
-                    disabled: !userInfo?.linked_oauths?.includes('qq'),
-                    loading: oauthBindLoading === 'qq',
-                  }"
-                  :title="
-                    oauthBindLoading === 'qq'
-                      ? $t('common.binding')
-                      : userInfo?.linked_oauths?.includes('qq')
-                        ? 'QQ'
-                        : $t('profile.bindQQ')
-                  "
-                  @click="
-                    oauthBindLoading
-                      ? null
-                      : handleLoginMethodClick(
-                          'qq',
-                          userInfo?.linked_oauths?.includes('qq') ?? false
-                        )
-                  "
-                >
-                  <i v-if="oauthBindLoading === 'qq'" class="ri-loader-4-line spin" />
-                  <i v-else class="ri-qq-fill" />
-                </div>
-
-                <!-- Microsoft登录方式 -->
-                <div
-                  v-if="oauthConfig['microsoft.enabled'] === 'true'"
-                  class="method-icon clickable"
-                  :class="{
-                    enabled: userInfo?.linked_oauths?.includes('microsoft'),
-                    disabled: !userInfo?.linked_oauths?.includes('microsoft'),
-                    loading: oauthBindLoading === 'microsoft',
-                  }"
-                  :title="
-                    oauthBindLoading === 'microsoft'
-                      ? $t('common.binding')
-                      : userInfo?.linked_oauths?.includes('microsoft')
-                        ? 'Microsoft'
-                        : $t('profile.bindMicrosoft')
-                  "
-                  @click="
-                    oauthBindLoading
-                      ? null
-                      : handleLoginMethodClick(
-                          'microsoft',
-                          userInfo?.linked_oauths?.includes('microsoft') ?? false
-                        )
-                  "
-                >
-                  <i v-if="oauthBindLoading === 'microsoft'" class="ri-loader-4-line spin" />
-                  <i v-else class="ri-microsoft-fill" />
-                </div>
-
-                <!-- OIDC登录方式 -->
-                <div
-                  v-if="oauthConfig['oidc.enabled'] === 'true'"
-                  class="method-icon clickable"
-                  :class="{
-                    enabled: userInfo?.linked_oauths?.includes('oidc'),
-                    disabled: !userInfo?.linked_oauths?.includes('oidc'),
-                    loading: oauthBindLoading === 'oidc',
-                  }"
-                  :title="
-                    oauthBindLoading === 'oidc'
-                      ? $t('common.binding')
-                      : userInfo?.linked_oauths?.includes('oidc')
-                        ? 'OIDC'
-                        : $t('profile.bindOIDC')
-                  "
-                  @click="
-                    oauthBindLoading
-                      ? null
-                      : handleLoginMethodClick(
-                          'oidc',
-                          userInfo?.linked_oauths?.includes('oidc') ?? false
-                        )
-                  "
-                >
-                  <i v-if="oauthBindLoading === 'oidc'" class="ri-loader-4-line spin" />
-                  <i v-else class="ri-door-open-fill" />
-                </div>
+                  <i v-if="oauthBindLoading === provider.id" class="ri-loader-4-line spin" />
+                  <UiProviderIcon v-else :icon="provider.icon" :logo="provider.logo" />
+                </button>
               </div>
             </span>
           </div>
@@ -1164,6 +1034,9 @@ onMounted(async () => {
     flex-wrap: wrap;
 
     .method-icon {
+      border: 0;
+      padding: 0;
+      font-size: 20px;
       width: 36px;
       height: 36px;
       display: flex;

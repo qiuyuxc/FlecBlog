@@ -1,10 +1,12 @@
 package v1
 
 import (
+	"net/http"
 	"strconv"
 
 	"flec_blog/internal/dto"
 	"flec_blog/internal/service"
+	"flec_blog/pkg/errcode"
 	"flec_blog/pkg/response"
 
 	"github.com/gin-gonic/gin"
@@ -44,13 +46,26 @@ func (c *MomentController) ListForWeb(ctx *gin.Context) {
 		return
 	}
 
-	moments, total, err := c.momentService.ListForWeb(ctx.Request.Context(), req.Page, req.PageSize)
+	moments, total, err := c.momentService.ListForWeb(ctx.Request.Context(), &req)
 	if err != nil {
 		response.Error(ctx, err)
 		return
 	}
 
 	response.PageSuccess(ctx, moments, total, req.Page, req.PageSize)
+}
+
+func (c *MomentController) SetLiked(ctx *gin.Context) {
+	id, err := strconv.ParseUint(ctx.Param("id"), 10, 32)
+	if err != nil || id == 0 {
+		response.Error(ctx, errcode.InvalidID)
+		return
+	}
+	if err := c.momentService.SetLiked(ctx.Request.Context(), uint(id), ctx.GetUint("user_id"), ctx.Request.Method == http.MethodPut); err != nil {
+		response.Error(ctx, err)
+		return
+	}
+	response.Success(ctx, nil)
 }
 
 // ============ 后台管理接口 ============

@@ -31,6 +31,7 @@ function getRoleName(role: UserRole): string {
 function getProviderName(provider: string): string {
   const names: Record<string, string> = {
     github: 'GitHub',
+    gitee: 'Gitee',
     google: 'Google',
     qq: 'QQ',
     microsoft: 'Microsoft',
@@ -127,7 +128,7 @@ Page({
     const oauthConfig = this.data.oauthConfig;
     if (!oauthConfig) {
       // 如果没有获取到配置，只显示用户已绑定的方式
-      const oauthProviders = ['github', 'google', 'qq', 'microsoft', 'oidc', 'wechat'];
+      const oauthProviders = ['github', 'gitee', 'google', 'qq', 'microsoft', 'oidc', 'wechat'];
       oauthProviders.forEach((provider) => {
         if (user.linked_oauths?.includes(provider)) {
           methods.push({ name: getProviderName(provider), enabled: true });
@@ -139,6 +140,7 @@ Page({
     // 只显示在管理端开启了的 OAuth 提供商
     const providerConfigMap: Record<string, string> = {
       github: 'github.enabled',
+      gitee: 'gitee.enabled',
       google: 'google.enabled',
       qq: 'qq.enabled',
       microsoft: 'microsoft.enabled',

@@ -533,7 +533,7 @@ const handleSubmit = async () => {
                 @click="provider.id === 'wechat' ? showWechatQR() : handleOAuthClick(provider.id)"
               >
                 <i v-if="oauthLoading === provider.id" class="ri-loader-4-line spin" />
-                <i v-else :class="provider.icon" />
+                <UiProviderIcon v-else :icon="provider.icon" :logo="provider.logo" />
               </button>
             </div>
           </div>
@@ -694,6 +694,10 @@ const handleSubmit = async () => {
       &:hover:not(:disabled),
       &:focus-visible {
         border-color: var(--theme-color);
+      }
+
+      &.gitee {
+        color: #c71d23;
       }
 
       &.github {

@@ -90,9 +90,11 @@
         >
           <el-option :label="t('user.loginPassword')" value="password" />
           <el-option label="GitHub" value="github" />
+          <el-option label="Gitee" value="gitee" />
           <el-option label="Google" value="google" />
           <el-option label="QQ" value="qq" />
           <el-option label="Microsoft" value="microsoft" />
+          <el-option label="OIDC" value="oidc" />
         </el-select>
       </el-form-item>
     </el-col>
@@ -239,9 +241,8 @@ const handleReset = () => {
   dateRange.value = null;
   lastLoginDateRange.value = null;
 
-  const page = filterForm.value.page;
   const pageSize = filterForm.value.page_size;
-  filterForm.value = { page, page_size: pageSize };
+  filterForm.value = { page: 1, page_size: pageSize, is_deleted: false };
 
   emit('update:modelValue', { ...filterForm.value });
   emit('search');

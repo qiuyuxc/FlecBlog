@@ -63,6 +63,8 @@ const isEmpty = computed(() => (allGroups.value ?? []).every(group => group.frie
                 :src="friend.screenshot"
                 alt=""
                 loading="lazy"
+                decoding="async"
+                fetchpriority="low"
                 @error="failedImages.add(friend.screenshot!)"
               />
             </div>
@@ -74,6 +76,8 @@ const isEmpty = computed(() => (allGroups.value ?? []).every(group => group.frie
                 :src="friend.avatar"
                 alt=""
                 loading="lazy"
+                decoding="async"
+                fetchpriority="low"
                 @error="failedImages.add(friend.avatar!)"
               />
               <span v-else class="friend-initial" aria-hidden="true">{{

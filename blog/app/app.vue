@@ -112,7 +112,9 @@ useHead({
 
 <template>
   <!-- 背景图片 -->
-  <div class="web_bg" :style="{ backgroundImage: `url(${bgImage})` }" />
+  <div class="web_bg" aria-hidden="true">
+    <img :src="bgImage" alt="" loading="lazy" decoding="async" fetchpriority="low" />
+  </div>
 
   <!-- Nuxt 布局和页面系统 -->
   <NuxtLayout>
@@ -138,12 +140,19 @@ useHead({
   width: 100%;
   height: 100%;
   z-index: -50;
-  background-position: center;
-  background-size: cover;
-  background-repeat: no-repeat;
+  inset: 0;
+  pointer-events: none;
 }
 
-[data-theme='dark'] .web_bg::before {
+.web_bg img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+[data-theme='dark'] .web_bg::after {
+  inset: 0;
   position: absolute;
   width: 100%;
   height: 100%;

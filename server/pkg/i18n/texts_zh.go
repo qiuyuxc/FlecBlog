@@ -3,13 +3,9 @@ package i18n
 // zhTexts 简体中文出站文案词条
 var zhTexts = map[string]string{ //nolint:gosec // 词条键名含 password，非凭据
 	// 通用
-	"common.anonymous":   "匿名用户",
-	"common.unknown":     "未知",
-	"common.local":       "本地",
-	"common.deletedUser": "已删除用户",
-	// 评论展示占位
-	"comment.deletedPlaceholder": "该评论已被删除",
-	"comment.hiddenPlaceholder":  "该评论已被隐藏",
+	"common.anonymous": "匿名用户",
+	"common.unknown":   "未知",
+	"common.local":     "本地",
 	// 文章导入
 	"article.untitled": "未命名文章",
 	// 文件上传

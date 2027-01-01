@@ -123,6 +123,7 @@ export interface MomentListItem {
 
 export interface OAuthConfig {
   'github.enabled': string;
+  'gitee.enabled': string;
   'google.enabled': string;
   'qq.enabled': string;
   'microsoft.enabled': string;

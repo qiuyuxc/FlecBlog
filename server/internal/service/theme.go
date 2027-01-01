@@ -261,7 +261,7 @@ func (s *ThemeService) loadConfig() (map[string]interface{}, error) {
 
 // isReservedConfigKey 判断配置键是否由专项接口维护，普通配置读写需跳过
 func isReservedConfigKey(key string) bool {
-	return key == model.ThemeConfigKeyMenus || key == model.ThemeConfigKeyPages
+	return key == model.ThemeConfigKeyMenus || key == model.ThemeConfigKeyPages || key == "announcement"
 }
 
 // buildThemeConfigResponse 组装配置、菜单与页面文案响应

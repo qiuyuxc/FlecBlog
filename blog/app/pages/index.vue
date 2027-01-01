@@ -12,7 +12,6 @@ const { waterfall, isLayoutReady } = useWaterfall({
   containerSelector: '#post-list',
   columns: 2,
   gap: 16,
-  waitForImages: false,
   debounceDelay: 50,
 });
 
@@ -21,46 +20,23 @@ const { data: list, page } = useArticleList(() => ({}));
 const articles = computed(() => list.value?.list ?? []);
 const total = computed(() => list.value?.total ?? 0);
 
-const handlePageChange = async (p: number) => {
+const handlePageChange = (p: number) => {
   page.value = p;
   if (import.meta.client) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
-  setTimeout(() => waterfall(), 100);
 };
 
-onMounted(async () => {
-  // 只在客户端初始化瀑布流（仅针对瀑布流布局）
-  if (import.meta.client && homeLayout.value === 'waterfall') {
-    await nextTick();
-    requestAnimationFrame(() => {
-      waterfall();
-    });
-  }
+// 首屏有可读的网格布局，浏览器挂载后再按实际卡片高度排布。
+onMounted(() => {
+  watch(
+    [articles, homeLayout],
+    () => {
+      if (homeLayout.value === 'waterfall') waterfall();
+    },
+    { immediate: true, flush: 'post' }
+  );
 });
-
-// 监听路由变化，处理从详情页返回的情况
-const route = useRoute();
-watch(
-  () => route.path,
-  async newPath => {
-    if (newPath === '/' && import.meta.client && homeLayout.value === 'waterfall') {
-      await nextTick();
-      setTimeout(() => {
-        waterfall();
-      }, 50);
-    }
-  }
-);
-
-watch(
-  () => articles.value.length,
-  () => {
-    if (homeLayout.value === 'waterfall') {
-      setTimeout(() => waterfall(), 50);
-    }
-  }
-);
 
 useSeoMeta({
   title: $t('nav.home'),
@@ -85,7 +61,7 @@ useSeoMeta({
         </div>
         <div v-if="article.cover" class="post-cover">
           <NuxtLink :to="article.url">
-            <NuxtImg :src="article.cover" :alt="article.title" loading="lazy" />
+            <img :src="article.cover" :alt="article.title" loading="lazy" decoding="async" />
           </NuxtLink>
         </div>
         <div class="post-info">
@@ -161,7 +137,7 @@ useSeoMeta({
             }}</span>
           </div>
           <NuxtLink :to="article.url">
-            <NuxtImg :src="article.cover" :alt="article.title" loading="lazy" />
+            <img :src="article.cover" :alt="article.title" loading="lazy" decoding="async" />
           </NuxtLink>
         </div>
       </div>
@@ -247,18 +223,22 @@ useSeoMeta({
   position: relative;
   width: 100%;
   min-height: 500px;
-  opacity: 0;
-  transition: opacity 0.3s ease;
+  &:not(.layout-ready) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 16px;
 
-  &.layout-ready {
-    opacity: 1;
+    @media (max-width: 768px) {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 
   .post-items {
     @extend .cardHover;
     position: relative;
     overflow: hidden;
-    width: calc(50% - 8px);
+    width: 100%;
 
     .post-badge {
       @include badge-style;
@@ -272,6 +252,7 @@ useSeoMeta({
 
     .post-cover {
       overflow: hidden;
+      background: var(--flec-heavy-bg);
       width: 100%;
       aspect-ratio: 16 / 9;
       height: auto;
@@ -351,6 +332,8 @@ useSeoMeta({
       }
 
       img {
+        position: absolute;
+        inset: 0;
         width: 100%;
         height: 100%;
         object-fit: cover;

@@ -157,7 +157,7 @@
     "cancelReply": "取消回覆",
     "contentPlaceholder": "寫下你的評論...支援 Markdown 語法",
     "deleteComment": "刪除評論",
-    "deleteConfirm": "確定要刪除這條評論嗎？刪除後將無法恢復。",
+    "deleteConfirm": "撤回這則留言？其他人的回覆會保留。",
     "emoji": "表情",
     "emojiLoadFailed": "載入表情包失敗",
     "emojiNotConfigured": "未配置表情包",
@@ -221,6 +221,8 @@
     "linkCopied": "連結已複製到剪貼簿",
     "loadMore": "載入更多",
     "loading": "載入中",
+    "previousPage": "上一頁",
+    "nextPage": "下一頁",
     "loadingEllipsis": "載入中...",
     "loadingFriends": "正在載入友鏈",
     "loggingIn": "正在登入中，請稍候...",
@@ -229,6 +231,7 @@
     "moreOptions": "更多選項",
     "noCircleContent": "暫無友圈內容",
     "noFriendLinks": "暫無友鏈資料",
+    "noAnnouncements": "暫無公告",
     "noMoments": "暫無動態",
     "noNotifications": "暫無通知",
     "normalUser": "普通使用者",
@@ -263,7 +266,8 @@
     "uploadImage": "上傳圖片",
     "uploading": "上傳中...",
     "user": "使用者",
-    "video": "影片"
+    "video": "影片",
+    "colon": "："
   },
   "content": {
     "ask": {
@@ -493,7 +497,6 @@
         "t6": "：播放器的音量、進度、播放順序等狀態",
         "t7": "：跳過繫結郵箱提醒的時間",
         "t8": "：功能提示是否已經展示過",
-        "announcement": "記錄你已關閉的首頁公告",
         "t9": "此外，頁面跳轉時會用 SessionStorage 臨時記錄滾動位置，用於返回列表時恢復瀏覽進度，關閉標籤頁即失效。"
       },
       "s4": {
@@ -649,27 +652,8 @@
     },
     "friend-guide": {
       "notice": {
-        "t1": "友鏈頁免責宣告",
-        "t2": "本部落格遵守中華人民共和國相關法律。本頁內容僅作為方便學習而產生的快速連結的連結方式，對與友情連結中存在的連結、好文推薦連結等均為其他網站。我本人能力有限無法逐個甄別每篇文章的每個字，並無法獲知是否在收錄後原作者是否對連結增加了違反法律甚至其他破壞使用者計算機等行為。因為部分友鏈網站甚至沒有做備案、域名並未做實名認證等，所以友鏈網站均可能存在風險，請你須知。",
-        "t3": "所以在我力所能及的情況下，我會包括但不限於：",
-        "t4": "針對收錄的部落格中的絕大多數內容透過標題來鑑別是否存在有風險的內容",
-        "t5": "在收錄的友鏈好文推薦中檢查是否存在風險內容",
-        "t6": "但是你在訪問的時候，仍然無法避免，包括但不限於：",
-        "t7": "作者更換了超連結的指向，替換成了其他內容",
-        "t8": "作者的伺服器被惡意攻擊、劫持、被注入惡意內容",
-        "t9": "作者的域名到期，被不法分子用作他用",
-        "t10": "作者修改了文章內容，增加釣魚網站、廣告等無效資訊",
-        "t11": "不完善的隱私保護對使用者的隱私造成了侵害、洩漏",
-        "t12": "如果因為從本頁跳轉給你造成了損失，深表歉意，並且建議使用者如果發現存在問題在本頁面進行回覆。通常會很快處理。如果長時間無法得到處理，建議聯絡",
-        "t13": "。",
-        "t14": "網站管理員"
-      },
-      "applyTemplate": {
-        "t1": "網站名稱：",
-        "t2": "網站地址：",
-        "t3": "頭像圖片連結：",
-        "t4": "站點描述：",
-        "t5": "網站截圖（可選）："
+        "title": "瀏覽外部網站",
+        "body": "友鏈指向由各站長維護的網站，內容和網址可能隨時變更。若遇到連結失效、轉址異常或其他問題，歡迎在本頁留言或聯絡我。"
       }
     },
     "privacy": {
@@ -723,7 +707,7 @@
         "t5": "音樂介面",
         "t6": "：獲取歌單與歌曲資訊時會向第三方音樂介面發起請求",
         "t7": "第三方登入",
-        "t8": "：啟用 GitHub、Google、Microsoft、QQ、微信、飛書或通用 OIDC 登入時，由對應平台完成身份驗證，我們只接收其返回的帳號標識",
+        "t8": "：啟用 GitHub、Gitee、Google、Microsoft、QQ、微信、飛書或通用 OIDC 登入時，由對應平台完成身份驗證，我們只接收其返回的帳號標識",
         "t9": "郵件服務",
         "t10": "：用於傳送訂閱推送、評論回覆通知與帳號相關郵件"
       },
@@ -1002,10 +986,8 @@
   },
   "friend": {
     "addSite": "新增本站",
-    "applied": "友鏈申請已提交！感謝您的申請，我們會盡快處理。",
-    "applyRequiresLogin": "友鏈申請需要",
-    "applyRequiresLoginHighlight": "登入後",
-    "applyRequiresLoginSuffix": "才能提交，確保申請的真實性和可追蹤性。",
+    "applied": "已收到你的友鏈申請，感謝分享！",
+    "applyRequiresLogin": "使用表單需要登入，也可以選擇留言範本。",
     "applyTitle": "友鏈申請",
     "description": "瀏覽我的友情連結，發現更多優秀的部落格和網站",
     "fieldScreenshot": "網站截圖",
@@ -1014,44 +996,35 @@
     "fieldSiteLink": "站點連結",
     "fieldSiteName": "站點名稱",
     "fieldSiteScreenshot": "站點截圖",
-    "formApplyIntro": "使用表單申請更加便捷！只需填寫您網站的基本資訊，系統會收到您的申請並通知管理員，減少資訊填寫錯誤，管理員會盡快處理您的申請。",
+    "formApplyIntro": "填妥網站資訊後，申請會直接送交站長審核。",
     "formApplyTab": "表單申請",
-    "formSubmit": "表單提交",
-    "formatOne": "格式一",
-    "formatTwo": "格式二",
+    "formSubmit": "填寫申請表",
+    "formatOne": "YAML 留言",
+    "formatTwo": "文字留言",
     "general": "通用",
     "lostLinks": "失聯友鏈",
-    "mutualRules": "互鏈規則",
-    "quickApply": "快速申請",
-    "quickSubmit": "快速提交",
-    "recommendForm": "推薦使用表單申請",
-    "rule1Highlight1": "部落格網站",
-    "rule1Highlight2": "原創文章在5篇以上",
-    "rule1Middle": " 且 ",
-    "rule1Prefix": "確保貴站是 ",
-    "rule1Suffix": "。",
-    "rule2": "為了友鏈相關頁面的統一性和美觀性，可能會對你的暱稱進行縮短處理。",
-    "rule3Highlight": "免費",
-    "rule3Prefix": "如果貴站使用的是 ",
-    "rule3Suffix": " 域名，將視站點質量進行新增。",
-    "rule4Highlight": "站點三個月以上不進行維護或存在違規內容將會刪除友鏈",
-    "rule4Prefix": "若發現 ",
-    "rule4Suffix": "，若網站恢復正常可聯絡我重新新增友鏈。",
-    "siteAvatarPlaceholder": "請提供網站頭像或Logo的連結地址",
+    "mutualRules": "互連說明",
+    "quickApply": "申請友鏈",
+    "quickSubmit": "填入留言欄",
+    "siteAvatarPlaceholder": "選填，請輸入頭像或 Logo 連結",
     "siteDescPlaceholder": "請簡單描述您的網站",
     "siteNamePlaceholder": "請輸入網站名稱",
-    "siteScreenshotPlaceholder": "可選：提供網站截圖連結",
+    "siteScreenshotPlaceholder": "選填，請輸入截圖連結",
     "submitApplication": "提交申請",
-    "textAvatar": "頭像圖片連結（請提供儘可能清晰的圖片，我會上傳到我自己的圖床）：",
-    "textDescr": "站點描述：",
-    "textLink": "網站地址（要求部落格地址，請勿提交個人主頁）：",
-    "textName": "網站名稱（不易過長）：",
-    "textScreenshot": "網站截圖（可選）：",
-    "yamlAvatar": "頭像圖片連結（請提供儘可能清晰的圖片，我會上傳到我自己的圖床）",
-    "yamlDescr": "網站描述",
-    "yamlLink": "網站地址（要求部落格地址，請勿提交個人主頁）",
-    "yamlName": "網站名稱（不易過長）",
-    "yamlScreenshot": "網站截圖（可選）"
+    "textAvatar": "頭像連結（選填）：",
+    "textDescr": "網站簡介：",
+    "textLink": "網站網址：",
+    "textName": "網站名稱：",
+    "textScreenshot": "截圖連結（選填）：",
+    "yamlAvatar": "頭像連結（選填）",
+    "yamlDescr": "網站簡介",
+    "yamlLink": "網站網址",
+    "yamlName": "網站名稱",
+    "yamlScreenshot": "截圖連結（選填）",
+    "rule1": "歡迎分享你用心維護的部落格或個人網站。申請前，請確認首頁和文章都能正常瀏覽。",
+    "rule2": "交換連結時，可以從下方複製本站資訊，也歡迎附上你的友鏈頁網址。",
+    "rule3": "請提供網站名稱、網址和簡短介紹。頭像與截圖可選填，請使用可公開存取的圖片網址。",
+    "rule4": "網站搬遷或資訊變更時，歡迎在本頁留言更新。長期無法存取或轉址異常的連結會暫時下架，恢復後可聯絡我重新收錄。"
   },
   "index": {
     "commentCount": "{n}條評論",
@@ -1090,9 +1063,12 @@
     "imageType": "圖片動態",
     "linkType": "連結分享",
     "musicType": "音樂動態",
-    "recentOnly": "只顯示最近{n}條動態",
     "title": "動態",
-    "videoType": "影片動態"
+    "videoType": "影片動態",
+    "all": "檢視所有動態",
+    "reply": "回覆",
+    "like": "按讚",
+    "unlike": "收回讚"
   },
   "nav": {
     "themeMode": "目前為{current}模式，點擊切換至{next}",
@@ -1146,7 +1122,8 @@
     "viewAllTags": "檢視全部 {n} 個標籤",
     "viewCategory": "檢視分類 {name}，共 {n} 篇文章",
     "viewTag": "檢視標籤：{name}，共 {n} 篇文章",
-    "visitContact": "訪問 {name}"
+    "visitContact": "訪問 {name}",
+    "announcementCenter": "公告中心"
   },
   "notification": {
     "description": "檢視您的所有通知，及時瞭解最新動態",
@@ -1243,7 +1220,8 @@
     "websiteLabel": "網站",
     "websitePlaceholder": "https://example.com（選填）",
     "wrongOldPassword": "原密碼錯誤",
-    "wrongPassword": "密碼錯誤，請重新輸入"
+    "wrongPassword": "密碼錯誤，請重新輸入",
+    "linkProvider": "綁定 {provider}"
   },
   "search": {
     "notFound": "未找到相關文章",
@@ -1252,6 +1230,7 @@
   "seo": {
     "aboutDescription": "瞭解部落客的個人資訊、經歷和故事",
     "aboutTitle": "關於",
+    "announcementsDescription": "按發布時間瀏覽本站公告與更新。",
     "archiveDescription": "瀏覽所有文章歸檔，共 {n} 篇文章，按時間順序檢視歷史文章",
     "archiveListTitle": "歸檔 - {year}年{month}月",
     "archiveYearMonthDescription": "瀏覽 {year}年{month}月釋出的所有文章，共 {n} 篇",

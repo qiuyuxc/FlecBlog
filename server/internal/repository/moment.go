@@ -4,6 +4,7 @@ import (
 	"context"
 	"regexp"
 
+	"flec_blog/internal/dto"
 	"flec_blog/internal/model"
 
 	"gorm.io/gorm"
@@ -105,8 +106,8 @@ func (r *MomentRepository) List(
 		return nil, 0, err
 	}
 
-	// 排序：优先按发布时间，没有发布时间则按创建时间倒序
-	query = query.Order("COALESCE(publish_time, created_at) DESC")
+	// 同时发布的动态按 ID 倒序，保证翻页时顺序稳定。
+	query = query.Order("COALESCE(publish_time, created_at) DESC, id DESC")
 
 	// 分页处理
 	if page > 0 && pageSize > 0 {
@@ -152,4 +153,23 @@ func (r *MomentRepository) ExistsByContentURL(url string) (bool, error) {
 // Delete 删除动态
 func (r *MomentRepository) Delete(ctx context.Context, id uint) error {
 	return r.db.WithContext(ctx).Delete(&model.Moment{}, id).Error
+}
+
+func (r *MomentRepository) Likes(ctx context.Context, ids []uint) ([]dto.MomentLike, error) {
+	var likes []dto.MomentLike
+	err := r.db.WithContext(ctx).Table("moment_likes AS l").
+		Select("l.moment_id, l.user_id, u.nickname").
+		Joins("JOIN users u ON u.id = l.user_id AND u.deleted_at IS NULL").
+		Where("l.moment_id IN ?", ids).Order("l.created_at ASC").Scan(&likes).Error
+	return likes, err
+}
+
+func (r *MomentRepository) SetLiked(ctx context.Context, momentID, userID uint, liked bool) error {
+	db := r.db.WithContext(ctx)
+	if !liked {
+		return db.Exec("DELETE FROM moment_likes WHERE moment_id = ? AND user_id = ?", momentID, userID).Error
+	}
+	return db.Exec(`INSERT INTO moment_likes (moment_id, user_id)
+		SELECT id, ? FROM moments WHERE id = ? AND is_publish
+		ON CONFLICT DO NOTHING`, userID, momentID).Error
 }

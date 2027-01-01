@@ -131,6 +131,8 @@ const isEllipsis = (page: number | string): page is string => {
     <div class="pagination-controls">
       <!-- 上一页 -->
       <button
+        type="button"
+        :aria-label="$t('common.previousPage')"
         class="pagination-btn"
         :class="{ disabled: !hasPrev }"
         :disabled="!hasPrev"
@@ -140,10 +142,15 @@ const isEllipsis = (page: number | string): page is string => {
       </button>
 
       <!-- 页码 -->
-      <template v-for="page in visiblePages" :key="page">
+      <template
+        v-for="(page, index) in visiblePages"
+        :key="isEllipsis(page) ? `gap-${index}` : page"
+      >
         <span v-if="isEllipsis(page)" class="pagination-ellipsis">...</span>
         <button
           v-else
+          type="button"
+          :aria-current="page === currentPage ? 'page' : undefined"
           class="pagination-btn pagination-number"
           :class="{ active: page === currentPage }"
           @click="goToPage(page)"
@@ -154,6 +161,8 @@ const isEllipsis = (page: number | string): page is string => {
 
       <!-- 下一页 -->
       <button
+        type="button"
+        :aria-label="$t('common.nextPage')"
         class="pagination-btn"
         :class="{ disabled: !hasNext }"
         :disabled="!hasNext"

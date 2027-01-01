@@ -85,6 +85,7 @@ var (
 	EmailNotRegistered   = NewError(10002, "该邮箱未注册").WithKey("error.emailNotRegistered").WithHTTPStatus(http.StatusNotFound)
 	AdminResetForbidden  = NewError(10004, "管理员及超级管理员账号不支持此方式重置密码").WithKey("error.adminResetForbidden").WithHTTPStatus(http.StatusForbidden)
 	LastSuperAdmin       = NewError(10004, "系统中至少需要保留一个超级管理员").WithKey("error.lastSuperAdmin").WithHTTPStatus(http.StatusForbidden)
+	OAuthAlreadyBound    = NewError(10006, "第三方身份已绑定到其他账号").WithKey("error.oauthAlreadyBound").WithHTTPStatus(http.StatusConflict)
 	OAuthNotBound        = NewError(10001, "未绑定该登录方式").WithKey("error.oauthNotBound").WithHTTPStatus(http.StatusBadRequest)
 	LastLoginMethod      = NewError(10001, "至少保留一种登录方式").WithKey("error.lastLoginMethod").WithHTTPStatus(http.StatusBadRequest)
 

@@ -31,6 +31,7 @@
     "/friend",
     "/fcircle",
     "/moment",
+    "/announcements",
     "/message",
     "/about",
     "/feedback",
@@ -168,7 +169,7 @@
     },
     "moments_size": {
       "type": "integer",
-      "title": "投稿の表示数",
+      "title": "ホームのカルーセルに表示する投稿数",
       "default": 30,
       "min": 1,
       "max": 100
@@ -192,12 +193,6 @@
       "type": "string",
       "title": "プレイリスト ID",
       "placeholder": "NetEase Cloud / QQ ミュージックのプレイリスト ID",
-      "default": ""
-    },
-    "announcement": {
-      "type": "string",
-      "title": "お知らせ",
-      "format": "textarea",
       "default": ""
     },
     "message_content": {

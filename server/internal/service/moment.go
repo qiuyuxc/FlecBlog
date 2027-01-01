@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strconv"
 
 	"flec_blog/internal/dto"
 	"flec_blog/internal/model"
@@ -18,13 +19,15 @@ import (
 // MomentService 动态服务
 type MomentService struct {
 	repo        *repository.MomentRepository
+	comments    *repository.CommentRepository
 	fileService *FileService
 }
 
 // NewMomentService 创建动态服务实例
-func NewMomentService(repo *repository.MomentRepository, fileService *FileService) *MomentService {
+func NewMomentService(repo *repository.MomentRepository, fileService *FileService, comments *repository.CommentRepository) *MomentService {
 	return &MomentService{
 		repo:        repo,
+		comments:    comments,
 		fileService: fileService,
 	}
 }
@@ -32,14 +35,53 @@ func NewMomentService(repo *repository.MomentRepository, fileService *FileServic
 // ============ 前台服务 ============
 
 // ListForWeb 获取前台动态列表
-func (s *MomentService) ListForWeb(ctx context.Context, page, pageSize int) ([]dto.MomentForWebResponse, int64, error) {
-	// 前台只显示已发布的动态
-	isPublish := true
-	moments, total, err := s.repo.List(ctx, page, pageSize, "", "", "", &isPublish, nil, nil, nil, nil, "", "")
-	if err != nil {
-		return nil, 0, err
+func (s *MomentService) ListForWeb(ctx context.Context, req *dto.ListMomentsForWebRequest) ([]dto.MomentForWebResponse, int64, error) {
+	var moments []model.Moment
+	var total int64
+	if req.ID > 0 {
+		// 从回复通知直接进入对应动态，独立于列表分页。
+		moment, err := s.repo.Get(ctx, req.ID)
+		if errors.Is(err, gorm.ErrRecordNotFound) || (err == nil && !moment.IsPublish) {
+			return nil, 0, errcode.MomentNotFound
+		}
+		if err != nil {
+			return nil, 0, err
+		}
+		moments, total = []model.Moment{*moment}, 1
+	} else {
+		isPublish := true
+		var err error
+		moments, total, err = s.repo.List(ctx, req.Page, req.PageSize, "", "", "", &isPublish, nil, nil, nil, nil, "", "")
+		if err != nil {
+			return nil, 0, err
+		}
 	}
 
+	comments := make(map[string][]dto.CommentResponse)
+	likes := make(map[uint][]dto.MomentLike)
+	if req.WithComments && len(moments) > 0 {
+		keys := make([]string, len(moments))
+		ids := make([]uint, len(moments))
+		for i := range moments {
+			ids[i] = moments[i].ID
+			keys[i] = strconv.FormatUint(uint64(moments[i].ID), 10)
+		}
+		people, err := s.repo.Likes(ctx, ids)
+		if err != nil {
+			return nil, 0, err
+		}
+		for _, person := range people {
+			likes[person.MomentID] = append(likes[person.MomentID], person)
+		}
+		rows, err := s.comments.MomentComments(ctx, keys)
+		if err != nil {
+			return nil, 0, err
+		}
+		for i := range rows {
+			key := rows[i].TargetKey
+			comments[key] = append(comments[key], *toCommentResponse(&rows[i]))
+		}
+	}
 	result := make([]dto.MomentForWebResponse, 0, len(moments))
 	for _, moment := range moments {
 		var content dto.MomentContent
@@ -48,6 +90,8 @@ func (s *MomentService) ListForWeb(ctx context.Context, page, pageSize int) ([]d
 		}
 
 		momentResp := dto.MomentForWebResponse{
+			Likes:       likes[moment.ID],
+			Comments:    comments[strconv.FormatUint(uint64(moment.ID), 10)],
 			ID:          moment.ID,
 			Content:     content,
 			IsPublish:   moment.IsPublish,
@@ -58,6 +102,17 @@ func (s *MomentService) ListForWeb(ctx context.Context, page, pageSize int) ([]d
 	}
 
 	return result, total, nil
+}
+
+func (s *MomentService) SetLiked(ctx context.Context, momentID, userID uint, liked bool) error {
+	published, err := s.comments.MomentPublished(ctx, momentID)
+	if err != nil {
+		return err
+	}
+	if !published {
+		return errcode.MomentNotFound
+	}
+	return s.repo.SetLiked(ctx, momentID, userID, liked)
 }
 
 // ============ 后台管理服务 ============

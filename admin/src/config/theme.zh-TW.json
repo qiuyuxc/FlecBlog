@@ -31,6 +31,7 @@
     "/friend",
     "/fcircle",
     "/moment",
+    "/announcements",
     "/message",
     "/about",
     "/feedback",
@@ -168,7 +169,7 @@
     },
     "moments_size": {
       "type": "integer",
-      "title": "動態數量",
+      "title": "首頁輪播動態數量",
       "default": 30,
       "min": 1,
       "max": 100
@@ -192,12 +193,6 @@
       "type": "string",
       "title": "歌單 ID",
       "placeholder": "網易雲 / QQ 音樂的歌單 ID",
-      "default": ""
-    },
-    "announcement": {
-      "type": "string",
-      "title": "公告",
-      "format": "textarea",
       "default": ""
     },
     "message_content": {

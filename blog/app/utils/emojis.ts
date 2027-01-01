@@ -3,7 +3,7 @@ import type { EmojiGroup } from '../../types/comment';
 // 全局缓存
 let groupsCache: EmojiGroup[] | null = null;
 let groupsPromise: Promise<EmojiGroup[]> | null = null;
-let emojiMapCache: Map<string, string> | null = null;
+const emojiMapCache = shallowRef<Map<string, string> | null>(null);
 
 /**
  * 加载表情分组数据（带缓存）。
@@ -33,7 +33,7 @@ export async function loadEmojiGroups(emojisUrl: string): Promise<EmojiGroup[]> 
  * 加载 `:key:` → url 映射（仅 image 类型），用于评论渲染。
  */
 export async function loadEmojiMap(emojisUrl: string): Promise<Map<string, string>> {
-  if (emojiMapCache) return emojiMapCache;
+  if (emojiMapCache.value) return emojiMapCache.value;
 
   const groups = await loadEmojiGroups(emojisUrl);
   const map = new Map<string, string>();
@@ -44,7 +44,7 @@ export async function loadEmojiMap(emojisUrl: string): Promise<Map<string, strin
       }
     }
   }
-  emojiMapCache = map;
+  emojiMapCache.value = map;
   return map;
 }
 
@@ -52,7 +52,7 @@ export async function loadEmojiMap(emojisUrl: string): Promise<Map<string, strin
  * 获取缓存的表情映射（同步）
  */
 export function getEmojiMapSync(): Map<string, string> | null {
-  return emojiMapCache;
+  return emojiMapCache.value;
 }
 
 /**
@@ -62,7 +62,7 @@ export function replaceEmojisInText(text: string, emojiMap: Map<string, string>)
   return text.replace(/:([^:\s]+):/g, (match, key) => {
     const url = emojiMap.get(key);
     if (url) {
-      return `<img src="${url}" alt="${key}" class="emoji-image" title="${key}" />`;
+      return `<img src="${url}" alt="${key}" class="emoji-image" loading="lazy" decoding="async" title="${key}" />`;
     }
     return match;
   });

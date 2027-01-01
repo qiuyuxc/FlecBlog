@@ -3,14 +3,9 @@ package i18n
 // jaTexts 日語出站文案詞條
 var jaTexts = map[string]string{ //nolint:gosec // 词条键名含 password，非凭据
 	// 通用
-	"common.anonymous":   "匿名ユーザー",
-	"common.unknown":     "不明",
-	"common.local":       "ローカル",
-	"common.deletedUser": "削除されたユーザー",
-
-	// 评论展示占位
-	"comment.deletedPlaceholder": "このコメントは削除されました",
-	"comment.hiddenPlaceholder":  "このコメントは非表示になりました",
+	"common.anonymous": "匿名ユーザー",
+	"common.unknown":   "不明",
+	"common.local":     "ローカル",
 
 	// 文章导入
 	"article.untitled": "無題の記事",

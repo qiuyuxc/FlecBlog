@@ -154,9 +154,7 @@ func (r *StatsRepository) GetTotalComments() (int64, error) {
 // GetTotalVisibleComments 获取可见评论总数
 func (r *StatsRepository) GetTotalVisibleComments() (int64, error) {
 	var count int64
-	err := r.db.Model(&model.Comment{}).
-		Where("status = ? AND deleted_at IS NULL", 1).
-		Count(&count).Error
+	err := visibleComments(r.db).Count(&count).Error
 	return count, err
 }
 

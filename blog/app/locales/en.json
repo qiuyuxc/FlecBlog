@@ -157,7 +157,7 @@
     "cancelReply": "Cancel reply",
     "contentPlaceholder": "Write a comment... Markdown supported",
     "deleteComment": "Delete comment",
-    "deleteConfirm": "Are you sure you want to delete this comment? It cannot be recovered once deleted.",
+    "deleteConfirm": "Withdraw this comment? Other replies will be kept.",
     "emoji": "Emoji",
     "emojiLoadFailed": "Failed to load the emoji pack",
     "emojiNotConfigured": "Emoji pack is not configured",
@@ -221,6 +221,8 @@
     "linkCopied": "Link copied to clipboard",
     "loadMore": "Load more",
     "loading": "Loading",
+    "previousPage": "Previous page",
+    "nextPage": "Next page",
     "loadingEllipsis": "Loading...",
     "loadingFriends": "Loading links...",
     "loggingIn": "Signing in, please wait...",
@@ -229,6 +231,7 @@
     "moreOptions": "More options",
     "noCircleContent": "No posts yet",
     "noFriendLinks": "No links yet",
+    "noAnnouncements": "No announcements yet",
     "noMoments": "No moments yet",
     "noNotifications": "No notifications",
     "normalUser": "User",
@@ -263,7 +266,8 @@
     "uploadImage": "Upload image",
     "uploading": "Uploading...",
     "user": "User",
-    "video": "Video"
+    "video": "Video",
+    "colon": ": "
   },
   "content": {
     "ask": {
@@ -493,7 +497,6 @@
         "t6": ": player state such as volume, progress, and play order",
         "t7": ": when the email-binding reminder was dismissed",
         "t8": ": whether a feature tip has already been shown",
-        "announcement": "stores the home page announcement you dismissed",
         "t9": "In addition, SessionStorage briefly records the scroll position when navigating away, so it can be restored when you return to a list; it expires when the tab is closed."
       },
       "s4": {
@@ -649,27 +652,8 @@
     },
     "friend-guide": {
       "notice": {
-        "t1": "Link page disclaimer",
-        "t2": "This blog complies with the relevant laws of the People's Republic of China. This page only provides quick links created for learning and convenience; the links and recommended articles listed here belong to other websites. I cannot check every word of every article, nor can I know whether an author has since added content that violates the law or harms visitors' computers. Some linked sites may not be registered or have verified domain names, so all of them may carry risks. Please keep this in mind.",
-        "t3": "Within my ability, I will, including but not limited to:",
-        "t4": "Check the titles of most linked posts for potentially risky content",
-        "t5": "Check recommended posts from partner sites for risky content",
-        "t6": "Still, when you follow these links, the following cannot be ruled out:",
-        "t7": "The author changed where a link points and replaced its content",
-        "t8": "The author's server was attacked, hijacked, or injected with malicious content",
-        "t9": "The author's domain expired and was taken over by someone else",
-        "t10": "The author edited a post to add phishing links, ads, or other junk",
-        "t11": "Weak privacy practices led to intrusion or leakage of user data",
-        "t12": "If following a link from this page causes you any loss, I apologize, and suggest leaving a reply on this page if you find a problem. It is usually handled quickly. If it is not resolved for a long time, please contact",
-        "t13": ".",
-        "t14": "the site administrator"
-      },
-      "applyTemplate": {
-        "t1": "Site name:",
-        "t2": "Site URL:",
-        "t3": "Avatar image URL:",
-        "t4": "Site description:",
-        "t5": "Site screenshot (optional):"
+        "title": "Visiting linked sites",
+        "body": "Each linked site is maintained by its owner. Content and destinations can change. Please leave a comment or contact me if a link breaks or redirects unexpectedly."
       }
     },
     "privacy": {
@@ -723,7 +707,7 @@
         "t5": "Music API",
         "t6": ": requests are made to a third-party music API to fetch playlists and track information",
         "t7": "Third-party sign-in",
-        "t8": ": when GitHub, Google, Microsoft, QQ, WeChat, Feishu, or generic OIDC sign-in is enabled, authentication is performed by the corresponding platform and we only receive the account identifier it returns",
+        "t8": ": when GitHub, Gitee, Google, Microsoft, QQ, WeChat, Feishu, or generic OIDC sign-in is enabled, authentication is performed by the corresponding platform and we only receive the account identifier it returns",
         "t9": "Email service",
         "t10": ": used to send subscription updates, comment reply notifications, and account-related emails"
       },
@@ -1002,10 +986,8 @@
   },
   "friend": {
     "addSite": "Add this site",
-    "applied": "Your link request has been submitted. Thank you, we will process it as soon as possible.",
-    "applyRequiresLogin": "Applying for a link requires",
-    "applyRequiresLoginHighlight": "signing in",
-    "applyRequiresLoginSuffix": ", so that every application is genuine and traceable.",
+    "applied": "Your link request was received. Thanks for sharing!",
+    "applyRequiresLogin": "Sign in to use the form, or choose a comment template.",
     "applyTitle": "Link application",
     "description": "Browse my link partners and discover great blogs and websites",
     "fieldScreenshot": "Site screenshot",
@@ -1014,44 +996,35 @@
     "fieldSiteLink": "Site link",
     "fieldSiteName": "Site name",
     "fieldSiteScreenshot": "Site screenshot",
-    "formApplyIntro": "Applying via the form is easier. Just fill in the basics of your site; the system will notify the administrator, which reduces mistakes and speeds things up.",
+    "formApplyIntro": "Send your site details directly to the site owner for review.",
     "formApplyTab": "Apply via form",
-    "formSubmit": "Submit via form",
-    "formatOne": "Format 1",
-    "formatTwo": "Format 2",
+    "formSubmit": "Open form",
+    "formatOne": "YAML comment",
+    "formatTwo": "Text comment",
     "general": "General",
     "lostLinks": "Lost links",
-    "mutualRules": "Mutual link rules",
-    "quickApply": "Quick apply",
-    "quickSubmit": "Quick submit",
-    "recommendForm": "Applying via the form is recommended",
-    "rule1Highlight1": "blog",
-    "rule1Highlight2": "five original articles",
-    "rule1Middle": " and has at least",
-    "rule1Prefix": "Make sure your site is a",
-    "rule1Suffix": ".",
-    "rule2": "For consistency and aesthetics of the link pages, your nickname may be shortened.",
-    "rule3Highlight": "free",
-    "rule3Prefix": "If your site uses a",
-    "rule3Suffix": " domain, it will be added based on site quality.",
-    "rule4Highlight": "site is not maintained for three months or contains violating content, the link will be removed",
-    "rule4Prefix": "If a",
-    "rule4Suffix": ". If the site recovers, contact me to re-add it.",
-    "siteAvatarPlaceholder": "Link to your site avatar or logo",
+    "mutualRules": "Exchanging links",
+    "quickApply": "Request a link",
+    "quickSubmit": "Fill in comment",
+    "siteAvatarPlaceholder": "Optional logo URL",
     "siteDescPlaceholder": "Briefly describe your site",
     "siteNamePlaceholder": "Enter your site name",
-    "siteScreenshotPlaceholder": "Optional: link to a site screenshot",
+    "siteScreenshotPlaceholder": "Optional screenshot URL",
     "submitApplication": "Submit application",
-    "textAvatar": "Avatar image URL (please provide a clear image, I will host it on my own CDN):",
-    "textDescr": "Site description:",
-    "textLink": "Site URL (must be a blog URL, not a personal homepage):",
-    "textName": "Site name (keep it short):",
-    "textScreenshot": "Site screenshot (optional):",
-    "yamlAvatar": "Avatar image URL (please provide a clear image, I will host it on my own CDN)",
-    "yamlDescr": "Site description",
-    "yamlLink": "Site URL (must be a blog URL, not a personal homepage)",
-    "yamlName": "Site name (keep it short)",
-    "yamlScreenshot": "Site screenshot (optional)"
+    "textAvatar": "Logo URL (optional):",
+    "textDescr": "Short description:",
+    "textLink": "Site URL:",
+    "textName": "Site name:",
+    "textScreenshot": "Screenshot URL (optional):",
+    "yamlAvatar": "Logo URL (optional)",
+    "yamlDescr": "Short description",
+    "yamlLink": "Site URL",
+    "yamlName": "Site name",
+    "yamlScreenshot": "Screenshot URL (optional)",
+    "rule1": "Share a blog or personal site you maintain. Please check that the homepage and posts are accessible.",
+    "rule2": "Copy the site details below to add a link here. You can also share your own links page.",
+    "rule3": "Include your site name, URL and a short description. A logo and screenshot are optional. Use publicly accessible image URLs.",
+    "rule4": "Leave a comment if your URL or details change. Links that stay offline or redirect unexpectedly may be hidden until you let me know they are back."
   },
   "index": {
     "commentCount": "{n} comments",
@@ -1090,9 +1063,12 @@
     "imageType": "Image post",
     "linkType": "Link share",
     "musicType": "Music post",
-    "recentOnly": "Showing only the latest {n} posts",
     "title": "Moments",
-    "videoType": "Video post"
+    "videoType": "Video post",
+    "all": "All moments",
+    "reply": "replied to",
+    "like": "Like",
+    "unlike": "Unlike"
   },
   "nav": {
     "themeMode": "{current} mode. Switch to {next}",
@@ -1146,7 +1122,8 @@
     "viewAllTags": "View all {n} tags",
     "viewCategory": "View category {name}, {n} articles",
     "viewTag": "View tag: {name}, {n} articles",
-    "visitContact": "Visit {name}"
+    "visitContact": "Visit {name}",
+    "announcementCenter": "Announcements"
   },
   "notification": {
     "description": "See all your notifications and stay up to date",
@@ -1243,7 +1220,8 @@
     "websiteLabel": "Website",
     "websitePlaceholder": "https://example.com (optional)",
     "wrongOldPassword": "The current password is incorrect",
-    "wrongPassword": "Incorrect password, please try again"
+    "wrongPassword": "Incorrect password, please try again",
+    "linkProvider": "Link {provider}"
   },
   "search": {
     "notFound": "No matching articles found",
@@ -1252,6 +1230,7 @@
   "seo": {
     "aboutDescription": "Learn about the blogger, their background and story",
     "aboutTitle": "About",
+    "announcementsDescription": "Browse site announcements and updates by publication date.",
     "archiveDescription": "Browse all article archives, {n} articles in total, in chronological order",
     "archiveListTitle": "Archives - {year}-{month}",
     "archiveYearMonthDescription": "All {n} articles published in {year}-{month}",

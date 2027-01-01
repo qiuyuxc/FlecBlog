@@ -56,6 +56,10 @@ export function deleteComment(id: number): Promise<void> {
   return request.delete(`/admin/comments/${id}`);
 }
 
+export function restoreComment(id: number): Promise<void> {
+  return request.post(`/admin/comments/${id}/restore`);
+}
+
 /**
  * 导入评论
  * @param formData 包含文件和参数的 FormData

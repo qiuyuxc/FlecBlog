@@ -33,6 +33,10 @@
           <i class="ri-chat-3-line ri-lg"></i>
           <template #title>{{ t('nav.moments') }}</template>
         </el-menu-item>
+        <el-menu-item index="/announcements">
+          <i class="ri-megaphone-line ri-lg"></i>
+          <template #title>{{ t('nav.announcements') }}</template>
+        </el-menu-item>
         <el-menu-item index="/pages">
           <i class="ri-pages-line ri-lg"></i>
           <template #title>{{ t('nav.pages') }}</template>
@@ -125,6 +129,7 @@ const subMenus = ['content', 'interaction', 'management'];
 const routeToParent: Record<string, string> = {
   '/articles': 'content',
   '/moments': 'content',
+  '/announcements': 'content',
   '/pages': 'content',
   '/links': 'content',
   '/friends': 'interaction',

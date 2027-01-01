@@ -1,3 +1,4 @@
+import type { Comment } from './comment';
 import type { MusicSource } from './music';
 
 /**
@@ -46,6 +47,8 @@ export interface Moment {
   id: number;
   content: MomentContent;
   publish_time: string;
+  comments?: Comment[];
+  likes?: { user_id: number; nickname: string }[];
 }
 
 /**

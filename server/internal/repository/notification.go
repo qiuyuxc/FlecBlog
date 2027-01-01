@@ -21,16 +21,18 @@ func NewNotificationRepository(db *gorm.DB) *NotificationRepository {
 
 // ============ 查询方法 ============
 
+func (r *NotificationRepository) notificationIDs(ctx context.Context, types []model.NotificationType) *gorm.DB {
+	db := r.db.WithContext(ctx)
+	return db.Model(&model.Notification{}).Select("id").Where("type IN ?", types).
+		Where("type <> ? OR target_id IN (?)", model.TypeCommentReply, visibleComments(db).Select("id"))
+}
+
 // List 获取用户特定类型的通知列表
 func (r *NotificationRepository) List(ctx context.Context, userID uint, notifTypes []model.NotificationType, offset, limit int) ([]model.UserNotification, int64, error) {
 	var userNotifications []model.UserNotification
 	var total int64
 
-	// 子查询：获取符合类型条件的通知ID
-	subQuery := r.db.WithContext(ctx).
-		Model(&model.Notification{}).
-		Select("id").
-		Where("type IN ?", notifTypes)
+	subQuery := r.notificationIDs(ctx, notifTypes)
 
 	// 主查询：根据用户ID和通知类型过滤
 	query := r.db.WithContext(ctx).
@@ -56,11 +58,7 @@ func (r *NotificationRepository) List(ctx context.Context, userID uint, notifTyp
 func (r *NotificationRepository) GetUnreadCount(ctx context.Context, userID uint, notifTypes []model.NotificationType) (int64, error) {
 	var count int64
 
-	// 子查询：获取符合类型条件的通知ID
-	subQuery := r.db.WithContext(ctx).
-		Model(&model.Notification{}).
-		Select("id").
-		Where("type IN ?", notifTypes)
+	subQuery := r.notificationIDs(ctx, notifTypes)
 
 	err := r.db.WithContext(ctx).
 		Model(&model.UserNotification{}).

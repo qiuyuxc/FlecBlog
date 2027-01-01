@@ -31,10 +31,15 @@ const goToCategory = () => {
 </script>
 
 <template>
-  <header
-    class="post-header"
-    :style="{ backgroundImage: article?.cover ? `url(${article.cover})` : 'none' }"
-  >
+  <header class="post-header">
+    <img
+      v-if="article?.cover"
+      class="post-backdrop"
+      :src="article.cover"
+      alt=""
+      decoding="async"
+      fetchpriority="high"
+    />
     <div v-if="article" class="post-info">
       <h1 class="post-title">{{ article.title }}</h1>
 
@@ -128,9 +133,13 @@ const goToCategory = () => {
   width: 100%;
   margin-top: -4rem; // 向上延伸 4rem（NavBar 的高度）
   padding-top: 4rem; // 补偿内容位置
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
+  .post-backdrop {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
   z-index: 0; // 确保在 NavBar (z-index: 50) 下方
 
   // 添加遮罩层，确保文字清晰可见

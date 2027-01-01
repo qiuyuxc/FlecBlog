@@ -47,7 +47,7 @@ func NewUserController(userService *service.UserService, verificationService *se
 //	@Summary		第三方认证
 //	@Description	跳转到第三方认证页面，支持登录和绑定
 //	@Tags			认证
-//	@Param			provider	path	string	true	"提供商 (github/google/qq)"
+//	@Param			provider	path	string	true	"提供商 (github/gitee/google/qq/microsoft/oidc)"
 //	@Param			action		query	string	false	"操作类型：login(默认) 或 bind"
 //	@Param			token		query	string	false	"绑定时的认证token"
 //	@Param			redirect	query	string	false	"成功后跳转的页面路径"
@@ -96,7 +96,7 @@ func (c *UserController) BeginAuth(ctx *gin.Context) {
 //	@Summary		第三方认证回调
 //	@Description	处理第三方登录回调，返回 Token 并跳转
 //	@Tags			认证
-//	@Param			provider	path	string	true	"提供商 (github/google/qq)"
+//	@Param			provider	path	string	true	"提供商 (github/gitee/google/qq/microsoft/oidc)"
 //	@Router			/auth/{provider}/callback [get]
 func (c *UserController) AuthCallback(ctx *gin.Context) {
 	provider := ctx.Param("provider")
@@ -137,7 +137,7 @@ func (c *UserController) AuthCallback(ctx *gin.Context) {
 	ctx.Request.URL.RawQuery = q.Encode()
 
 	oauthUser, err := gothic.CompleteUserAuth(ctx.Writer, ctx.Request)
-	if err != nil {
+	if err != nil || oauthUser.UserID == "" || (provider == "gitee" && oauthUser.UserID == "0") {
 		auth.RedirectAuthError(ctx, frontendBaseURL, action, redirect, "OAuth 认证失败", err)
 		return
 	}
@@ -822,7 +822,7 @@ func (c *UserController) DeactivateAccount(ctx *gin.Context) {
 //	@Accept			json
 //	@Produce		json
 //	@Security		BearerAuth
-//	@Param			provider	path		string	true	"提供商 (github/google)"
+//	@Param			provider	path		string	true	"提供商 (github/gitee/google/qq/microsoft/oidc)"
 //	@Success		200			{object}	response.Response
 //	@Failure		400			{object}	response.Response
 //	@Failure		401			{object}	response.Response
@@ -838,7 +838,7 @@ func (c *UserController) UnbindOAuth(ctx *gin.Context) {
 
 	// 验证提供商类型
 	provider := ctx.Param("provider")
-	if provider != "github" && provider != "google" && provider != "qq" && provider != "oidc" && provider != "microsoft" {
+	if provider != "github" && provider != "gitee" && provider != "google" && provider != "qq" && provider != "oidc" && provider != "microsoft" {
 		response.Error(ctx, errcode.LoginTypeUnsupported)
 		return
 	}
@@ -868,7 +868,7 @@ func (c *UserController) UnbindOAuth(ctx *gin.Context) {
 //	@Param			role		query		string	false	"角色筛选（super_admin/admin/user/guest）"
 //	@Param			is_enabled	query		bool	false	"状态筛选（true:启用 false:禁用）"
 //	@Param			is_deleted	query		bool	false	"是否已删除（true:已删除 false:未删除）"
-//	@Param			login_method	query		string	false	"登录方式筛选（password/github/google/qq/microsoft）"
+//	@Param			login_method	query		string	false	"登录方式筛选（password/github/gitee/google/qq/microsoft/oidc）"
 //	@Param			last_login_start	query		string	false	"最后登录开始时间（格式：2006-01-02）"
 //	@Param			last_login_end	query		string	false	"最后登录结束时间（格式：2006-01-02）"
 //	@Param			start_time	query		string	false	"注册开始时间（格式：2006-01-02）"
@@ -1007,28 +1007,47 @@ func (c *UserController) Update(ctx *gin.Context) {
 //	@Failure		500	{object}	response.Response
 //	@Router			/admin/users/{id} [delete]
 func (c *UserController) Delete(ctx *gin.Context) {
+	c.manageUser(ctx, c.userService.Delete)
+}
+
+func (c *UserController) Restore(ctx *gin.Context) {
+	var req struct {
+		Email string `json:"email" binding:"omitempty,email,max=100"`
+	}
+	if ctx.Request.ContentLength != 0 {
+		if err := ctx.ShouldBindJSON(&req); err != nil {
+			response.Error(ctx, errcode.InvalidEmail)
+			return
+		}
+	}
+	c.manageUser(ctx, func(operator *model.User, id uint) error {
+		return c.userService.Restore(operator, id, req.Email)
+	})
+}
+
+func (c *UserController) ReleaseEmail(ctx *gin.Context) {
+	c.manageUser(ctx, c.userService.ReleaseEmail)
+}
+
+func (c *UserController) Purge(ctx *gin.Context) {
+	c.manageUser(ctx, c.userService.Purge)
+}
+
+func (c *UserController) manageUser(ctx *gin.Context, action func(*model.User, uint) error) {
 	userID, err := strconv.ParseUint(ctx.Param("id"), 10, 32)
-	if err != nil {
+	if err != nil || userID == 0 {
 		response.Error(ctx, errcode.InvalidUserID)
 		return
 	}
-
-	operator, ok := ctx.Get("user")
-	if !ok {
-		response.Error(ctx, errcode.CurrentUserNotFound)
-		return
-	}
-
+	operator, _ := ctx.Get("user")
 	authUser, ok := operator.(*model.User)
 	if !ok || authUser == nil {
 		response.Error(ctx, errcode.CurrentUserInvalid)
 		return
 	}
-
-	if err := c.userService.Delete(authUser, uint(userID)); err != nil {
+	if err := action(authUser, uint(userID)); err != nil {
 		response.Error(ctx, err)
 		return
 	}
-
 	response.Success(ctx, nil)
 }

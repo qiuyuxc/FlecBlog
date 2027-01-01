@@ -1,108 +1,60 @@
 <template>
   <el-form :model="form" label-width="140px" class="setting-form">
-    <el-divider content-position="left">{{ t('setting.oauth.divGithub') }}</el-divider>
-    <el-form-item>
-      <template #label>
-        <span :class="{ 'field-modified': isFieldModified('github.enabled') }">{{
-          t('setting.oauth.enableGithub')
-        }}</span>
-      </template>
-      <el-switch
-        v-model="form['github.enabled']"
-        active-value="true"
-        inactive-value="false"
-        :disabled="loading"
-      />
-    </el-form-item>
-    <el-form-item>
-      <template #label>
-        <span :class="{ 'field-modified': isFieldModified('github.client_id') }">Client ID</span>
-      </template>
-      <el-input
-        v-model="form['github.client_id']"
-        placeholder="GitHub Client ID"
-        :disabled="loading"
-      />
-    </el-form-item>
-    <el-form-item>
-      <template #label>
-        <span :class="{ 'field-modified': isFieldModified('github.client_secret') }"
-          >Client Secret</span
-        >
-      </template>
-      <el-input
-        v-model="form['github.client_secret']"
-        type="password"
-        show-password
-        placeholder="GitHub Client Secret"
-        :disabled="loading"
-        autocomplete="off"
-      />
-    </el-form-item>
-    <el-form-item>
-      <template #label>
-        <span :class="{ 'field-modified': isFieldModified('github.redirect_url') }">{{
-          t('setting.oauth.redirectUrl')
-        }}</span>
-      </template>
-      <el-input
-        v-model="form['github.redirect_url']"
-        :placeholder="t('setting.oauth.redirectUrlPlaceholder', { provider: 'github' })"
-        :disabled="loading"
-      />
-    </el-form-item>
-
-    <el-divider content-position="left">{{ t('setting.oauth.divGoogle') }}</el-divider>
-    <el-form-item>
-      <template #label>
-        <span :class="{ 'field-modified': isFieldModified('google.enabled') }">{{
-          t('setting.oauth.enableGoogle')
-        }}</span>
-      </template>
-      <el-switch
-        v-model="form['google.enabled']"
-        active-value="true"
-        inactive-value="false"
-        :disabled="loading"
-      />
-    </el-form-item>
-    <el-form-item>
-      <template #label>
-        <span :class="{ 'field-modified': isFieldModified('google.client_id') }">Client ID</span>
-      </template>
-      <el-input
-        v-model="form['google.client_id']"
-        placeholder="Google Client ID"
-        :disabled="loading"
-      />
-    </el-form-item>
-    <el-form-item>
-      <template #label>
-        <span :class="{ 'field-modified': isFieldModified('google.client_secret') }"
-          >Client Secret</span
-        >
-      </template>
-      <el-input
-        v-model="form['google.client_secret']"
-        type="password"
-        show-password
-        placeholder="Google Client Secret"
-        :disabled="loading"
-        autocomplete="off"
-      />
-    </el-form-item>
-    <el-form-item>
-      <template #label>
-        <span :class="{ 'field-modified': isFieldModified('google.redirect_url') }">{{
-          t('setting.oauth.redirectUrl')
-        }}</span>
-      </template>
-      <el-input
-        v-model="form['google.redirect_url']"
-        :placeholder="t('setting.oauth.redirectUrlPlaceholder', { provider: 'google' })"
-        :disabled="loading"
-      />
-    </el-form-item>
+    <template v-for="provider in providers" :key="provider.id">
+      <el-divider content-position="left">{{ t(`setting.oauth.div${provider.key}`) }}</el-divider>
+      <el-form-item>
+        <template #label>
+          <span :class="{ 'field-modified': isFieldModified(`${provider.id}.enabled`) }">{{
+            t(`setting.oauth.enable${provider.key}`)
+          }}</span>
+        </template>
+        <el-switch
+          v-model="form[`${provider.id}.enabled`]"
+          active-value="true"
+          inactive-value="false"
+          :disabled="loading"
+        />
+      </el-form-item>
+      <el-form-item>
+        <template #label>
+          <span :class="{ 'field-modified': isFieldModified(`${provider.id}.client_id`) }"
+            >Client ID</span
+          >
+        </template>
+        <el-input
+          v-model="form[`${provider.id}.client_id`]"
+          :placeholder="`${provider.name} Client ID`"
+          :disabled="loading"
+        />
+      </el-form-item>
+      <el-form-item>
+        <template #label>
+          <span :class="{ 'field-modified': isFieldModified(`${provider.id}.client_secret`) }"
+            >Client Secret</span
+          >
+        </template>
+        <el-input
+          v-model="form[`${provider.id}.client_secret`]"
+          type="password"
+          show-password
+          :placeholder="`${provider.name} Client Secret`"
+          :disabled="loading"
+          autocomplete="off"
+        />
+      </el-form-item>
+      <el-form-item>
+        <template #label>
+          <span :class="{ 'field-modified': isFieldModified(`${provider.id}.redirect_url`) }">{{
+            t('setting.oauth.redirectUrl')
+          }}</span>
+        </template>
+        <el-input
+          v-model="form[`${provider.id}.redirect_url`]"
+          :placeholder="t('setting.oauth.redirectUrlPlaceholder', { provider: provider.id })"
+          :disabled="loading"
+        />
+      </el-form-item>
+    </template>
 
     <el-divider content-position="left">{{ t('setting.oauth.divQq') }}</el-divider>
     <el-form-item>
@@ -260,6 +212,28 @@
     </el-form-item>
     <el-form-item>
       <template #label>
+        <span :class="{ 'field-modified': isFieldModified('oidc.icon') }">{{
+          t('setting.oauth.icon')
+        }}</span>
+      </template>
+      <ImageUploader
+        ref="iconUploaderRef"
+        v-model="form['oidc.icon']"
+        upload-type="blog_icon"
+        width="64px"
+        height="64px"
+        :disabled="loading"
+      />
+      <el-input
+        v-if="!form['oidc.icon'].startsWith('blob:')"
+        v-model.trim="form['oidc.icon']"
+        :placeholder="t('setting.oauth.iconUrl')"
+        :disabled="loading"
+        clearable
+      />
+    </el-form-item>
+    <el-form-item>
+      <template #label>
         <span :class="{ 'field-modified': isFieldModified('oidc.issuer_url') }">Issuer URL</span>
       </template>
       <el-input
@@ -324,10 +298,20 @@
 </template>
 
 <script setup lang="ts">
+import { ref } from 'vue';
+import ImageUploader from '@/components/common/ImageUploader.vue';
 import { t } from '@/utils/i18n';
 import type { OAuthForm } from '@/types/setting';
 import { isSuperAdmin } from '@/utils/auth';
 import OIDCClients from './OIDCClients.vue';
+
+const providers = [
+  { id: 'github', name: 'GitHub', key: 'Github' },
+  { id: 'gitee', name: 'Gitee', key: 'Gitee' },
+  { id: 'google', name: 'Google', key: 'Google' },
+] as const;
+const iconUploaderRef = ref<InstanceType<typeof ImageUploader>>();
+defineExpose({ iconUploaderRef });
 
 const form = defineModel<OAuthForm>('form', { required: true });
 

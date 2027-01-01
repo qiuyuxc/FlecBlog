@@ -14,9 +14,9 @@ const requestURL = useRequestURL();
 
 const siteConfig = computed(() => ({
   name: basicConfig.value.title,
-  link: requestURL.origin,
+  link: basicConfig.value.blog_url || requestURL.origin,
   avatar: basicConfig.value.favicon,
-  description: themeConfig.value.slogan,
+  description: themeConfig.value.slogan || basicConfig.value.description,
   screenshot: themeConfig.value.screenshot,
 }));
 
@@ -68,11 +68,11 @@ const applyTemplates = {
   screenshot:
 \`\`\``,
   text: `\`\`\`text
-${$t('content.friend-guide.applyTemplate.t1')}
-${$t('content.friend-guide.applyTemplate.t2')}
-${$t('content.friend-guide.applyTemplate.t3')}
-${$t('content.friend-guide.applyTemplate.t4')}
-${$t('content.friend-guide.applyTemplate.t5')}
+${$t('friend.textName')}
+${$t('friend.textLink')}
+${$t('friend.textAvatar')}
+${$t('friend.textDescr')}
+${$t('friend.textScreenshot')}
 \`\`\``,
 };
 
@@ -128,58 +128,22 @@ watch(showForm, newValue => {
 </script>
 
 <template>
-  <!-- 免责声明 -->
   <details class="fold">
-    <summary>{{ $t('content.friend-guide.notice.t1') }}</summary>
+    <summary>{{ $t('content.friend-guide.notice.title') }}</summary>
     <div class="fold-content">
-      <p>
-        {{ $t('content.friend-guide.notice.t2') }}
-      </p>
-      <p>{{ $t('content.friend-guide.notice.t3') }}</p>
-      <ol>
-        <li>{{ $t('content.friend-guide.notice.t4') }}</li>
-        <li>{{ $t('content.friend-guide.notice.t5') }}</li>
-      </ol>
-      <p>{{ $t('content.friend-guide.notice.t6') }}</p>
-      <ol>
-        <li>{{ $t('content.friend-guide.notice.t7') }}</li>
-        <li>{{ $t('content.friend-guide.notice.t8') }}</li>
-        <li>{{ $t('content.friend-guide.notice.t9') }}</li>
-        <li>{{ $t('content.friend-guide.notice.t10') }}</li>
-        <li>{{ $t('content.friend-guide.notice.t11') }}</li>
-      </ol>
-      <p>
-        {{ $t('content.friend-guide.notice.t12') }}
-        <a v-if="contactEmail" :href="`mailto:${contactEmail}`" class="highlight">{{
-          contactEmail
-        }}</a>
-        <span v-else>{{ $t('content.friend-guide.notice.t14') }}</span
-        >{{ $t('content.friend-guide.notice.t13') }}
-      </p>
+      <p>{{ $t('content.friend-guide.notice.body') }}</p>
+      <a v-if="contactEmail" :href="`mailto:${contactEmail}`" class="highlight">{{
+        contactEmail
+      }}</a>
     </div>
   </details>
 
-  <!-- 互链规则 -->
   <h3>{{ $t('friend.mutualRules') }}</h3>
   <ol>
-    <li>
-      {{ $t('friend.rule1Prefix') }}
-      <span class="highlight">{{ $t('friend.rule1Highlight1') }}</span>
-      {{ $t('friend.rule1Middle') }}
-      <span class="highlight">{{ $t('friend.rule1Highlight2') }}</span
-      >{{ $t('friend.rule1Suffix') }}
-    </li>
+    <li>{{ $t('friend.rule1') }}</li>
     <li>{{ $t('friend.rule2') }}</li>
-    <li>
-      {{ $t('friend.rule3Prefix') }}
-      <span class="highlight">{{ $t('friend.rule3Highlight') }}</span>
-      {{ $t('friend.rule3Suffix') }}
-    </li>
-    <li>
-      {{ $t('friend.rule4Prefix') }}
-      <span class="highlight">{{ $t('friend.rule4Highlight') }}</span
-      >{{ $t('friend.rule4Suffix') }}
-    </li>
+    <li>{{ $t('friend.rule3') }}</li>
+    <li>{{ $t('friend.rule4') }}</li>
   </ol>
 
   <!-- 添加本站 -->
@@ -286,13 +250,8 @@ watch(showForm, newValue => {
       <div v-show="activeApplyTab === 'form'" class="apply-format">
         <div class="form-apply-content">
           <div>
-            <p class="title">{{ $t('friend.recommendForm') }}</p>
             <p>{{ $t('friend.formApplyIntro') }}</p>
-            <p>
-              {{ $t('friend.applyRequiresLogin')
-              }}<b>{{ $t('friend.applyRequiresLoginHighlight') }}</b
-              >{{ $t('friend.applyRequiresLoginSuffix') }}
-            </p>
+            <p v-if="!isLoggedIn">{{ $t('friend.applyRequiresLogin') }}</p>
           </div>
           <ClientOnly>
             <button v-if="isLoggedIn" class="submit-btn" @click="showApplyForm">

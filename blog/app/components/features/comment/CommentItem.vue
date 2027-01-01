@@ -98,6 +98,7 @@ const handleReplyClick = () => {
           :alt="comment.user.nickname"
           class="comment-avatar"
           loading="lazy"
+          decoding="async"
         />
       </a>
       <NuxtImg
@@ -106,6 +107,7 @@ const handleReplyClick = () => {
         :alt="comment.user.nickname"
         class="comment-avatar"
         loading="lazy"
+        decoding="async"
       />
     </div>
 

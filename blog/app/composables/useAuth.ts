@@ -68,6 +68,7 @@ export const logoutUser = (): void => {
 
 const socialProviders = [
   { id: 'github', name: 'GitHub', icon: 'ri-github-fill' },
+  { id: 'gitee', name: 'Gitee', icon: 'ri-gitee-fill' },
   { id: 'google', name: 'Google', icon: 'ri-google-fill' },
   { id: 'qq', name: 'QQ', icon: 'ri-qq-fill' },
   { id: 'microsoft', name: 'Microsoft', icon: 'ri-microsoft-fill' },
@@ -79,7 +80,12 @@ const socialProviders = [
 export function useRegistration() {
   const { basicConfig, oauthConfig } = useSysConfig();
   const providers = computed(() =>
-    socialProviders.filter(({ id }) => oauthConfig.value[`${id}.enabled`] === 'true')
+    socialProviders
+      .filter(({ id }) => oauthConfig.value[`${id}.enabled`] === 'true')
+      .map(provider => ({
+        ...provider,
+        logo: provider.id === 'oidc' ? oauthConfig.value['oidc.icon'] : undefined,
+      }))
   );
   const emailRegistration = computed(() => basicConfig.value.allow_email_registration !== 'false');
   const oauthRegistration = computed(

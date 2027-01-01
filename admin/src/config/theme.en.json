@@ -11,6 +11,7 @@
     "/friend",
     "/fcircle",
     "/moment",
+    "/announcements",
     "/message",
     "/about",
     "/feedback",
@@ -102,7 +103,7 @@
     },
     "moments_size": {
       "type": "integer",
-      "title": "Number of Moments",
+      "title": "Moments in the homepage carousel",
       "default": 30,
       "min": 1,
       "max": 100
@@ -120,12 +121,6 @@
       "type": "string",
       "title": "Playlist ID",
       "placeholder": "Playlist ID from NetEase Cloud / QQ Music",
-      "default": ""
-    },
-    "announcement": {
-      "type": "string",
-      "title": "Announcement",
-      "format": "textarea",
       "default": ""
     },
     "message_content": {

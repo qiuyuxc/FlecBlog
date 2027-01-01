@@ -56,6 +56,15 @@ func UpdateConfig(cfg *config.OAuthConfig) {
 		p.HTTPClient = httpClient
 		providers = append(providers, p)
 	}
+	if cfg.Gitee.Enabled && cfg.Gitee.ClientID != "" {
+		// Gitee API v5 的用户字段兼容 GitHub，user_info 仅申请个人资料权限。
+		p := github.NewCustomisedURL(cfg.Gitee.ClientID, cfg.Gitee.ClientSecret, cfg.Gitee.RedirectURL,
+			"https://gitee.com/oauth/authorize", "https://gitee.com/oauth/token",
+			"https://gitee.com/api/v5/user", "https://gitee.com/api/v5/emails", "user_info")
+		p.SetName("gitee")
+		p.HTTPClient = &http.Client{Timeout: 30 * time.Second}
+		providers = append(providers, p)
+	}
 	if cfg.Google.Enabled && cfg.Google.ClientID != "" {
 		p := google.New(cfg.Google.ClientID, cfg.Google.ClientSecret, cfg.Google.RedirectURL)
 		p.HTTPClient = httpClient
@@ -91,11 +100,9 @@ func UpdateConfig(cfg *config.OAuthConfig) {
 		}
 	}
 
-	if len(providers) > 0 {
-		goth.UseProviders(providers...)
-	} else {
-		goth.ClearProviders()
-	}
+	// 热更新时同步移除刚停用的提供商。
+	goth.ClearProviders()
+	goth.UseProviders(providers...)
 }
 
 // workerTransport 将 OAuth API 请求转发到 Cloudflare Worker

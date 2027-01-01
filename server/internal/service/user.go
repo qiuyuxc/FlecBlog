@@ -111,6 +111,9 @@ func registrationUser(repo *repository.UserRepository, address string) (*model.U
 	}
 	user, err := repo.GetByEmail(address)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
+		if repo.ExistsByEmail(address) {
+			return nil, errcode.EmailExists
+		}
 		return &model.User{Email: address, IsEnabled: true}, nil
 	}
 	if err != nil {
@@ -213,6 +216,8 @@ func (s *UserService) LoginBySocial(ctx context.Context, provider, providerID, e
 	switch provider {
 	case "github":
 		user.GithubID = providerID
+	case "gitee":
+		user.GiteeID = providerID
 	case "google":
 		user.GoogleID = providerID
 	case "qq":
@@ -260,7 +265,7 @@ func (s *UserService) BindWechatToUser(userID uint, openID string) error {
 	existing, err := s.repo.GetByOAuthID("wechat", openID)
 	if err == nil && existing.ID != userID {
 		// openid 已绑到另一个用户，需要合并：保留目标用户，删除旧用户
-		if err := s.repo.Delete(existing.ID); err != nil {
+		if err := s.repo.Trash(existing, false); err != nil {
 			return err
 		}
 	}
@@ -600,13 +605,13 @@ func (s *UserService) DeactivateAccount(userID uint, password string) error {
 		return errcode.PasswordIncorrect
 	}
 
-	// 标记头像为未使用
+	if err := s.trash(user, false); err != nil {
+		return err
+	}
 	if s.fileService != nil && user.Avatar != "" {
 		_ = s.fileService.MarkAsUnused(user.Avatar)
 	}
-
-	// 删除用户账号
-	return s.repo.Delete(userID)
+	return nil
 }
 
 // ============ 后台管理服务 ============
@@ -628,22 +633,24 @@ func (s *UserService) List(req *dto.ListUsersRequest) ([]dto.UserListResponse, i
 	userResponses := make([]dto.UserListResponse, len(users))
 	for i, user := range users {
 		resp := dto.UserListResponse{
-			ID:          user.ID,
-			Email:       user.Email,
-			Nickname:    user.Nickname,
-			Avatar:      user.Avatar,
-			Badge:       user.Badge,
-			Website:     user.Website,
-			Role:        user.Role,
-			IsEnabled:   user.IsEnabled,
-			LastLogin:   utils.ToJSONTime(user.LastLogin),
-			CreatedAt:   utils.NewJSONTime(user.CreatedAt),
-			HasPassword: user.HasPassword,
-			GithubID:    user.GithubID,
-			GoogleID:    user.GoogleID,
-			QQID:        user.QQID,
-			MicrosoftID: user.MicrosoftID,
-			OidcID:      user.OidcID,
+			ID:            user.ID,
+			Email:         user.Email,
+			Nickname:      user.Nickname,
+			Avatar:        user.Avatar,
+			Badge:         user.Badge,
+			Website:       user.Website,
+			Role:          user.Role,
+			IsEnabled:     user.IsEnabled,
+			LastLogin:     utils.ToJSONTime(user.LastLogin),
+			CreatedAt:     utils.NewJSONTime(user.CreatedAt),
+			HasPassword:   user.HasPassword,
+			GithubID:      user.GithubID,
+			GiteeID:       user.GiteeID,
+			EmailReserved: user.EmailReserved,
+			GoogleID:      user.GoogleID,
+			QQID:          user.QQID,
+			MicrosoftID:   user.MicrosoftID,
+			OidcID:        user.OidcID,
 		}
 
 		if user.DeletedAt.Valid {
@@ -791,6 +798,9 @@ func (s *UserService) Update(operator *model.User, id uint, req *dto.AdminUpdate
 // Delete 软删除用户
 func (s *UserService) Delete(operator *model.User, id uint) error {
 	user, err := s.repo.Get(id)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return errcode.NotFound
+	}
 	if err != nil {
 		return err
 	}
@@ -799,23 +809,85 @@ func (s *UserService) Delete(operator *model.User, id uint) error {
 		return err
 	}
 
-	// 如果要删除的是超级管理员，检查是否至少保留一个
-	if user.Role == model.RoleSuperAdmin {
-		superAdminCount, err := s.repo.CountSuperAdmins()
-		if err != nil {
+	return s.trash(user, true)
+}
+
+func (s *UserService) trash(user *model.User, recoverable bool) error {
+	err := s.repo.Trash(user, recoverable)
+	if errors.Is(err, repository.ErrLastSuperAdmin) {
+		return errcode.LastSuperAdmin
+	}
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return errcode.NotFound
+	}
+	return err
+}
+
+func (s *UserService) manageDeleted(operator *model.User, id uint, action func(*repository.UserRepository, *model.User) error) error {
+	err := s.repo.WithDeletedUser(id, func(repo *repository.UserRepository, user *model.User) error {
+		if err := s.ensureCanDeleteUser(operator, user); err != nil {
 			return err
 		}
-		if superAdminCount <= 1 {
-			return errcode.LastSuperAdmin
+		return action(repo, user)
+	})
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return errcode.NotFound
+	}
+	return err
+}
+
+func (s *UserService) Restore(operator *model.User, id uint, email string) error {
+	return s.manageDeleted(operator, id, func(repo *repository.UserRepository, user *model.User) error {
+		email = strings.TrimSpace(email)
+		if email == "" {
+			email = user.Email
+		}
+		if email == "" || (email != user.Email && (!utils.IsValidEmail(email) || utils.IsVirtualEmail(email))) {
+			return errcode.InvalidEmail
+		}
+		if (!user.EmailReserved || user.Email != email) && repo.ExistsByEmail(email) {
+			return errcode.EmailExists
+		}
+		// 删除期间第三方身份可能已绑定到其它账号，不能同时作为两个账号的登录凭据。
+		for provider, providerID := range user.OAuthIDs() {
+			if providerID == "" {
+				continue
+			}
+			if _, err := repo.GetByOAuthID(provider, providerID); err == nil {
+				return errcode.OAuthAlreadyBound
+			} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+				return err
+			}
+		}
+		return repo.Restore(user, email)
+	})
+}
+
+func (s *UserService) ReleaseEmail(operator *model.User, id uint) error {
+	return s.manageDeleted(operator, id, func(repo *repository.UserRepository, user *model.User) error {
+		return repo.ReleaseEmail(user)
+	})
+}
+
+func (s *UserService) Purge(operator *model.User, id uint) error {
+	var avatar string
+	var contents []string
+	err := s.manageDeleted(operator, id, func(repo *repository.UserRepository, user *model.User) error {
+		avatar = user.Avatar
+		var err error
+		contents, err = repo.Purge(user)
+		return err
+	})
+	if err != nil || s.fileService == nil {
+		return err
+	}
+	_ = s.fileService.MarkAsUnused(avatar)
+	for _, content := range contents {
+		for _, url := range extractCommentImageURLs(content) {
+			_ = s.fileService.MarkAsUnused(url)
 		}
 	}
-
-	// 标记头像为未使用
-	if s.fileService != nil && user.Avatar != "" {
-		_ = s.fileService.MarkAsUnused(user.Avatar)
-	}
-
-	return s.repo.Delete(id)
+	return nil
 }
 
 // ============ 辅助方法 ============
@@ -980,46 +1052,18 @@ func (s *UserService) UnbindOAuth(userID uint, provider string) error {
 		return err
 	}
 
-	// 检查是否已绑定该提供商
-	var isBound bool
-	switch provider {
-	case "github":
-		isBound = user.GithubID != ""
-	case "google":
-		isBound = user.GoogleID != ""
-	case "qq":
-		isBound = user.QQID != ""
-	case "microsoft":
-		isBound = user.MicrosoftID != ""
-	case "oidc":
-		isBound = user.OidcID != ""
-	default:
-		return fmt.Errorf("不支持的登录方式: %s", provider)
-	}
-
-	if !isBound {
+	bindings := user.OAuthIDs()
+	if bindings[provider] == "" {
 		return errcode.OAuthNotBound
 	}
-
-	// 统计登录方式数量
 	loginCount := 0
 	if user.HasPassword {
 		loginCount++
 	}
-	if user.GithubID != "" {
-		loginCount++
-	}
-	if user.GoogleID != "" {
-		loginCount++
-	}
-	if user.QQID != "" {
-		loginCount++
-	}
-	if user.MicrosoftID != "" {
-		loginCount++
-	}
-	if user.OidcID != "" {
-		loginCount++
+	for name, id := range bindings {
+		if name != "wechat" && id != "" {
+			loginCount++
+		}
 	}
 
 	// 至少保留一种登录方式
@@ -1036,6 +1080,9 @@ func (s *UserService) mergeAccounts(primary, secondary *model.User) error {
 	// 转移 OAuth 绑定
 	if secondary.GithubID != "" && primary.GithubID == "" {
 		primary.GithubID = secondary.GithubID
+	}
+	if secondary.GiteeID != "" && primary.GiteeID == "" {
+		primary.GiteeID = secondary.GiteeID
 	}
 	if secondary.GoogleID != "" && primary.GoogleID == "" {
 		primary.GoogleID = secondary.GoogleID
@@ -1058,11 +1105,5 @@ func (s *UserService) mergeAccounts(primary, secondary *model.User) error {
 		}
 	}
 
-	// 更新主账户
-	if err := s.repo.Update(primary); err != nil {
-		return err
-	}
-
-	// 删除副账户
-	return s.repo.Delete(secondary.ID)
+	return s.repo.Merge(primary, secondary)
 }

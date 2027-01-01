@@ -6,8 +6,10 @@ import "flec_blog/pkg/utils"
 
 // ListMomentsForWebRequest 前台动态列表请求
 type ListMomentsForWebRequest struct {
-	Page     int `form:"page" binding:"omitempty,min=1"`
-	PageSize int `form:"page_size" binding:"omitempty,min=1,max=1000"`
+	WithComments bool `form:"with_comments"`
+	ID           uint `form:"id"`
+	Page         int  `form:"page" binding:"omitempty,min=1"`
+	PageSize     int  `form:"page_size" binding:"omitempty,min=1,max=1000"`
 }
 
 // FetchLinkMetadataRequest 获取链接元数据请求
@@ -74,12 +76,20 @@ type MomentAudio struct {
 	URL string `json:"url"` // 音频URL（本地音频或在线音频链接）
 }
 
+type MomentLike struct {
+	MomentID uint   `json:"-"`
+	UserID   uint   `json:"user_id"`
+	Nickname string `json:"nickname"`
+}
+
 // MomentForWebResponse 前台动态响应
 type MomentForWebResponse struct {
-	ID          uint            `json:"id"`
-	Content     MomentContent   `json:"content"`
-	IsPublish   bool            `json:"is_publish"`
-	PublishTime *utils.JSONTime `json:"publish_time"`
+	Comments    []CommentResponse `json:"comments,omitempty"`
+	Likes       []MomentLike      `json:"likes,omitempty"`
+	ID          uint              `json:"id"`
+	Content     MomentContent     `json:"content"`
+	IsPublish   bool              `json:"is_publish"`
+	PublishTime *utils.JSONTime   `json:"publish_time"`
 }
 
 // ============ 后台动态管理请求 ============

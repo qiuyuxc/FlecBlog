@@ -3,13 +3,9 @@ package i18n
 // enTexts 英文出站文案词条
 var enTexts = map[string]string{
 	// 通用
-	"common.anonymous":   "Anonymous",
-	"common.unknown":     "Unknown",
-	"common.local":       "Local",
-	"common.deletedUser": "Deleted user",
-	// 评论展示占位
-	"comment.deletedPlaceholder": "This comment has been deleted",
-	"comment.hiddenPlaceholder":  "This comment has been hidden",
+	"common.anonymous": "Anonymous",
+	"common.unknown":   "Unknown",
+	"common.local":     "Local",
 	// 文章导入
 	"article.untitled": "Untitled article",
 	// 文件上传

@@ -58,6 +58,7 @@ const defaultUpload: Record<string, string> = {
 const defaultOauth: Record<string, string> = {
   session_secret: '',
   worker_proxy: '',
+  'gitee.enabled': 'false',
   'github.enabled': 'false',
   'github.client_id': '',
   'github.client_secret': '',
@@ -75,6 +76,7 @@ const defaultOauth: Record<string, string> = {
   'microsoft.client_secret': '',
   'microsoft.redirect_url': '',
   'oidc.enabled': 'false',
+  'oidc.icon': '',
   'oidc.issuer_url': '',
   'oidc.client_id': '',
   'oidc.client_secret': '',
@@ -108,7 +110,7 @@ export async function fetchAllGroups() {
  * @returns oauthConfig - OAuth 配置
  */
 export function useSysConfig() {
-  const { data } = useAsyncData('sysconfig-fetch', fetchAllGroups, { dedupe: 'defer' });
+  const { data } = useNuxtData<SysConfigData>('sysconfig-fetch');
   const basicConfig = computed(() => data.value?.basic ?? defaultBasic);
 
   return {

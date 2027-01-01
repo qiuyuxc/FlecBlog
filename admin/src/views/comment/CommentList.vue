@@ -136,6 +136,7 @@
         <template #default="{ row }">
           <el-switch
             v-model="row.status"
+            :disabled="!!row.deleted_at"
             :active-value="1"
             :inactive-value="0"
             inline-prompt
@@ -161,11 +162,27 @@
 
       <el-table-column :label="t('comment.actionColumn')" width="180" align="center" fixed="right">
         <template #default="{ row }">
-          <el-button type="primary" link size="small" @click="openReplyDialog(row)">
+          <el-button
+            v-if="row.deleted_at"
+            type="primary"
+            link
+            size="small"
+            @click="handleRestore(row.id)"
+          >
+            {{ t('comment.restore') }}
+          </el-button>
+          <el-button
+            v-else
+            :disabled="row.status !== 1"
+            type="primary"
+            link
+            size="small"
+            @click="openReplyDialog(row)"
+          >
             {{ t('comment.reply') }}
           </el-button>
           <el-button type="danger" link size="small" @click="handleDelete(row.id)">
-            {{ t('comment.delete') }}
+            {{ t('comment.purge') }}
           </el-button>
         </template>
       </el-table-column>
@@ -234,6 +251,7 @@ import type { Comment, CommentListQuery } from '@/types/comment';
 import {
   getComments,
   deleteComment,
+  restoreComment,
   toggleCommentStatus,
   toggleCommentPinned,
   createComment,
@@ -346,6 +364,15 @@ const handlePinned = async (comment: Comment) => {
   }
 };
 
+const handleRestore = async (id: number) => {
+  try {
+    await restoreComment(id);
+    await fetchComments();
+  } catch (error) {
+    if (error instanceof Error) ElMessage.error(error.message);
+  }
+};
+
 const handleDelete = async (id: number) => {
   try {
     await ElMessageBox.confirm(t('comment.deleteConfirm'), t('comment.tipTitle'), {
@@ -399,6 +426,7 @@ const handleReply = async () => {
 const getTargetTypeText = (type: string) => {
   const typeMap: Record<string, string> = {
     page: t('comment.targetPage'),
+    moment: t('comment.targetMoment'),
   };
   return typeMap[type] || type;
 };

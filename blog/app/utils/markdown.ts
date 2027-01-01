@@ -507,12 +507,20 @@ export async function loadFileSizes(): Promise<void> {
   );
 }
 
-// 创建 markdown-it 实例
-const md = new MarkdownIt({
-  html: false,
-  breaks: true,
-  linkify: true,
-});
+// 正文和评论共用图片策略，首屏之外的图片由浏览器按需加载。
+function createMarkdown() {
+  const parser = new MarkdownIt({ html: false, breaks: true, linkify: true });
+  const image = parser.renderer.rules.image!;
+  parser.renderer.rules.image = (tokens, index, options, env, renderer) => {
+    tokens[index]?.attrSet('loading', 'lazy');
+    tokens[index]?.attrSet('decoding', 'async');
+    return image(tokens, index, options, env, renderer);
+  };
+  return parser;
+}
+
+const md = createMarkdown();
+const simpleMd = createMarkdown();
 
 // 自定义代码块渲染规则
 md.renderer.rules.fence = (tokens, idx) => {
@@ -951,6 +959,8 @@ export function renderMarkdown(markdown: string): string {
       'rel',
       'src',
       'alt',
+      'loading',
+      'decoding',
       'width',
       'height',
       'class',
@@ -1201,7 +1211,7 @@ function renderPhotoWall(rows: string[][], lineNum?: number): string {
             imgSrc = imgMatch[2] || img;
           }
 
-          return `<div class="custom-photo-wall-item"><img src="${imgSrc}" alt="${imgAlt || $t('common.image')}" loading="lazy" /></div>`;
+          return `<div class="custom-photo-wall-item"><img src="${imgSrc}" alt="${imgAlt || $t('common.image')}" loading="lazy" decoding="async" /></div>`;
         })
         .join('');
 
@@ -1220,12 +1230,6 @@ function renderPhotoWall(rows: string[][], lineNum?: number): string {
  */
 export function renderSimpleMarkdown(markdown: string): string {
   if (!markdown) return '';
-
-  const simpleMd = new MarkdownIt({
-    html: false,
-    breaks: true,
-    linkify: true,
-  });
 
   // 先渲染 Markdown
   let simpleHtml = simpleMd.render(markdown);
@@ -1251,7 +1255,17 @@ export function renderSimpleMarkdown(markdown: string): string {
       'a',
       'img',
     ],
-    ALLOWED_ATTR: ['href', 'title', 'src', 'alt', 'width', 'height', 'class'],
+    ALLOWED_ATTR: [
+      'href',
+      'title',
+      'src',
+      'alt',
+      'loading',
+      'decoding',
+      'width',
+      'height',
+      'class',
+    ],
     ALLOWED_URI_REGEXP:
       /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp|blob):|[^a-z]|[a-z+.-]+(?:[^a-z+.:-]|$))/i,
     ALLOW_DATA_ATTR: false,
