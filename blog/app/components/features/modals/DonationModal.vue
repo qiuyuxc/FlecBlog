@@ -5,17 +5,25 @@ import type { ApiResponse } from '~~/types/request';
 import { post } from '~/composables/api/http';
 
 const open = defineModel<boolean>({ required: true });
-defineProps<{ methods: DonationMethod[]; demoEnabled: boolean }>();
+const props = defineProps<{
+  methods: DonationMethod[];
+  demoEnabled: boolean;
+  epayEnabled: boolean;
+  articleId: number;
+}>();
 
-const selected = ref<DonationMethod | 'demo' | null>(null);
+type Selection = DonationMethod | 'demo' | 'epay' | null;
+const selected = ref<Selection>(null);
 const amount = ref(6);
 const status = ref<'ready' | 'sending' | 'done' | 'failed'>('ready');
 const qrFailed = ref(false);
 const panel = useTemplateRef('panel');
 const title = computed(() => {
   if (selected.value === 'demo') return $t('donation.demo');
+  if (selected.value === 'epay') return $t('donation.epay');
   return selected.value?.name ?? $t('article.reward');
 });
+const isEPay = computed(() => selected.value === 'epay');
 
 function iconFor(method: DonationMethod) {
   if (method.icon?.trim()) return method.icon;
@@ -25,17 +33,28 @@ function iconFor(method: DonationMethod) {
   return 'ri-heart-3-fill';
 }
 
-function choose(method: DonationMethod | 'demo' | null) {
+function choose(method: Selection) {
   selected.value = method;
   status.value = 'ready';
   qrFailed.value = false;
   nextTick(() => panel.value?.focus());
 }
 
-async function simulate() {
+async function confirm() {
   if (status.value === 'sending') return;
   status.value = 'sending';
   try {
+    if (selected.value === 'epay') {
+      const { data } = await post<ApiResponse<{ url: string }>>('/donations/epay', {
+        article_id: props.articleId,
+        amount: amount.value,
+      });
+      if (!open.value || !panel.value) return;
+      if (!data?.url || new URL(data.url).protocol !== 'https:') throw new Error();
+      window.location.assign(data.url);
+      status.value = 'ready';
+      return;
+    }
     const { data } = await post<
       ApiResponse<{ simulated: boolean; amount: number; charged: number }>
     >('/donations/simulate', { amount: amount.value });
@@ -80,6 +99,11 @@ onKeyStroke('Escape', () => (open.value = false));
             aria-hidden="true"
           />
         </component>
+        <button v-if="epayEnabled" type="button" class="method epay" @click="choose('epay')">
+          <i class="ri-bank-card-fill" aria-hidden="true" />
+          <span>{{ $t('donation.epay') }}</span>
+          <small>CNY</small>
+        </button>
         <button v-if="demoEnabled" type="button" class="method demo" @click="choose('demo')">
           <i class="ri-gift-2-fill" aria-hidden="true" />
           <span>{{ $t('donation.demo') }}</span>
@@ -87,14 +111,18 @@ onKeyStroke('Escape', () => (open.value = false));
         </button>
       </template>
       <template v-else>
-        <div v-if="selected === 'demo'" class="simulation">
+        <div
+          v-if="selected === 'demo' || selected === 'epay'"
+          class="checkout"
+          :class="{ simulation: !isEPay }"
+        >
           <div v-if="status === 'done'" role="status" class="thanks">
             <i class="ri-heart-3-fill" aria-hidden="true" />
             <strong>{{ $t('donation.thanks') }}</strong>
             <span>{{ $t('donation.success', { amount }) }}</span>
           </div>
           <template v-else>
-            <span>{{ $t('donation.amount') }}</span>
+            <span>{{ $t(isEPay ? 'donation.epayAmount' : 'donation.amount') }}</span>
             <div class="amounts">
               <button
                 v-for="value in [1, 6, 18]"
@@ -104,21 +132,25 @@ onKeyStroke('Escape', () => (open.value = false));
                 :aria-pressed="amount === value"
                 @click="amount = value"
               >
-                {{ $t('donation.inspiration', { amount: value }) }}
+                {{ isEPay ? `¥${value}` : $t('donation.inspiration', { amount: value }) }}
               </button>
             </div>
           </template>
-          <small>{{ $t('donation.charge') }}</small>
-          <span v-if="status === 'failed'" role="alert">{{ $t('donation.failed') }}</span>
+          <small>{{ $t(isEPay ? 'donation.epayHint' : 'donation.charge') }}</small>
+          <span v-if="status === 'failed'" role="alert">{{
+            $t(isEPay ? 'donation.epayFailed' : 'donation.failed')
+          }}</span>
           <button
             v-if="status !== 'done'"
             type="button"
             class="confirm"
             :disabled="status === 'sending'"
-            @click="simulate"
+            @click="confirm"
           >
             {{
-              status === 'sending' ? $t('common.processing') : $t('donation.confirm', { amount })
+              status === 'sending'
+                ? $t('common.processing')
+                : $t(isEPay ? 'donation.epayConfirm' : 'donation.confirm', { amount })
             }}
           </button>
         </div>
@@ -195,6 +227,7 @@ onKeyStroke('Escape', () => (open.value = false));
     }
 
     .theme-icon,
+    .ri-bank-card-fill,
     .ri-gift-2-fill {
       color: var(--accent);
       font-size: 1.6rem;
@@ -218,7 +251,7 @@ onKeyStroke('Escape', () => (open.value = false));
   }
 
   .scan,
-  .simulation,
+  .checkout,
   .thanks {
     display: flex;
     flex-direction: column;

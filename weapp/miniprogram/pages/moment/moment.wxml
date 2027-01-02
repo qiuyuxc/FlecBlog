@@ -75,6 +75,7 @@
       <view wx:if="{{item.content.music}}" class="music-card">
         <view class="music-icon">
           <t-icon name="music" size="36rpx" color="#fff" />
+          <image wx:if="{{item.content.music.cover}}" src="{{item.content.music.cover}}" mode="aspectFill" lazy-load />
         </view>
         <text class="music-platform">{{item.content.music.server === 'netease' ? '网易云音乐' : item.content.music.server}}</text>
       </view>

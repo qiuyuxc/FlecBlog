@@ -3,6 +3,8 @@ package service
 import (
 	"context"
 	"net/http"
+	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -84,7 +86,7 @@ func (s *MusicService) RadioSearch(ctx context.Context, provider, keyword string
 		if err != nil {
 			return nil, err
 		}
-		tracks, err := s.radioTracks(provider, songs)
+		tracks, err := s.radioTracks(source, songs)
 		if err != nil {
 			return nil, err
 		}
@@ -131,7 +133,8 @@ func radioTrackKey(provider string, song musicapi.Song) string {
 	return hashToken("radio:" + provider + ":" + identity)[:32]
 }
 
-func (s *MusicService) radioTracks(provider string, songs []musicapi.Song) ([]RadioTrack, error) {
+func (s *MusicService) radioTracks(source musicSource, songs []musicapi.Song) ([]RadioTrack, error) {
+	provider := source.server
 	tracks := make([]RadioTrack, 0, min(len(songs), radioPageSize))
 	seen := make(map[string]bool)
 	for _, song := range songs {
@@ -153,7 +156,7 @@ func (s *MusicService) radioTracks(provider string, songs []musicapi.Song) ([]Ra
 		if err != nil {
 			continue
 		}
-		track := MusicTrack{Key: key, Name: song.Name, Artist: song.Artist, Cover: musicCover(song.Cover)}
+		track := MusicTrack{Key: key, Name: song.Name, Artist: song.Artist, Cover: source.displayCover(song.Cover)}
 		tracks = append(tracks, RadioTrack{MusicTrack: track, Provider: provider, Album: song.Album, Duration: song.Duration, Token: token})
 		if len(tracks) == radioPageSize {
 			break
@@ -165,14 +168,54 @@ func (s *MusicService) radioTracks(provider string, songs []musicapi.Song) ([]Ra
 	return tracks, nil
 }
 
+var (
+	coverSize    = regexp.MustCompile(`^\d{1,5}([xy]\d{1,5})?$`)
+	metingPicID  = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,128}$`)
+	metingPicSig = regexp.MustCompile(`^[a-fA-F0-9]{32,64}$`)
+)
+
+// 只保存长期有效的图片和尺寸参数。Meting 的临时封面由当前曲目重新取得。
 func musicCover(raw string) string {
+	return musicSource{}.displayCover(raw)
+}
+
+func (source musicSource) displayCover(raw string) string {
+	raw = strings.ReplaceAll(strings.TrimSpace(raw), "{size}", "400")
+	if strings.HasPrefix(raw, "//") {
+		raw = "https:" + raw
+	}
 	u, err := utils.ValidateURL(raw)
-	if err != nil || u.User != nil || u.RawQuery != "" {
+	if err != nil || u.User != nil || len(raw) > 2048 {
+		return ""
+	}
+	if u.RawQuery != "" && !source.coverQuery(u) {
 		return ""
 	}
 	u.Scheme = "https"
 	u.Fragment = ""
 	return u.String()
+}
+
+func (source musicSource) coverQuery(u *url.URL) bool {
+	q, err := url.ParseQuery(u.RawQuery)
+	if err != nil {
+		return false
+	}
+	for _, values := range q {
+		if len(values) != 1 {
+			return false
+		}
+	}
+	if len(q) == 1 {
+		return coverSize.MatchString(q.Get("param")) || coverSize.MatchString(q.Get("size"))
+	}
+	// 仅接受本站配置的 Meting 为该平台返回的公开图片链接，排除音源和其他查询参数。
+	api, err := url.Parse(source.meting)
+	if err != nil || api.Host != u.Host || api.Path != u.Path || q.Get("type") != "pic" ||
+		q.Get("server") != source.server || !metingPicID.MatchString(q.Get("id")) {
+		return false
+	}
+	return len(q) == 3 || (len(q) == 4 && metingPicSig.MatchString(q.Get("auth")))
 }
 
 func (s *MusicService) radioSong(source, key, token string) (musicapi.Song, error) {

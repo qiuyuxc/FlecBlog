@@ -21,6 +21,26 @@
   padding: 32rpx;
 }
 
+.article-lock {
+  display: flex;
+  flex-direction: column;
+  margin: 64rpx 30rpx;
+  gap: 24rpx;
+  text-align: center;
+}
+
+.article-lock input {
+  border: 1rpx solid #ddd;
+  padding: 20rpx;
+  border-radius: 12rpx;
+}
+
+.article-lock button {
+  background: var(--theme-color);
+  color: #fff;
+  width: 100%;
+}
+
 .article-title {
   display: block;
   font-size: 40rpx;

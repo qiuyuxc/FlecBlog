@@ -26,6 +26,12 @@ var enTexts = map[string]string{
 	"notify.version.title":       "New version available",
 	"notify.version.content":     "Current version %s, new version %s available",
 	// 通知类型展示文案
+	"notify.donation.title":    "Article donation received · %s",
+	"notify.donation.content":  "%s supported “%s” · %s · Order %s",
+	"notify.lottery.title":     "You won in “%s”",
+	"notify.lottery.content":   "You won “%s”. View the giveaway for details.",
+	"notify.type.donationPaid": "Donation received",
+	"notify.type.lotteryWon":   "Giveaway winner",
 	"notify.type.commentReply": "Comment reply",
 	"notify.type.commentNew":   "New comment",
 	"notify.type.feedbackNew":  "Feedback",

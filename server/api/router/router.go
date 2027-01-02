@@ -79,6 +79,7 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 	tagService := service.NewTagService(tagRepo, articleRepo)
 	categoryService := service.NewCategoryService(categoryRepo, articleRepo)
 	notificationService := service.NewNotificationService(notificationRepo, notificationSvc)
+	lotteryService := service.NewLotteryService(db.DB)
 	commentService := service.NewCommentService(commentRepo, articleRepo, userRepo, notificationService, fileService)
 	friendService := service.NewFriendService(friendRepo, fileService, notificationService)
 	momentService := service.NewMomentService(momentRepo, fileService, commentRepo)
@@ -94,7 +95,7 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 	systemService.StartRegistration()
 
 	// 初始化并启动定时任务调度器
-	s := initScheduler(fileService, userService, verificationService, rssFeedService, friendService, articleService)
+	s := initScheduler(fileService, userService, verificationService, rssFeedService, friendService, articleService, lotteryService)
 
 	// 站点时区变更后异步重建调度器，避免等待运行中的任务阻塞配置保存
 	settingService.SetOnTimezoneChange(func() {
@@ -120,6 +121,9 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 	friendController := v1.NewFriendController(friendService)
 	momentController := v1.NewMomentController(momentService)
 	themeHandler := v1.NewThemeHandler(themeService)
+	epay := &v1.EPayController{Payments: service.NewEPayService(db.DB, settingService, notificationService)}
+	lottery := &v1.LotteryController{Lotteries: lotteryService}
+	medal := &v1.MedalController{Medals: repository.NewMedalRepository(db.DB)}
 	musicService := service.NewMusicService(db.DB, settingService, conf)
 	music := &v1.MusicController{Music: musicService}
 	notificationController := v1.NewNotificationController(notificationService)
@@ -154,6 +158,12 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 		frontendAPI.GET("/sitemap/collections", articleController.SitemapCollections)
 		frontendAPI.GET("/status", settingController.Status)
 		frontendAPI.POST("/donations/simulate", middleware.RateLimit(20, 1, "ip"), themeHandler.SimulateDonation)
+		frontendAPI.POST("/donations/epay", middleware.RateLimit(10, 1, "ip"), middleware.RateLimit(120, 1, "global"), middleware.OptionalAuth(userService), epay.Checkout)
+		frontendAPI.GET("/donations/epay/notify", epay.Notify)
+		frontendAPI.POST("/donations/epay/notify", epay.Notify)
+		frontendAPI.GET("/donations/epay/orders/:order", middleware.RateLimit(60, 1, "ip"), epay.Status)
+		frontendAPI.GET("/lotteries/:id", middleware.OptionalAuth(userService), lottery.Detail)
+		frontendAPI.POST("/lotteries/:id/join", middleware.Auth(userService), middleware.IsUserOrAbove(), middleware.RateLimit(30, 1, "ip"), lottery.Join)
 		player := frontendAPI.Group("/music", middleware.RateLimit(90, 1, "ip"))
 		player.GET("/playlist", music.Playlist)
 		player.GET("/audio/:key", music.Audio)
@@ -248,6 +258,7 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 			articleGroup.GET("/search", articleController.Search)    // 搜索文章
 			articleGroup.GET("/random", articleController.GetRandom) // 随机文章
 			articleGroup.GET("/:slug", articleController.GetBySlug)  // 通过slug获取文章详情
+			articleGroup.POST("/:slug/unlock", middleware.RateLimit(10, 1, "ip"), articleController.Unlock)
 		}
 
 		// ==================== 标签相关 ====================
@@ -357,6 +368,23 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 	adminAPI.Use(middleware.Auth(userService), middleware.IsAdminOrAbove())
 	{
 		adminAPI.GET("/profile", userController.GetProfile)
+		adminAPI.GET("/donations/orders", middleware.IsSuperAdmin(), epay.Orders)
+		lotteries := adminAPI.Group("/lotteries")
+		{
+			lotteries.GET("", lottery.List)
+			lotteries.POST("", lottery.Save)
+			lotteries.PUT("/:id", lottery.Save)
+			lotteries.DELETE("/:id", lottery.Delete)
+			lotteries.GET("/:id/entries", lottery.Entries)
+			lotteries.POST("/:id/draw", lottery.Draw)
+		}
+		medals := adminAPI.Group("/medals")
+		{
+			medals.GET("", medal.List)
+			medals.POST("", medal.Save)
+			medals.PUT("/:id", medal.Save)
+			medals.DELETE("/:id", medal.Delete)
+		}
 		// ==================== 用户管理 ====================
 		userManagement := adminAPI.Group("/users")
 		{
@@ -526,7 +554,7 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 		{
 			notificationManagement.GET("", notificationController.List)                   // 获取通知列表（含未读数量）
 			notificationManagement.PUT("/:id/read", notificationController.MarkAsRead)    // 标记已读
-			notificationManagement.PUT("/read-all", notificationController.MarkAllAsRead) // 全部标记已读
+			notificationManagement.PUT("/read-all", notificationController.MarkAdminRead) // 全部标记已读
 		}
 
 		// ==================== 配置管理 ====================
@@ -587,8 +615,9 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 }
 
 // initScheduler 初始化并启动定时任务调度器
-func initScheduler(fileService *service.FileService, userService *service.UserService, verificationService *service.VerificationService, rssFeedService *service.RssFeedService, friendService *service.FriendService, articleService *service.ArticleService) *scheduler.Scheduler {
+func initScheduler(fileService *service.FileService, userService *service.UserService, verificationService *service.VerificationService, rssFeedService *service.RssFeedService, friendService *service.FriendService, articleService *service.ArticleService, lotteryService *service.LotteryService) *scheduler.Scheduler {
 	s := scheduler.NewScheduler()
+	_ = s.AddJob(scheduler.NewJob("抽奖自动开奖", "*/15 * * * * *", lotteryService.DrawDue))
 	_ = s.AddJob(scheduler.NewJob("文章链接自动推送", "0 * * * * *", articleService.PushPendingURLs))
 
 	// 注册清理任务

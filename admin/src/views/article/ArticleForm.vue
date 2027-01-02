@@ -215,6 +215,33 @@
           </div>
         </div>
 
+        <el-form-item :label="t('articleForm.passwordProtection')">
+          <div class="article-password">
+            <el-switch
+              v-model="passwordEnabled"
+              :disabled="loading"
+              :aria-label="t('articleForm.passwordProtection')"
+              @change="accessPassword = ''"
+            />
+            <el-input
+              v-if="passwordEnabled"
+              v-model="accessPassword"
+              :disabled="loading"
+              :placeholder="
+                t(
+                  articleInfo.is_protected
+                    ? 'articleForm.keepPassword'
+                    : 'articleForm.enterPassword'
+                )
+              "
+              type="password"
+              show-password
+              autocomplete="new-password"
+            />
+            <span v-else-if="articleInfo.is_protected">{{ t('articleForm.removePassword') }}</span>
+          </div>
+        </el-form-item>
+
         <div>
           <el-divider />
 
@@ -308,9 +335,10 @@ const coverMakerVisible = ref(false);
 const categories = ref<Category[]>([]);
 const tags = ref<Tag[]>([]);
 const articleInfo = ref<Article>({} as Article);
-const isSaved = ref(false); // 标记是否已保存，用于判断是否需要提示
+const passwordEnabled = ref(false);
+const accessPassword = ref('');
 const createdArticleId = ref<number | null>(null); // 新建模式下首次保存生成的文章 ID
-let pendingDraft: Promise<void> | undefined;
+let pendingDraft: Promise<boolean> | undefined;
 const originalIsPublish = ref<boolean>(false); // 文章原始发布状态
 const isUnmounted = ref(false); // 标记组件是否已卸载
 const onlineImageUrl = ref(''); // 在线图片URL
@@ -346,16 +374,6 @@ const authorInfo = computed(() => {
   };
 });
 
-// 判断是否允许自动保存（只有草稿或新建文章才自动保存）
-const canAutoSave = computed(() => {
-  if (!isEdit.value) {
-    // 新建文章：允许自动保存
-    return true;
-  }
-  // 编辑文章：只有原始状态是未发布才允许自动保存
-  return !originalIsPublish.value;
-});
-
 // 表单数据
 const formData = reactive({
   title: '',
@@ -375,28 +393,39 @@ const formData = reactive({
   update_time: null as Date | null,
 });
 
-// 保存原始数据快照，用于检测变化
-const originalData = reactive({
-  title: '',
-  slug: '',
-  content: '',
-  summary: '',
-  ai_summary: '',
-  cover: '',
-  category_id: undefined as number | undefined,
-  tag_ids: [] as number[],
-  location: '',
-  is_top: false,
-  is_essence: false,
-  is_outdated: false,
-  is_publish: false,
-  publish_time: null as Date | null,
-  update_time: null as Date | null,
+const canAutoSave = computed(() => !originalIsPublish.value && !formData.is_publish);
+
+// 以发出保存请求时的内容为准，保留请求期间的编辑。
+function snapshot() {
+  return {
+    ...formData,
+    tag_ids: [...formData.tag_ids],
+    publish_time: formData.publish_time ? new Date(formData.publish_time) : null,
+    update_time: formData.update_time ? new Date(formData.update_time) : null,
+  };
+}
+const originalData = reactive(snapshot());
+
+const invalidPassword = computed(() => {
+  if (!passwordEnabled.value) return false;
+  if (!accessPassword.value) return !articleInfo.value.is_protected;
+  return !accessPassword.value.trim() || new TextEncoder().encode(accessPassword.value).length > 72;
 });
+
+function passwordUpdate() {
+  if (!passwordEnabled.value) return articleInfo.value.is_protected ? '' : undefined;
+  return accessPassword.value || undefined;
+}
+
+function rememberPasswordState(article: Article, submitted?: string) {
+  articleInfo.value = article;
+  if (submitted === accessPassword.value) accessPassword.value = '';
+}
 
 // 草稿与手动保存共用站点时区转换，清空日期时也要同步已保存的草稿。
 const articlePayload = () => ({
   title: formData.title.trim(),
+  access_password: passwordUpdate(),
   slug: formData.slug.trim(),
   content: formData.content.trim(),
   summary: formData.summary.trim(),
@@ -413,23 +442,14 @@ const articlePayload = () => ({
 });
 
 // 自动保存草稿（30秒一次 + 离开页面时）
-const saveDraftSilently = async () => {
+const saveDraftSilently = async (): Promise<boolean> => {
   if (pendingDraft) await pendingDraft;
-  // 组件已卸载，不执行
-  if (isUnmounted.value) {
-    return;
-  }
+  if (!hasFormChanged()) return true;
+  if (isUnmounted.value || loading.value || !canAutoSave.value || invalidPassword.value)
+    return false;
+  if (!formData.title.trim() && !formData.content.trim()) return false;
 
-  // 只有标题或内容不为空时才保存
-  if (!formData.title.trim() && !formData.content.trim()) {
-    return;
-  }
-
-  // 重要：再次检查是否允许自动保存
-  if (isSaved.value || loading.value || !canAutoSave.value || formData.is_publish) {
-    return;
-  }
-
+  const submitted = snapshot();
   const draft = articlePayload();
   draft.title ||= t('articleForm.untitledDraft', { time: formatDateTime(new Date()).slice(5, 16) });
   const id = isEdit.value ? Number(route.params.id) : createdArticleId.value;
@@ -437,12 +457,14 @@ const saveDraftSilently = async () => {
   pendingDraft = request
     .then(article => {
       if (!id) createdArticleId.value = article.id;
+      Object.assign(originalData, submitted);
+      rememberPasswordState(article, draft.access_password);
+      return !hasFormChanged();
     })
-    .catch(() => {
-      // 自动保存失败时保留编辑内容，允许手动重试。
-    });
-  await pendingDraft;
+    .catch(() => false);
+  const saved = await pendingDraft;
   pendingDraft = undefined;
+  return saved;
 };
 
 // 30秒自动保存（使用防抖）
@@ -450,25 +472,9 @@ const debouncedSaveDraft = useDebounceFn(saveDraftSilently, 30000);
 
 // 监听表单变化，触发自动保存
 watch(
-  () => ({
-    title: formData.title,
-    slug: formData.slug,
-    content: formData.content,
-    summary: formData.summary,
-    ai_summary: formData.ai_summary,
-    cover: formData.cover,
-    category_id: formData.category_id,
-    tag_ids: formData.tag_ids,
-    location: formData.location,
-    is_top: formData.is_top,
-    is_essence: formData.is_essence,
-    publish_time: formData.publish_time,
-  }),
+  [formData, passwordEnabled, accessPassword],
   () => {
-    // 只有草稿或新建文章才自动保存，且文章未标记为发布
-    if (!isSaved.value && !loading.value && canAutoSave.value && !formData.is_publish) {
-      debouncedSaveDraft();
-    }
+    if (!loading.value && canAutoSave.value) debouncedSaveDraft();
   },
   { deep: true }
 );
@@ -498,6 +504,7 @@ const fetchArticle = async (id: number) => {
     loading.value = true;
     const article = await getArticle(id);
     articleInfo.value = article;
+    passwordEnabled.value = article.is_protected;
 
     // 记录文章原始发布状态（用于判断是否允许自动保存）
     originalIsPublish.value = article.is_publish;
@@ -524,12 +531,7 @@ const fetchArticle = async (id: number) => {
     };
 
     Object.assign(formData, data);
-    // 同时保存原始数据（Date 对象需要单独复制）
-    Object.assign(originalData, {
-      ...data,
-      publish_time: data.publish_time ? new Date(data.publish_time) : null,
-      update_time: data.update_time ? new Date(data.update_time) : null,
-    });
+    Object.assign(originalData, snapshot());
   } catch (_error) {
     ElMessage.error(t('articleForm.fetchArticleFailed'));
     router.push('/articles');
@@ -540,6 +542,7 @@ const fetchArticle = async (id: number) => {
 
 // 保存文章
 const handleSave = async (autoRedirect: boolean = true) => {
+  if (loading.value) return;
   try {
     // 验证标题
     if (formRef.value) {
@@ -559,9 +562,13 @@ const handleSave = async (autoRedirect: boolean = true) => {
     }
 
     loading.value = true;
-
-    // 首次自动保存可能仍在创建草稿，等待其返回 ID 后再发布。
+    // 自动保存可能刚创建草稿或更改了访问密码，等它完成后再校验。
     if (pendingDraft) await pendingDraft;
+    if (invalidPassword.value) {
+      drawerVisible.value = true;
+      ElMessage.error(t('articleForm.invalidPassword'));
+      return;
+    }
 
     // 处理封面：优先级为 在线图片 > 制作封面文件 > 上传器文件
     try {
@@ -619,6 +626,7 @@ const handleSave = async (autoRedirect: boolean = true) => {
     }
 
     // 准备提交数据
+    const submitted = snapshot();
     const submitData = {
       ...articlePayload(),
       update_time: isEdit.value ? formatForBackend(formData.update_time) : undefined,
@@ -634,32 +642,22 @@ const handleSave = async (autoRedirect: boolean = true) => {
     }
 
     // 提交数据
-    const id = Number(route.params.id);
-
-    if (isEdit.value) {
-      await updateArticle(id, submitData);
-      ElMessage.success(t('articleForm.updateSuccess'));
-    } else if (createdArticleId.value) {
-      await updateArticle(createdArticleId.value, submitData);
-      ElMessage.success(
-        submitData.is_publish ? t('articleForm.articlePublished') : t('articleForm.saveSuccess')
-      );
-    } else {
-      const article = await createArticle(submitData);
-      createdArticleId.value = article.id;
-      ElMessage.success(
-        submitData.is_publish ? t('articleForm.articlePublished') : t('articleForm.createSuccess')
-      );
-    }
-
-    // 标记已保存，避免离开页面时提示
-    isSaved.value = true;
+    const id = isEdit.value ? Number(route.params.id) : createdArticleId.value;
+    const article = id ? await updateArticle(id, submitData) : await createArticle(submitData);
+    if (!id) createdArticleId.value = article.id;
+    Object.assign(originalData, submitted);
+    rememberPasswordState(article, submitData.access_password);
+    originalIsPublish.value = article.is_publish;
+    let message = id ? t('articleForm.saveSuccess') : t('articleForm.createSuccess');
+    if (isEdit.value) message = t('articleForm.updateSuccess');
+    else if (submitData.is_publish) message = t('articleForm.articlePublished');
+    ElMessage.success(message);
 
     // 根据参数决定是否自动跳转
     if (autoRedirect) {
       // 短暂延迟后跳转，确保后端处理完成
       setTimeout(() => {
-        router.push('/articles');
+        if (!hasFormChanged()) router.push('/articles');
       }, 500);
     }
   } catch (error) {
@@ -689,6 +687,8 @@ const hasFormChanged = (): boolean => {
   };
 
   return (
+    passwordEnabled.value !== !!articleInfo.value.is_protected ||
+    !!accessPassword.value ||
     formData.title !== originalData.title ||
     formData.slug !== originalData.slug ||
     formData.content !== originalData.content ||
@@ -960,54 +960,25 @@ const handleCoverMakerSave = async (imageUrl: string) => {
 };
 
 // 路由离开守卫：离开页面时自动保存草稿
-onBeforeRouteLeave(async (to, from, next) => {
-  // 如果已保存，直接离开
-  if (isSaved.value) {
-    next();
-    return;
+onBeforeRouteLeave(async () => {
+  if (pendingDraft) await pendingDraft;
+  if (!hasFormChanged()) return true;
+  if (canAutoSave.value && (await saveDraftSilently())) {
+    ElMessage.info(t('articleForm.draftAutoSaved'));
+    return true;
   }
-
-  // 有内容未保存
-  if (hasFormChanged()) {
-    // 只有草稿或新建文章才自动保存
-    if (canAutoSave.value) {
-      await saveDraftSilently();
-      ElMessage.info(t('articleForm.draftAutoSaved'));
-    } else {
-      // 已发布文章：提示用户选择操作
-      try {
-        await ElMessageBox.confirm(t('articleForm.unsavedConfirm'), t('articleForm.tipTitle'), {
-          type: 'warning',
-          confirmButtonText: t('articleForm.saveAndExit'),
-          cancelButtonText: t('articleForm.discardChanges'),
-          showClose: true, // 显示 X 按钮
-          closeOnPressEscape: true, // 允许 ESC 关闭
-          closeOnClickModal: true, // 允许点击遮罩关闭
-          distinguishCancelAndClose: true, // 区分取消和关闭
-        });
-
-        // 用户点击"保存并退出"
-        try {
-          await handleSave(false);
-          next();
-        } catch (_error) {
-          next(false);
-        }
-      } catch (action) {
-        // action 可能是 'cancel'（点击按钮） 或 'close'（点击X/ESC/遮罩）
-        if (action === 'cancel') {
-          // 用户点击"放弃修改" - 直接退出
-          next();
-        } else {
-          // 用户点击 X 或 ESC 或遮罩 = 继续编辑
-          next(false);
-        }
-      }
-      return;
-    }
+  try {
+    await ElMessageBox.confirm(t('articleForm.unsavedConfirm'), t('articleForm.tipTitle'), {
+      type: 'warning',
+      confirmButtonText: t('articleForm.saveAndExit'),
+      cancelButtonText: t('articleForm.discardChanges'),
+      distinguishCancelAndClose: true,
+    });
+    await handleSave(false);
+    return !hasFormChanged();
+  } catch (action) {
+    return action === 'cancel';
   }
-
-  next();
 });
 </script>
 
@@ -1208,6 +1179,18 @@ onBeforeRouteLeave(async (to, from, next) => {
 
   :deep(.el-divider) {
     margin: 28px 0;
+  }
+
+  .article-password {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    color: var(--el-text-color-secondary);
+
+    .el-input {
+      flex: 1;
+    }
   }
 
   // 抽屉底部保存按钮

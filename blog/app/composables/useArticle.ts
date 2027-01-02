@@ -28,10 +28,13 @@ export function useCurrentArticle() {
  * @returns data - 文章对象，refresh - 刷新方法
  */
 export function useArticle(slug: MaybeRefOrGetter<string>) {
-  return useAsyncData(`article:${toValue(slug)}`, () => getArticleBySlug(toValue(slug)), {
-    watch: [() => toValue(slug)],
-    dedupe: 'defer',
-  });
+  return useAsyncData(
+    () => `article:${toValue(slug)}`,
+    () => getArticleBySlug(toValue(slug)),
+    {
+      dedupe: 'defer',
+    }
+  );
 }
 
 /**

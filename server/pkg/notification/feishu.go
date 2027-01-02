@@ -74,6 +74,11 @@ func (f *FeishuChannel) buildCard(msg Message) *feishuCard {
 		return f.friendApplyCard(msg)
 	case "feedback_new":
 		return f.feedbackCard(msg)
+	case "donation_paid":
+		return newFeishuCard(msg.Title, "green", []any{
+			map[string]any{"tag": "div", "text": feishuTextObject{Tag: "plain_text", Content: msg.Content}},
+			newFeishuButtonElement(i18n.Text("channel.field.viewDetail"), "primary", f.cfg.Basic.AdminURL+msg.Link),
+		})
 	case "rss_feed_daily":
 		return f.rssFeedCard(msg)
 	default:

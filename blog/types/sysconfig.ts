@@ -1,5 +1,5 @@
 // 配置分组类型
-export type SettingGroupType = 'basic' | 'oauth' | 'upload';
+export type SettingGroupType = 'basic' | 'oauth' | 'upload' | 'epay';
 
 // useSysConfig 返回的配置数据结构
 export interface SysConfigData {

@@ -88,7 +88,7 @@
 import { ref, onMounted, onUnmounted, type Component } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
-import { Bell, ChatDotRound, QuestionFilled, Warning, Link } from '@element-plus/icons-vue';
+import { Bell, ChatDotRound, QuestionFilled, Warning, Link, Wallet } from '@element-plus/icons-vue';
 import { getNotifications, markAsRead, markAllAsRead } from '@/api/notification';
 import type { Notification, NotificationType } from '@/types/notification';
 import { formatMomentTime } from '@/utils/date';
@@ -103,7 +103,18 @@ const notifications = ref<Notification[]>([]);
 const currentPage = ref(1);
 const hasMore = ref(true);
 let timer: number;
-let previousUnreadCount = 0;
+let latestId: number | undefined;
+
+// 用通知 ID 识别新消息，未读数从 0 变为 1 或期间有其他消息被读时也能提示。
+function syncNotifications(list: Notification[], unread: number) {
+  const previous = latestId;
+  latestId = Math.max(previous ?? 0, list[0]?.id ?? 0);
+  unreadCount.value = unread;
+  if (previous !== undefined) {
+    const latest = list.find(item => !item.is_read && item.id > previous);
+    if (latest) showSystemNotification(latest);
+  }
+}
 
 // 统一的加载方法
 const loadNotifications = async (reset = false) => {
@@ -126,24 +137,13 @@ const loadNotifications = async (reset = false) => {
     // 追加或替换数据
     notifications.value = reset ? res.list : [...notifications.value, ...res.list];
 
-    const newUnreadCount = res.unread_count || 0;
-
-    // 检测到新通知时，显示系统通知
-    if (newUnreadCount > previousUnreadCount && previousUnreadCount > 0) {
-      const newNotifications = res.list
-        .filter(n => !n.is_read)
-        .slice(0, newUnreadCount - previousUnreadCount);
-      showSystemNotifications(newNotifications);
-    }
-
-    previousUnreadCount = newUnreadCount;
-    unreadCount.value = newUnreadCount;
+    if (reset) syncNotifications(res.list, res.unread_count);
 
     // 判断是否还有更多
     hasMore.value = notifications.value.length < res.total;
 
     // 加载成功后才增加页码
-    if (!reset) currentPage.value++;
+    currentPage.value++;
   } catch (_error) {
     console.error('加载通知失败:', _error);
   } finally {
@@ -196,12 +196,8 @@ const handleNotificationClick = async (notification: Notification) => {
 };
 
 // 显示系统通知
-const showSystemNotifications = (newNotifications: Notification[]) => {
+const showSystemNotification = (latestNotification: Notification) => {
   if (!notificationManager.isSupported()) return;
-
-  // 只显示最新的一条通知，避免过多打扰
-  const latestNotification = newNotifications[0];
-  if (!latestNotification) return;
 
   notificationManager.show({
     title: latestNotification.title,
@@ -228,6 +224,7 @@ const requestNotificationPermission = async () => {
 const notificationIconConfig: Record<NotificationType, { icon: Component; color: string }> = {
   comment_reply: { icon: ChatDotRound, color: '#409EFF' },
   comment_new: { icon: ChatDotRound, color: '#409EFF' },
+  donation_paid: { icon: Wallet, color: '#15956b' },
   feedback_new: { icon: QuestionFilled, color: '#E6A23C' },
   system_alert: { icon: Warning, color: '#F56C6C' },
   friend_apply: { icon: Link, color: '#67C23A' },
@@ -245,26 +242,10 @@ onMounted(() => {
   requestNotificationPermission();
   // 每30秒轮询一次未读数量（不刷新列表，避免打断用户）
   timer = window.setInterval(() => {
-    if (!visible.value) {
-      // 只在弹窗关闭时更新徽章数字
-      getNotifications({ page: 1, page_size: 1 }).then(res => {
-        const newUnreadCount = res.unread_count || 0;
-
-        // 检测到新通知时，显示系统通知
-        if (newUnreadCount > previousUnreadCount && previousUnreadCount > 0) {
-          // 获取最新的未读通知
-          getNotifications({
-            page: 1,
-            page_size: newUnreadCount - previousUnreadCount,
-          }).then(latestRes => {
-            const newNotifications = latestRes.list.filter(n => !n.is_read);
-            showSystemNotifications(newNotifications);
-          });
-        }
-
-        previousUnreadCount = newUnreadCount;
-        unreadCount.value = newUnreadCount;
-      });
+    if (!visible.value && !loading.value) {
+      getNotifications({ page: 1, page_size: 1 })
+        .then(res => syncNotifications(res.list, res.unread_count))
+        .catch(error => console.error('刷新通知失败:', error));
     }
   }, 30000);
 });

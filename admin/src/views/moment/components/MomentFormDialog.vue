@@ -107,10 +107,12 @@
           <template v-else-if="preview.type === 'music'">
             <div class="content-icon">
               <img
-                v-if="preview.cover"
+                v-if="preview.cover && !failedCovers.has(preview.cover)"
+                referrerpolicy="no-referrer"
                 :src="preview.cover"
                 :alt="t('momentForm.musicCoverAlt')"
                 class="music-cover"
+                @error="failedCovers.add(preview.cover)"
               />
               <div v-else class="music-cover-placeholder">
                 <el-icon>
@@ -363,9 +365,9 @@
           :placeholder="musicPlaceholder"
           style="flex: 1"
           @input="clearMusicPreview"
-          @keyup.enter="handleParseMusic"
+          @keyup.enter="handleParseMusic()"
         />
-        <el-button type="primary" :loading="fetchingMusic" @click="handleParseMusic">
+        <el-button type="primary" :loading="fetchingMusic" @click="handleParseMusic()">
           {{ fetchingMusic ? t('momentForm.parsing') : t('momentForm.parse') }}
         </el-button>
       </div>
@@ -373,10 +375,12 @@
       <!-- 音乐信息预览 -->
       <div v-if="musicInfo" class="music-info-preview">
         <img
-          v-if="musicInfo.cover"
+          v-if="musicInfo.cover && !failedCovers.has(musicInfo.cover)"
+          referrerpolicy="no-referrer"
           :src="musicInfo.cover"
           :alt="t('momentForm.musicCoverAlt')"
           class="music-preview-cover"
+          @error="failedCovers.add(musicInfo.cover)"
         />
         <div class="music-preview-info">
           <div class="music-preview-title">
@@ -427,10 +431,12 @@
           @click="selectMusic(item)"
         >
           <img
-            v-if="item.cover"
+            v-if="item.cover && !failedCovers.has(item.cover)"
+            referrerpolicy="no-referrer"
             :src="item.cover"
             :alt="t('momentForm.coverAlt')"
             class="search-item-cover"
+            @error="failedCovers.add(item.cover)"
           />
           <div class="search-item-info">
             <div class="search-item-title">{{ item.name }}</div>
@@ -649,6 +655,7 @@ const audioUrlInput = ref('');
 
 // 选曲和预览只使用站内管理接口，保存后按动态 ID 访问音频。
 const fetchingMusic = ref(false);
+const failedCovers = ref(new Set<string>());
 const musicSearchDialogVisible = ref(false);
 const musicSearchKeyword = ref('');
 const musicSearchResults = ref<MomentMusic[]>([]);
@@ -803,6 +810,7 @@ const resetForm = () => {
   audioUrlInput.value = '';
   clearMusicPreview();
   clearMusicSearch();
+  failedCovers.value.clear();
   musicSearchDialogVisible.value = false;
 
   // 关闭所有dialog
@@ -864,10 +872,10 @@ function resetMusicSource() {
   if (formData.content.music) formData.content.music.id = '';
 }
 
-async function handleParseMusic() {
+async function handleParseMusic(silent = false) {
   const music = formData.content.music;
   if (!music?.id?.trim()) {
-    ElMessage.warning(t('momentForm.musicFieldsRequired'));
+    if (!silent) ElMessage.warning(t('momentForm.musicFieldsRequired'));
     return;
   }
   if (fetchingMusic.value) return;
@@ -876,9 +884,19 @@ async function handleParseMusic() {
   fetchingMusic.value = true;
   try {
     const item = await resolveMomentMusic(music, controller.signal);
-    if (!controller.signal.aborted) formData.content.music = item;
+    if (controller.signal.aborted) return;
+    if (music.type === 'song' && music.name) {
+      // 同一首歌再次解析时，详情接口偶尔会缺少搜索结果中的封面。
+      if (!item.cover) item.cover = music.cover;
+      if (silent) {
+        item.name = music.name;
+        item.artist = music.artist || item.artist;
+      }
+    }
+    if (item.cover) failedCovers.value.delete(item.cover);
+    formData.content.music = item;
   } catch (error) {
-    if (!controller.signal.aborted) {
+    if (!silent && !controller.signal.aborted) {
       ElMessage.error((error as Error).message || t('momentForm.musicParseFailed'));
     }
   } finally {
@@ -919,6 +937,7 @@ function selectMusic(item: MomentMusic) {
   clearMusicPreview();
   formData.content.music = { ...item };
   musicSearchDialogVisible.value = false;
+  if (!item.cover || failedCovers.value.has(item.cover)) void handleParseMusic(true);
 }
 
 onBeforeUnmount(() => {
@@ -1132,7 +1151,10 @@ watch(
     resetForm();
     if (opened && moment) {
       Object.assign(formData.content, moment.content);
-      if (moment.content.music) formData.content.music = { ...moment.content.music };
+      if (moment.content.music) {
+        formData.content.music = { ...moment.content.music };
+        if (!moment.content.music.cover) void handleParseMusic(true);
+      }
       formData.is_publish = moment.is_publish;
       publishTime.value = parseBackendDate(moment.publish_time);
 
@@ -1249,7 +1271,7 @@ const handleSubmit = async () => {
         Object.assign(content.music, {
           name: music.name,
           artist: music.artist,
-          cover: music.cover,
+          cover: music.cover && !failedCovers.value.has(music.cover) ? music.cover : undefined,
         });
       }
     }

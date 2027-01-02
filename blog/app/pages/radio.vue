@@ -16,7 +16,12 @@ const {
   audio,
   queue,
   current,
-  index,
+  previousIndex,
+  nextIndex,
+  shuffled,
+  toggleShuffle,
+  repeat,
+  cycleRepeat,
   playing,
   loading,
   failed,
@@ -30,6 +35,11 @@ const {
   toggle,
   playAt,
 } = useRadioPlayer();
+
+const repeatLabel = computed(() => {
+  if (repeat.value === 'one') return $t('player.playModeSingle');
+  return $t(repeat.value === 'all' ? 'radio.repeatAll' : 'radio.repeatOff');
+});
 
 const { state: station } = useAudioEngine();
 const providers = computed<RadioProvider[]>(() => {
@@ -52,6 +62,7 @@ const picks = computed<RadioTrack[]>(() => {
     .map(track => ({ ...track, key: track.url, provider }));
 });
 const showQueue = ref(false);
+const failedCovers = ref(new Set<string>());
 const queued = computed(() => new Set(queue.value.map(track => track.key)));
 const input = ref('');
 const query = ref('');
@@ -173,7 +184,13 @@ onBeforeUnmount(() => controller?.abort());
       <audio ref="audio" preload="none" />
       <div class="record" :class="{ turning: playing }" aria-hidden="true">
         <div class="label">
-          <img v-if="current?.cover" :src="current.cover" referrerpolicy="no-referrer" alt="" />
+          <img
+            v-if="current?.cover && !failedCovers.has(current.cover)"
+            referrerpolicy="no-referrer"
+            :src="current.cover"
+            alt=""
+            @error="failedCovers.add(current.cover)"
+          />
           <i v-else class="ri-radio-2-line" />
         </div>
       </div>
@@ -202,9 +219,17 @@ onBeforeUnmount(() => controller?.abort());
       </div>
       <div class="transport">
         <button
-          :disabled="index === 0"
+          :aria-pressed="shuffled"
+          :aria-label="$t('player.playModeRandom')"
+          :title="$t('player.playModeRandom')"
+          @click="toggleShuffle"
+        >
+          <i class="ri-shuffle-line" />
+        </button>
+        <button
+          :disabled="previousIndex < 0"
           :aria-label="$t('player.prevTrack')"
-          @click="playAt(index - 1)"
+          @click="playAt(previousIndex)"
         >
           <i class="ri-skip-back-fill" />
         </button>
@@ -218,11 +243,19 @@ onBeforeUnmount(() => controller?.abort());
           <i v-else :class="playing ? 'ri-pause-fill' : 'ri-play-fill'" />
         </button>
         <button
-          :disabled="index + 1 >= queue.length"
+          :disabled="nextIndex < 0"
           :aria-label="$t('player.nextTrack')"
-          @click="playAt(index + 1)"
+          @click="playAt(nextIndex)"
         >
           <i class="ri-skip-forward-fill" />
+        </button>
+        <button
+          :aria-pressed="repeat !== 'off'"
+          :aria-label="repeatLabel"
+          :title="repeatLabel"
+          @click="cycleRepeat()"
+        >
+          <i :class="repeat === 'one' ? 'ri-repeat-one-line' : 'ri-repeat-line'" />
         </button>
       </div>
       <label class="volume">
@@ -268,11 +301,12 @@ onBeforeUnmount(() => controller?.abort());
           <button class="song" @click="requestTrack(track)">
             <span class="art">
               <img
-                v-if="track.cover"
-                :src="track.cover"
+                v-if="track.cover && !failedCovers.has(track.cover)"
                 referrerpolicy="no-referrer"
+                :src="track.cover"
                 alt=""
                 loading="lazy"
+                @error="failedCovers.add(track.cover)"
               />
               <i v-else class="ri-music-2-line" />
             </span>
@@ -510,7 +544,7 @@ form {
 
 .transport {
   justify-content: center;
-  gap: 22px;
+  gap: clamp(2px, 2%, 10px);
   margin: 15px 0;
 
   button {
@@ -520,6 +554,11 @@ form {
 
     &:enabled:hover {
       color: var(--theme-color);
+    }
+
+    &[aria-pressed='true'] {
+      background: #ffffff26;
+      color: #cfedff;
     }
   }
 

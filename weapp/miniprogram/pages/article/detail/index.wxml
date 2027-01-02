@@ -35,6 +35,13 @@
     <!-- content -->
     <view class="content-divider"></view>
 
+    <form wx:if="{{article.is_locked}}" class="article-lock" bindsubmit="onUnlock">
+      <text>这篇文章需要访问密码</text>
+      <input name="password" password placeholder="请输入访问密码" disabled="{{unlocking}}" />
+      <text wx:if="{{unlockError}}" class="state-text">{{unlockError}}</text>
+      <button form-type="submit" loading="{{unlocking}}" disabled="{{unlocking}}">解锁阅读</button>
+    </form>
+
     <!-- 分段渲染内容 -->
     <block wx:for="{{contentBlocks}}" wx:key="index">
       <!-- Markdown 内容 -->

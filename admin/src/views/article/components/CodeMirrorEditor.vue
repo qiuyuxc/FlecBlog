@@ -684,6 +684,12 @@
       />
     </div>
 
+    <LotteryPicker
+      v-if="lotteryPickerVisible"
+      @close="lotteryPickerVisible = false"
+      @insert="insertText(`\n\n${$event}\n\n`)"
+    />
+
     <!-- 编辑器主体 -->
     <div class="editor-container">
       <!-- 编辑器面板 -->
@@ -767,6 +773,7 @@ import { ElMessage } from 'element-plus';
 import { uploadFile } from '@/api/file';
 import { parseVideo } from '@/api/tools';
 import { getSettingGroup } from '@/api/sysconfig';
+import LotteryPicker from './LotteryPicker.vue';
 import {
   renderMarkdownWithSourceMap,
   renderMarkdownWithStyles,
@@ -1038,6 +1045,8 @@ const ATTACHMENT_ACCEPT =
   '.zip,.rar,.7z,.tar,.gz,' +
   // 数据
   '.json,.yaml,.yml';
+
+const lotteryPickerVisible = ref(false);
 
 // 附件弹窗状态
 const fileDialog = reactive({
@@ -1797,6 +1806,12 @@ const toolbarItems: ToolbarItem[] = [
     icon: 'ri-music-line',
     title: t('editor.toolbar.music'),
     action: () => toggleAudioDialog(),
+  },
+  {
+    key: 'lottery',
+    icon: 'ri-gift-line',
+    title: t('lottery.insert'),
+    action: () => (lotteryPickerVisible.value = true),
   },
   {
     key: 'attachment',

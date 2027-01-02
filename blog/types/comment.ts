@@ -1,4 +1,4 @@
-import type { UserRole } from './user';
+import type { UserMedal, UserRole } from './user';
 
 /**
  * 评论目标类型
@@ -21,6 +21,7 @@ export interface Comment {
   user: {
     role: UserRole;
     badge?: string;
+    medals?: UserMedal[];
     id: number;
     email_hash: string;
     nickname: string;

@@ -9,7 +9,7 @@ import type {
   ArticleQuery,
   PageResult,
 } from '../types';
-import { get } from '../utils/request';
+import { get, post } from '../utils/request';
 
 /**
  * 获取文章列表
@@ -26,6 +26,10 @@ export function getArticles(params: ArticleQuery = {}): Promise<PageResult<Artic
  * @returns 文章详情
  */
 export function getArticleBySlug(slug: string): Promise<ArticleDetail> {
-  return get<ArticleDetail>(`/articles/${slug}`);
+  return get<ArticleDetail>(`/articles/${encodeURIComponent(slug)}`);
+}
+
+export function unlockArticle(slug: string, password: string): Promise<ArticleDetail> {
+  return post<ArticleDetail>(`/articles/${encodeURIComponent(slug)}/unlock`, { password });
 }
 

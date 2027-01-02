@@ -45,6 +45,8 @@ type User struct {
 	MicrosoftID       string     `gorm:"size:50;index" json:"-"`  // Microsoft 用户ID
 	OidcID            string     `gorm:"size:100;index" json:"-"` // 通用 OIDC 用户ID
 	WechatOpenID      string     `gorm:"size:100;index" json:"-"` // 微信小程序 OpenID
+
+	Medals []UserMedal `gorm:"foreignKey:UserID;->;-:migration" json:"-"`
 }
 
 func (u *User) OAuthIDs() map[string]string {

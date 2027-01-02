@@ -7,6 +7,11 @@ import FloatButton from '@/components/ui/FloatButton.vue';
 
 const route = useRoute();
 const showSidebar = computed(() => (route.meta.showSidebar as boolean | undefined) ?? true);
+const sidebar = useTemplateRef('sidebar');
+const announcementHeight = computed(() => {
+  const height = sidebar.value?.announcementHeight;
+  return height ? `${height}px` : undefined;
+});
 </script>
 
 <template>
@@ -15,13 +20,19 @@ const showSidebar = computed(() => (route.meta.showSidebar as boolean | undefine
     <Header />
     <main class="page-main">
       <LayoutsSidebarAnnouncementCard v-if="route.path === '/'" banner />
-      <div class="main-layout">
-        <div class="main-content" :class="!showSidebar ? 'full-width' : ''">
-          <slot />
+      <div class="main-layout" :class="{ 'with-sidebar': showSidebar }">
+        <div class="columns">
+          <div class="main-content">
+            <slot />
+          </div>
+          <Sidebar v-if="showSidebar" ref="sidebar" />
         </div>
-        <Sidebar v-if="showSidebar" />
+        <UiAdSlot
+          position="footer"
+          class="footer-ads"
+          :style="{ '--announcement-height': announcementHeight }"
+        />
       </div>
-      <UiAdSlot position="footer" />
     </main>
     <Footer />
     <FloatButton />
@@ -38,26 +49,49 @@ const showSidebar = computed(() => (route.meta.showSidebar as boolean | undefine
 }
 
 .page-main {
+  --post-padding: 40px;
+
   background: var(--flec-page-bg);
   width: 100%;
   padding: 40px 0;
   flex: 1;
 
+  @media (max-width: 1024px) {
+    --post-padding: 30px;
+  }
+
+  @media (max-width: 768px) {
+    --post-padding: 18px;
+  }
+
   .main-layout {
     position: relative;
-    display: flex;
-    flex: 1 auto;
     margin: 0 auto;
     padding: 0 15px;
     max-width: 1200px;
     width: 100%;
 
-    .main-content {
-      width: 74%;
-      transition: width 0.3s ease;
+    .columns {
+      display: flex;
+    }
 
-      &.full-width {
-        width: 100%;
+    .main-content {
+      width: 100%;
+      transition: width 0.3s ease;
+    }
+
+    .footer-ads {
+      margin: 24px 0 0;
+    }
+
+    &:not(.with-sidebar) .footer-ads {
+      margin-inline: auto;
+    }
+
+    @media (width > 900px) {
+      &.with-sidebar .main-content,
+      .footer-ads {
+        width: 74%;
       }
     }
   }
@@ -67,11 +101,10 @@ const showSidebar = computed(() => (route.meta.showSidebar as boolean | undefine
 @media screen and (max-width: 900px) {
   .page-main {
     .main-layout {
-      flex-direction: column;
       padding: 0 12px;
 
-      .main-content {
-        width: 100%;
+      .columns {
+        flex-direction: column;
       }
     }
   }

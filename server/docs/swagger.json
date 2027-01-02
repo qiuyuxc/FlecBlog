@@ -1714,6 +1714,70 @@
                 }
             }
         },
+        "/admin/donations/orders": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "赞赏"
+                ],
+                "summary": "赞赏订单管理",
+                "parameters": [
+                    {
+                        "maxLength": 120,
+                        "type": "string",
+                        "name": "keyword",
+                        "in": "query"
+                    },
+                    {
+                        "maximum": 10000000,
+                        "minimum": 1,
+                        "type": "integer",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "maximum": 100,
+                        "minimum": 1,
+                        "type": "integer",
+                        "name": "page_size",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "pending",
+                            "paid"
+                        ],
+                        "type": "string",
+                        "name": "status",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.DonationOrders"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/admin/files": {
             "get": {
                 "security": [
@@ -2654,6 +2718,434 @@
                     },
                     "500": {
                         "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/lotteries": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "抽奖管理"
+                ],
+                "summary": "抽奖管理列表",
+                "parameters": [
+                    {
+                        "maxLength": 100,
+                        "type": "string",
+                        "name": "keyword",
+                        "in": "query"
+                    },
+                    {
+                        "maximum": 10000000,
+                        "minimum": 1,
+                        "type": "integer",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "maximum": 100,
+                        "minimum": 1,
+                        "type": "integer",
+                        "name": "page_size",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "name": "published_only",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/definitions/response.PageResult"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "list": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "$ref": "#/definitions/dto.LotterySummary"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            ]
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "抽奖管理"
+                ],
+                "summary": "保存抽奖活动",
+                "parameters": [
+                    {
+                        "description": "抽奖信息",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.LotteryInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/lotteries/{id}": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "抽奖管理"
+                ],
+                "summary": "保存抽奖活动",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "抽奖 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "抽奖信息",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.LotteryInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "抽奖管理"
+                ],
+                "summary": "删除抽奖",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "抽奖 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/lotteries/{id}/draw": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "抽奖管理"
+                ],
+                "summary": "手动开奖",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "抽奖 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/lotteries/{id}/entries": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "抽奖管理"
+                ],
+                "summary": "获取报名和中奖名单",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "抽奖 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "页码",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页数量",
+                        "name": "page_size",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/definitions/response.PageResult"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "list": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "$ref": "#/definitions/dto.LotteryEntry"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            ]
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/medals": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "勋章管理"
+                ],
+                "summary": "查看勋章规则",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/model.Medal"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "勋章管理"
+                ],
+                "summary": "保存勋章规则",
+                "parameters": [
+                    {
+                        "description": "注册时长（分钟），0 表示注册即得",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/v1.MedalInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/model.Medal"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/medals/{id}": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "勋章管理"
+                ],
+                "summary": "保存勋章规则",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "勋章 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "注册时长（分钟），0 表示注册即得",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/v1.MedalInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/model.Medal"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "勋章管理"
+                ],
+                "summary": "删除勋章规则",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "勋章 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
                         }
@@ -3849,7 +4341,8 @@
                             "oauth",
                             "admin",
                             "captcha",
-                            "indexing"
+                            "indexing",
+                            "epay"
                         ],
                         "type": "string",
                         "description": "配置分组",
@@ -3933,7 +4426,8 @@
                             "oauth",
                             "admin",
                             "captcha",
-                            "indexing"
+                            "indexing",
+                            "epay"
                         ],
                         "type": "string",
                         "description": "配置分组",
@@ -6930,7 +7424,7 @@
         },
         "/articles/{slug}": {
             "get": {
-                "description": "通过 slug 读取文章完整内容",
+                "description": "受保护的文章仅返回公开信息和 is_locked 标记",
                 "consumes": [
                     "application/json"
                 ],
@@ -6977,6 +7471,76 @@
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/articles/{slug}/unlock": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "文章"
+                ],
+                "summary": "使用密码阅读文章",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "文章 slug",
+                        "name": "slug",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "访问密码",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.UnlockArticleRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.ArticleDetailResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
                         }
@@ -8233,6 +8797,169 @@
                 }
             }
         },
+        "/donations/epay": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "赞赏"
+                ],
+                "summary": "获取易支付收银台地址",
+                "parameters": [
+                    {
+                        "description": "文章 ID 和人民币金额",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.EPayCheckoutRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.EPayCheckout"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/donations/epay/notify": {
+            "get": {
+                "produces": [
+                    "text/plain"
+                ],
+                "tags": [
+                    "赞赏"
+                ],
+                "summary": "易支付异步通知",
+                "responses": {
+                    "200": {
+                        "description": "success",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "400": {
+                        "description": "fail",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "produces": [
+                    "text/plain"
+                ],
+                "tags": [
+                    "赞赏"
+                ],
+                "summary": "易支付异步通知",
+                "responses": {
+                    "200": {
+                        "description": "success",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    "400": {
+                        "description": "fail",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/donations/epay/orders/{order}": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "赞赏"
+                ],
+                "summary": "查询易支付订单状态",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "商户订单号",
+                        "name": "order",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.EPayStatus"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/donations/simulate": {
             "post": {
                 "consumes": [
@@ -8476,6 +9203,73 @@
                     },
                     "500": {
                         "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/lotteries/{id}": {
+            "get": {
+                "tags": [
+                    "抽奖"
+                ],
+                "summary": "获取抽奖详情",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "抽奖 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.LotteryDetail"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/lotteries/{id}/join": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "抽奖"
+                ],
+                "summary": "参与抽奖",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "抽奖 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
                         }
@@ -8899,7 +9693,8 @@
                             "oauth",
                             "upload",
                             "admin",
-                            "captcha"
+                            "captcha",
+                            "epay"
                         ],
                         "type": "string",
                         "description": "配置分组",
@@ -10042,6 +10837,9 @@
                 "is_outdated": {
                     "type": "boolean"
                 },
+                "is_protected": {
+                    "type": "boolean"
+                },
                 "is_publish": {
                     "type": "boolean"
                 },
@@ -10130,7 +10928,15 @@
                 "is_essence": {
                     "type": "boolean"
                 },
+                "is_locked": {
+                    "description": "本次响应隐藏正文及摘要",
+                    "type": "boolean"
+                },
                 "is_outdated": {
+                    "type": "boolean"
+                },
+                "is_protected": {
+                    "description": "已设置访问密码",
                     "type": "boolean"
                 },
                 "is_top": {
@@ -10375,64 +11181,46 @@
                     }
                 },
                 "reply_user": {
-                    "type": "object",
-                    "properties": {
-                        "avatar": {
-                            "type": "string"
-                        },
-                        "badge": {
-                            "description": "铭牌",
-                            "type": "string"
-                        },
-                        "email_hash": {
-                            "description": "邮箱哈希（用于 Gravatar）",
-                            "type": "string"
-                        },
-                        "id": {
-                            "type": "integer"
-                        },
-                        "nickname": {
-                            "type": "string"
-                        },
-                        "role": {
-                            "description": "角色",
-                            "type": "string"
-                        },
-                        "website": {
-                            "description": "网站",
-                            "type": "string"
-                        }
-                    }
+                    "$ref": "#/definitions/dto.CommentUser"
                 },
                 "user": {
-                    "type": "object",
-                    "properties": {
-                        "avatar": {
-                            "type": "string"
-                        },
-                        "badge": {
-                            "description": "铭牌",
-                            "type": "string"
-                        },
-                        "email_hash": {
-                            "description": "邮箱哈希（用于 Gravatar）",
-                            "type": "string"
-                        },
-                        "id": {
-                            "type": "integer"
-                        },
-                        "nickname": {
-                            "type": "string"
-                        },
-                        "role": {
-                            "description": "角色",
-                            "type": "string"
-                        },
-                        "website": {
-                            "description": "网站",
-                            "type": "string"
-                        }
+                    "$ref": "#/definitions/dto.CommentUser"
+                }
+            }
+        },
+        "dto.CommentUser": {
+            "type": "object",
+            "properties": {
+                "avatar": {
+                    "type": "string"
+                },
+                "badge": {
+                    "description": "铭牌",
+                    "type": "string"
+                },
+                "email_hash": {
+                    "description": "邮箱哈希（用于 Gravatar）",
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "medals": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/model.UserMedal"
                     }
+                },
+                "nickname": {
+                    "type": "string"
+                },
+                "role": {
+                    "description": "角色",
+                    "type": "string"
+                },
+                "website": {
+                    "description": "网站",
+                    "type": "string"
                 }
             }
         },
@@ -10474,6 +11262,13 @@
                 "title"
             ],
             "properties": {
+                "access_password": {
+                    "description": "选填，最多 72 字节",
+                    "type": "string"
+                },
+                "ai_summary": {
+                    "type": "string"
+                },
                 "category_id": {
                     "type": "integer"
                 },
@@ -10772,6 +11567,61 @@
                 }
             }
         },
+        "dto.DonationOrder": {
+            "type": "object",
+            "properties": {
+                "amount_cents": {
+                    "type": "integer"
+                },
+                "article_id": {
+                    "type": "integer"
+                },
+                "article_title": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "nickname": {
+                    "type": "string"
+                },
+                "order_no": {
+                    "type": "string"
+                },
+                "paid_at": {
+                    "type": "string"
+                },
+                "pay_type": {
+                    "type": "string"
+                },
+                "trade_no": {
+                    "type": "string"
+                },
+                "user_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "dto.DonationOrders": {
+            "type": "object",
+            "properties": {
+                "list": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.DonationOrder"
+                    }
+                },
+                "paid_cents": {
+                    "type": "integer"
+                },
+                "paid_count": {
+                    "type": "integer"
+                },
+                "total": {
+                    "type": "integer"
+                }
+            }
+        },
         "dto.DonationSimulation": {
             "type": "object",
             "properties": {
@@ -10797,6 +11647,49 @@
                 "amount": {
                     "description": "赠送的灵感点数",
                     "type": "integer"
+                }
+            }
+        },
+        "dto.EPayCheckout": {
+            "type": "object",
+            "properties": {
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
+        "dto.EPayCheckoutRequest": {
+            "type": "object",
+            "required": [
+                "article_id"
+            ],
+            "properties": {
+                "amount": {
+                    "description": "人民币元",
+                    "type": "integer",
+                    "enum": [
+                        1,
+                        6,
+                        18
+                    ]
+                },
+                "article_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "dto.EPayStatus": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "description": "人民币元",
+                    "type": "integer"
+                },
+                "paid": {
+                    "type": "boolean"
+                },
+                "slug": {
+                    "type": "string"
                 }
             }
         },
@@ -11141,6 +12034,140 @@
                 },
                 "user": {
                     "$ref": "#/definitions/dto.UserResponse"
+                }
+            }
+        },
+        "dto.LotteryDetail": {
+            "type": "object",
+            "properties": {
+                "closed": {
+                    "type": "boolean"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "draw_at": {
+                    "type": "string"
+                },
+                "drawn_at": {
+                    "type": "string"
+                },
+                "entry_count": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "is_publish": {
+                    "type": "boolean"
+                },
+                "joined": {
+                    "type": "boolean"
+                },
+                "prize": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "winner_count": {
+                    "type": "integer"
+                },
+                "winners": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "won": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "dto.LotteryEntry": {
+            "type": "object",
+            "properties": {
+                "is_winner": {
+                    "type": "boolean"
+                },
+                "joined_at": {
+                    "type": "string"
+                },
+                "nickname": {
+                    "type": "string"
+                },
+                "user_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "dto.LotteryInput": {
+            "type": "object",
+            "required": [
+                "prize",
+                "title"
+            ],
+            "properties": {
+                "description": {
+                    "type": "string",
+                    "maxLength": 4000
+                },
+                "draw_at": {
+                    "type": "string"
+                },
+                "is_publish": {
+                    "type": "boolean"
+                },
+                "prize": {
+                    "type": "string",
+                    "maxLength": 160
+                },
+                "title": {
+                    "type": "string",
+                    "maxLength": 100
+                },
+                "winner_count": {
+                    "type": "integer",
+                    "maximum": 100,
+                    "minimum": 1
+                }
+            }
+        },
+        "dto.LotterySummary": {
+            "type": "object",
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "draw_at": {
+                    "type": "string"
+                },
+                "drawn_at": {
+                    "type": "string"
+                },
+                "entry_count": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "is_publish": {
+                    "type": "boolean"
+                },
+                "prize": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "winner_count": {
+                    "type": "integer"
                 }
             }
         },
@@ -11812,9 +12839,24 @@
                 }
             }
         },
+        "dto.UnlockArticleRequest": {
+            "type": "object",
+            "required": [
+                "password"
+            ],
+            "properties": {
+                "password": {
+                    "type": "string"
+                }
+            }
+        },
         "dto.UpdateArticleRequest": {
             "type": "object",
             "properties": {
+                "access_password": {
+                    "description": "省略时保留原密码，传空字符串移除密码",
+                    "type": "string"
+                },
                 "ai_summary": {
                     "description": "AI 总结",
                     "type": "string"
@@ -12105,6 +13147,12 @@
                         "type": "string"
                     }
                 },
+                "medals": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/model.UserMedal"
+                    }
+                },
                 "nickname": {
                     "type": "string"
                 },
@@ -12219,6 +13267,26 @@
                 }
             }
         },
+        "model.Medal": {
+            "type": "object",
+            "properties": {
+                "icon": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "is_enabled": {
+                    "type": "boolean"
+                },
+                "minutes": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
         "model.Tag": {
             "type": "object",
             "properties": {
@@ -12238,6 +13306,26 @@
                     "type": "string"
                 },
                 "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "model.UserMedal": {
+            "type": "object",
+            "properties": {
+                "icon": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "is_enabled": {
+                    "type": "boolean"
+                },
+                "minutes": {
+                    "type": "integer"
+                },
+                "name": {
                     "type": "string"
                 }
             }
@@ -12387,6 +13475,32 @@
             "properties": {
                 "time.Time": {
                     "type": "string"
+                }
+            }
+        },
+        "v1.MedalInput": {
+            "type": "object",
+            "required": [
+                "icon",
+                "minutes",
+                "name"
+            ],
+            "properties": {
+                "icon": {
+                    "type": "string",
+                    "maxLength": 12
+                },
+                "is_enabled": {
+                    "type": "boolean"
+                },
+                "minutes": {
+                    "type": "integer",
+                    "maximum": 52560000,
+                    "minimum": 0
+                },
+                "name": {
+                    "type": "string",
+                    "maxLength": 24
                 }
             }
         },

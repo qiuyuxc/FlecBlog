@@ -14,6 +14,8 @@ export interface Article {
   excerpt?: string;
   cover?: string;
   is_top: boolean;
+  is_protected: boolean;
+  is_locked?: boolean;
   is_essence: boolean;
   is_outdated?: boolean;
   view_count?: number;

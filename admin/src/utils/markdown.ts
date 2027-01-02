@@ -653,6 +653,12 @@ function customBlocksPlugin(md: MarkdownIt) {
         html = renderAudio(params, buildBlockSourceAttrs(startLine, startLine + 1));
       } else if (tag === 'music') {
         html = renderMusic(params, buildBlockSourceAttrs(startLine, startLine + 1));
+      } else if (
+        tag === 'lottery' &&
+        params.length === 1 &&
+        /^[1-9]\d{0,9}$/.test(params[0] ?? '')
+      ) {
+        html = `<div${buildBlockSourceAttrs(startLine, startLine + 1)} class="custom-note custom-note-info">🎁 ${t('lottery.title')} #${params[0]}</div>`;
       } else if (tag === 'file') {
         html = renderFile(params, buildBlockSourceAttrs(startLine, startLine + 1));
       }
@@ -1279,6 +1285,7 @@ export function countWords(markdown: string): number {
     .replace(/^:::link\s+.*?:::\s*$/gm, ' ')
     .replace(/^:::video\s+.*?:::\s*$/gm, ' ')
     .replace(/^:::audio\s+.*?:::\s*$/gm, ' ')
+    .replace(/^:::lottery\s+\d+\s+:::\s*$/gm, ' ')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
     .replace(/\[[^\]]+\]\([^)]*\)/g, '$1')
     .replace(/<[^>]+>/g, ' ')
@@ -1342,6 +1349,7 @@ export function extractToc(markdown: string): TocItem[] {
   cleanedMarkdown = cleanedMarkdown.replace(/^:::link\s+.*?:::$/gm, '');
   cleanedMarkdown = cleanedMarkdown.replace(/^:::video\s+.*?:::$/gm, '');
   cleanedMarkdown = cleanedMarkdown.replace(/^:::audio\s+.*?:::$/gm, '');
+  cleanedMarkdown = cleanedMarkdown.replace(/^:::lottery\s+\d+\s+:::$/gm, '');
   // 处理多行自定义块
   cleanedMarkdown = cleanedMarkdown.replace(/^:::note[\s\S]*?^:::endnote$/gm, '');
   cleanedMarkdown = cleanedMarkdown.replace(/^:::tabs[\s\S]*?^:::endtabs$/gm, '');

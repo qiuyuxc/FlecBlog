@@ -32,6 +32,12 @@ var jaTexts = map[string]string{ //nolint:gosec // 词条键名含 password，�
 	"notify.version.content":     "現在のバージョン %s、新しいバージョン %s が利用可能です",
 
 	// 通知类型展示文案
+	"notify.donation.title":    "記事への支援金が届きました · %s",
+	"notify.donation.content":  "%s さんが「%s」を支援しました · %s · 注文 %s",
+	"notify.lottery.title":     "「%s」で当選しました",
+	"notify.lottery.content":   "賞品は「%s」です。抽選の詳細をご覧ください。",
+	"notify.type.donationPaid": "支援金の入金",
+	"notify.type.lotteryWon":   "当選のお知らせ",
 	"notify.type.commentReply": "コメント返信",
 	"notify.type.commentNew":   "新しいコメント",
 	"notify.type.feedbackNew":  "フィードバック",

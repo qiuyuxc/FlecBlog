@@ -43,6 +43,7 @@ export interface ArticleNavigation {
 
 export interface ArticleListItem {
   id: number;
+  is_protected: boolean;
   title: string;
   summary: string;
   excerpt?: string;
@@ -61,6 +62,7 @@ export interface ArticleListItem {
 
 export interface ArticleDetail extends ArticleListItem {
   slug: string;
+  is_locked: boolean;
   content: string;
   ai_summary?: string;
   view_count: number;
@@ -101,6 +103,7 @@ export interface MomentMusic {
   id: string;
   server: string;
   type: string;
+  cover?: string;
 }
 
 export interface MomentContent {
@@ -161,6 +164,7 @@ export interface UserInfo {
   is_virtual_email: boolean;
   avatar?: string;
   badge?: string;
+  medals?: Array<{ id: number; icon: string; name: string; minutes: number }>;
   nickname: string;
   website?: string;
   last_login?: string;

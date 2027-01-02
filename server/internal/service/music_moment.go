@@ -105,7 +105,7 @@ func (s *MusicService) SearchMomentMusic(ctx context.Context, provider, keyword 
 		} else if song.KugouHash != "" {
 			id = song.KugouHash
 		}
-		item := dto.MomentMusic{Server: provider, Type: "song", ID: id, Name: song.Name, Artist: song.Artist, Cover: musicCover(song.Cover)}
+		item := dto.MomentMusic{Server: provider, Type: "song", ID: id, Name: song.Name, Artist: song.Artist, Cover: source.displayCover(song.Cover)}
 		if item.Name == "" || seen[id] || !validMomentMusic(item) {
 			continue
 		}
@@ -131,25 +131,64 @@ func (s *MusicService) momentSource(music dto.MomentMusic) musicSource {
 
 func (s *MusicService) momentSongs(ctx context.Context, source musicSource, music dto.MomentMusic) ([]musicapi.Song, error) {
 	if music.Type == "playlist" {
-		return s.playlistSongs(ctx, source)
+		songs, err := s.playlistSongs(ctx, source)
+		// 数字歌单的 Meting 图片可能失效，仅为首屏曲目补查一次原平台封面。
+		if len(songs) > 0 && songs[0].KugouHash != "" && s.kugou != nil {
+			s.fillMomentCover(ctx, &songs[0], dto.MomentMusic{Server: "kugou", Type: "song", ID: songs[0].KugouHash})
+		}
+		return songs, err
 	}
 	if source.meting != "" {
-		return s.metingTracks(ctx, source, music.Type)
-	}
-	// 已选单曲无需在滚动动态列表时逐首查询详情。音频和歌词仅在点击播放时解析。
-	if music.Type == "song" && music.Name != "" {
-		song := musicapi.Song{Name: music.Name, Artist: music.Artist, Cover: music.Cover}
-		if music.Server == "netease" {
-			song.ID, _ = strconv.ParseInt(music.ID, 10, 64)
-		} else {
-			song.KugouHash = music.ID
+		songs, err := s.metingTracks(ctx, source, music.Type)
+		if music.Type == "song" && len(songs) > 0 && source.displayCover(songs[0].Cover) == "" {
+			songs[0].Cover = musicCover(music.Cover)
 		}
-		return []musicapi.Song{song}, nil
+		return songs, err
 	}
+	if music.Type != "song" || music.Name == "" {
+		return s.momentDetails(ctx, music)
+	}
+	// 旧动态可能已保存歌名但缺封面。补图失败时照常使用原曲目播放。
+	song := musicapi.Song{Name: music.Name, Artist: music.Artist, Cover: musicCover(music.Cover)}
+	if music.Server == "netease" {
+		song.ID, _ = strconv.ParseInt(music.ID, 10, 64)
+	} else {
+		song.KugouHash = music.ID
+	}
+	s.fillMomentCover(ctx, &song, music)
+	return []musicapi.Song{song}, nil
+}
+
+func (s *MusicService) fillMomentCover(ctx context.Context, song *musicapi.Song, music dto.MomentMusic) {
+	if musicCover(song.Cover) != "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	if tracks, _ := s.momentDetails(ctx, music); len(tracks) > 0 && musicCover(tracks[0].Cover) != "" {
+		song.Cover = tracks[0].Cover
+	}
+}
+
+func (s *MusicService) momentDetails(ctx context.Context, music dto.MomentMusic) ([]musicapi.Song, error) {
 	if music.Server == "netease" {
 		return s.netease.Tracks(ctx, music.Type, music.ID)
 	}
-	return s.kugou.Tracks(ctx, music.Type, music.ID)
+	songs, err := s.kugou.Tracks(ctx, music.Type, music.ID)
+	if err != nil || music.Type != "song" || len(songs) == 0 || musicCover(songs[0].Cover) != "" {
+		return songs, err
+	}
+	// 旧网关和独立服务的单曲接口可能只给歌名。只接受同一 Hash 对应的搜索封面。
+	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
+	defer cancel()
+	matches, _ := s.kugou.Search(ctx, songs[0].Name)
+	for _, match := range matches {
+		if match.KugouHash == songs[0].KugouHash && match.Cover != "" {
+			songs[0].Cover = match.Cover
+			break
+		}
+	}
+	return songs, nil
 }
 
 // ResolveMomentMusic 手动输入 ID 后预览第一首歌，歌单等多曲来源仍保存来源 ID。
@@ -158,14 +197,15 @@ func (s *MusicService) ResolveMomentMusic(ctx context.Context, music dto.MomentM
 	if err := normalizeMomentMusic(ctx, &music); err != nil {
 		return nil, err
 	}
-	songs, err := s.momentSongs(ctx, s.momentSource(music), music)
+	source := s.momentSource(music)
+	songs, err := s.momentSongs(ctx, source, music)
 	if err != nil {
 		return nil, err
 	}
 	if len(songs) == 0 {
 		return nil, musicapi.ErrNoAudio
 	}
-	music.Name, music.Artist, music.Cover = songs[0].Name, songs[0].Artist, musicCover(songs[0].Cover)
+	music.Name, music.Artist, music.Cover = songs[0].Name, songs[0].Artist, source.displayCover(songs[0].Cover)
 	return &music, nil
 }
 
@@ -195,7 +235,7 @@ func (s *MusicService) momentPlaylist(ctx context.Context, id uint) (*musicPlayl
 			return nil, err
 		}
 		for i := range songs {
-			songs[i].Cover = musicCover(songs[i].Cover)
+			songs[i].Cover = source.displayCover(songs[i].Cover)
 		}
 		list, err := buildMusicPlaylist(source, cacheKey, songs)
 		if err != nil {

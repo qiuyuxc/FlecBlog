@@ -106,7 +106,7 @@ func (s *UserService) startLogin(user *model.User, method string, admin, redirec
 	if err := s.repo.RecordLogin(user); err != nil {
 		return nil, "", err
 	}
-	return s.buildLoginResponse(user, source)
+	return s.buildLoginResponse(s.repo, user, source)
 }
 
 func (s *UserService) CompleteLogin(req *dto.CompleteLoginRequest, admin bool) (*dto.LoginResponse, string, error) {
@@ -143,5 +143,5 @@ func (s *UserService) CompleteLogin(req *dto.CompleteLoginRequest, admin bool) (
 	if factorErr != nil {
 		return nil, "", factorErr
 	}
-	return s.buildLoginResponse(verified, ticket.Source)
+	return s.buildLoginResponse(s.repo, verified, ticket.Source)
 }

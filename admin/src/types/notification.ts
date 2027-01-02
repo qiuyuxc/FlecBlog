@@ -4,6 +4,7 @@ import type { PaginationQuery } from './request';
 export type NotificationType =
   | 'comment_new' // 新评论
   | 'comment_reply' // 评论回复
+  | 'donation_paid' // 赞赏到账
   | 'feedback_new' // 反馈投诉
   | 'system_alert' // 系统告警
   | 'friend_apply'; // 友链申请

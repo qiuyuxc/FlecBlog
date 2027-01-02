@@ -91,6 +91,9 @@
       <el-table-column :label="t('article.title')" min-width="300">
         <template #default="{ row }">
           <span>{{ row.title }}</span>
+          <el-tag v-if="row.is_protected" type="info" size="small" style="margin-left: 8px">
+            <i class="ri-lock-line" /> {{ t('articleForm.protected') }}
+          </el-tag>
           <el-tag v-if="row.is_top" type="primary" size="small" style="margin-left: 8px">{{
             t('article.top')
           }}</el-tag>

@@ -21,6 +21,7 @@ const currentTime = ref(0);
 const duration = ref(0);
 const currentIndex = ref(0);
 const showPlaylist = ref(false);
+const coverFailed = ref(false);
 
 // 歌词
 const lyrics = ref<LyricLine[]>([]);
@@ -140,6 +141,7 @@ const retry = () => {
 };
 
 watch(currentTrack, () => {
+  coverFailed.value = false;
   duration.value = 0;
   currentTime.value = 0;
   lyrics.value = [];
@@ -179,7 +181,14 @@ onBeforeUnmount(() => audioRef.value?.pause());
       <div class="player-main">
         <div class="player-left">
           <div class="player-cover">
-            <img v-if="currentTrack.cover" :src="currentTrack.cover" alt="cover" />
+            <img
+              v-if="currentTrack.cover && !coverFailed"
+              :key="currentTrack.cover"
+              referrerpolicy="no-referrer"
+              :src="currentTrack.cover"
+              :alt="currentTrack.name"
+              @error="coverFailed = true"
+            />
             <div v-else class="cover-placeholder">
               <i class="ri-music-2-fill" />
             </div>

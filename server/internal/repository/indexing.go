@@ -11,7 +11,7 @@ import (
 
 // 与发布同事务登记。已关闭的渠道直接标记为处理完毕，未来发布的文章留到到期时判断。
 func queueArticleIndexing(tx *gorm.DB, article *model.Article) error {
-	if !article.IsPublish {
+	if !article.IsPublish || article.IsProtected() {
 		return nil
 	}
 	return tx.Exec(`INSERT INTO article_indexing (article_id, provider, next_attempt_at)

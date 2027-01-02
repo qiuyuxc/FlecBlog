@@ -14,6 +14,7 @@ const membership = require('kugoumusicapi/module/user_vip_detail');
 const playlistTracks = require('kugoumusicapi/module/playlist_track_all');
 const search = require('kugoumusicapi/module/search');
 const audio = require('kugoumusicapi/module/audio');
+const images = require('kugoumusicapi/module/images');
 const albumSongs = require('kugoumusicapi/module/album_songs');
 const artistSongs = require('kugoumusicapi/module/artist_audios');
 const findLyric = require('kugoumusicapi/module/search_lyric');
@@ -53,11 +54,18 @@ function isHash(value) {
   return typeof value === 'string' && /^[a-f\d]{32}$/i.test(value);
 }
 
+function trackCover(track) {
+  return track.Image || track.AlbumImage || track.cover || track.sizable_cover ||
+    track.album_info?.cover || track.trans_param?.union_cover;
+}
+
 function kugouRoutes(request = createRequest) {
   const publicDevice = newDevice();
 
   async function call(operation, input) {
     const result = await operation(input, options => {
+      // 图片模块已把应用参数写入 URL。
+      if (operation === images) return request(options);
       // 二维码模块会覆盖默认 appid，播放模块会覆盖 clientver。统一在协议库发送前修正。
       const params = { ...options.params, appid, clientver };
       if (operation === songURL) params.version = clientver;
@@ -139,7 +147,7 @@ function kugouRoutes(request = createRequest) {
       const songs = data.songs.map(song => {
         if (!song?.hash || Number(song.shield) > 0) return {};
         return {
-          name: song.name, hash: song.hash, cover: song.cover || song.trans_param?.union_cover,
+          name: song.name, hash: song.hash, cover: trackCover(song),
           singerinfo: song.singerinfo?.map(singer => ({ name: singer.name })),
         };
       });
@@ -150,7 +158,13 @@ function kugouRoutes(request = createRequest) {
       const { data } = await call(audio, { hash, cookie: publicDevice });
       const song = data?.find(item => item.hash?.toLowerCase() === hash.toLowerCase());
       if (!song || Number(song.is_publish) === 0) return { status: 1, data: [] };
-      return { status: 1, data: [{ hash: song.hash, audio_name: song.audio_name }] };
+      let cover = trackCover(song);
+      if (!cover) {
+        // 单曲详情通常只有曲名。封面服务暂时不可用时仍可选曲和播放。
+        const pictures = await call(images, { hash, count: 1, cookie: publicDevice }).catch(() => null);
+        cover = pictures?.data?.[0]?.album?.[0]?.sizable_cover;
+      }
+      return { status: 1, data: [{ hash: song.hash, audio_name: song.audio_name, trans_param: { union_cover: cover } }] };
     }),
 
     '/kugou/album/songs': route({
@@ -159,12 +173,13 @@ function kugouRoutes(request = createRequest) {
     }, async params => {
       const { data } = await call(albumSongs, { ...params, cookie: publicDevice });
       if (!Array.isArray(data?.songs)) throw new GatewayError(502);
-      const songs = data.songs.slice(0, 30).map(({ audio_info, base, album_info, trans_param }) => {
+      const songs = data.songs.slice(0, 30).map(song => {
+        const { audio_info, base } = song;
         if (!audio_info?.hash || Number(base?.is_publish) === 0) return {};
         return {
           audio_info: { hash: audio_info.hash },
           base: { audio_name: base?.audio_name, author_name: base?.author_name },
-          album_info: { cover: album_info?.cover || trans_param?.union_cover },
+          album_info: { cover: trackCover(song) },
         };
       });
       return { status: 1, data: { total: data.total, songs } };
@@ -175,8 +190,9 @@ function kugouRoutes(request = createRequest) {
     }, async params => {
       const { data } = await call(artistSongs, { ...params, cookie: publicDevice });
       if (!Array.isArray(data)) throw new GatewayError(502);
-      const songs = data.slice(0, 30).map(({ hash, audio_name, author_name, trans_param }) => ({
-        hash, audio_name, author_name, trans_param: { union_cover: trans_param?.union_cover },
+      const songs = data.slice(0, 30).map(song => ({
+        hash: song.hash, audio_name: song.audio_name, author_name: song.author_name,
+        trans_param: { union_cover: trackCover(song) },
       }));
       return { status: 1, data: songs };
     }),
@@ -188,7 +204,7 @@ function kugouRoutes(request = createRequest) {
       if (!Array.isArray(data?.lists)) throw new GatewayError(502);
       const lists = data.lists.slice(0, 20).map(track => ({
         FileHash: track.FileHash, SongName: track.SongName, SingerName: track.SingerName,
-        AlbumName: track.AlbumName, Image: track.Image || track.AlbumImage, Duration: track.Duration,
+        AlbumName: track.AlbumName, Image: trackCover(track), Duration: track.Duration,
       }));
       return { status: 1, data: { lists } };
     }),

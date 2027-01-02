@@ -2,13 +2,16 @@
 import { getAnnouncementList } from '~/composables/api/announcement';
 
 defineProps<{ banner?: boolean }>();
+const card = useTemplateRef('card');
+defineExpose({ card });
+
 const { data } = await useAsyncData('announcement:latest', () => getAnnouncementList(1, 1));
 const latest = computed(() => data.value?.list[0]);
 const selectedId = ref<number>();
 </script>
 
 <template>
-  <div v-if="latest" :class="banner ? 'home-announcement' : 'card-widget'">
+  <div v-if="latest" ref="card" :class="banner ? 'home-announcement' : 'card-widget'">
     <div :class="banner ? 'announcement-banner' : 'announcement-sidebar'">
       <a
         :href="`/announcements/${latest.id}`"

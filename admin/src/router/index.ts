@@ -81,6 +81,24 @@ const routes: RouteRecordRaw[] = [
         meta: { requiresAuth: true, title: 'nav.announcements', keepAlive: true },
       },
       {
+        path: 'lotteries',
+        name: 'Lotteries',
+        component: () => import('@/views/lottery/LotteryList.vue'),
+        meta: { requiresAuth: true, title: 'nav.lotteries' },
+      },
+      {
+        path: 'medals',
+        name: 'Medals',
+        component: () => import('@/views/medal/MedalList.vue'),
+        meta: { requiresAuth: true, title: 'nav.medals' },
+      },
+      {
+        path: 'orders',
+        name: 'Orders',
+        component: () => import('@/views/order/OrderList.vue'),
+        meta: { requiresAuth: true, requiresSuperAdmin: true, title: 'nav.orders' },
+      },
+      {
         path: 'theme',
         name: 'ThemeConfig',
         component: () => import('@/views/theme/ThemeConfig.vue'),

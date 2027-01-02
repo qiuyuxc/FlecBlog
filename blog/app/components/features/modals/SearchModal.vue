@@ -107,6 +107,9 @@ watch(
                 <div class="info">
                   <!-- eslint-disable-next-line vue/no-v-html -- 高亮关键词已转义特殊字符 -->
                   <h3 v-html="highlight(item.title)" />
+                  <p v-if="item.is_protected" class="excerpt protected">
+                    <i class="ri-lock-line" /> {{ $t('post.protected') }}
+                  </p>
                   <!-- eslint-disable-next-line vue/no-v-html -- 高亮关键词已转义特殊字符 -->
                   <p v-if="item.excerpt" class="excerpt" v-html="highlight(item.excerpt)" />
                   <div class="meta">
@@ -310,6 +313,10 @@ watch(
     line-clamp: 2;
     -webkit-box-orient: vertical;
     line-height: 1.4;
+
+    &.protected {
+      color: var(--font-color);
+    }
   }
 
   h3,

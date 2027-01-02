@@ -23,6 +23,12 @@
 
       <!-- 用户详情 -->
       <view class="user-details">
+        <view class="detail-item" wx:if="{{userInfo.medals.length}}">
+          <text class="detail-label">我的勋章</text>
+          <view class="detail-value">
+            <text wx:for="{{userInfo.medals}}" wx:key="id">{{item.icon}} {{item.name}} </text>
+          </view>
+        </view>
         <view class="detail-item" wx:if="{{userInfo.website}}">
           <text class="detail-label">个人网站</text>
           <text class="detail-value">{{userInfo.website}}</text>

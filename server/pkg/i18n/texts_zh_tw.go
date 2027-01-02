@@ -26,6 +26,12 @@ var zhTWTexts = map[string]string{ //nolint:gosec // 词条键名含 password，
 	"notify.version.title":       "發現新版本",
 	"notify.version.content":     "當前版本 %s，發現新版本 %s",
 	// 通知类型展示文案
+	"notify.donation.title":    "文章贊賞入帳 %s",
+	"notify.donation.content":  "%s 贊賞了《%s》 · %s · 訂單 %s",
+	"notify.lottery.title":     "你在「%s」中獲獎了",
+	"notify.lottery.content":   "獲得了「%s」，請查看抽獎詳情。",
+	"notify.type.donationPaid": "贊賞入帳",
+	"notify.type.lotteryWon":   "中獎通知",
 	"notify.type.commentReply": "評論回覆",
 	"notify.type.commentNew":   "新評論",
 	"notify.type.feedbackNew":  "反饋投訴",

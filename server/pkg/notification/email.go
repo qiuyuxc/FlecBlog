@@ -80,6 +80,8 @@ func (e *EmailNotifier) generateSubject(msg Message) string {
 		return fmt.Sprintf("[%s] "+i18n.Text("email.subject.feedbackNew"), siteName)
 	case "friend_apply":
 		return fmt.Sprintf("[%s] "+i18n.Text("email.subject.friendApply"), siteName)
+	case "donation_paid":
+		return fmt.Sprintf("[%s] %s", siteName, msg.Title)
 	default:
 		return fmt.Sprintf("[%s] "+i18n.Text("email.subject.default"), siteName)
 	}
@@ -91,6 +93,7 @@ func (e *EmailNotifier) isAdminNotification(notifType string) bool {
 		"comment_new",  // 新评论通知管理员
 		"feedback_new", // 反馈投诉通知管理员
 		"friend_apply", // 友链申请通知管理员
+		"donation_paid",
 	}
 
 	for _, t := range adminTypes {

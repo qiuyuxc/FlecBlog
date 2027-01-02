@@ -49,6 +49,9 @@ func (s *UserService) Get(id uint) (*dto.UserResponse, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := s.repo.LoadMedals(user); err != nil {
+		return nil, err
+	}
 
 	return dto.NewUserResponse(user), nil
 }
@@ -65,7 +68,10 @@ func (s *UserService) ValidateToken(token string) (*model.User, utils.LoginSourc
 }
 
 // buildLoginResponse 构建登录响应（含token和用户信息）
-func (s *UserService) buildLoginResponse(user *model.User, source utils.LoginSource) (*dto.LoginResponse, string, error) {
+func (s *UserService) buildLoginResponse(repo *repository.UserRepository, user *model.User, source utils.LoginSource) (*dto.LoginResponse, string, error) {
+	if err := repo.LoadMedals(user); err != nil {
+		return nil, "", err
+	}
 	accessToken, err := utils.GenerateAccessToken(user, source, &s.config.JWT)
 	if err != nil {
 		return nil, "", err
@@ -395,7 +401,7 @@ func (s *UserService) RefreshToken(refreshToken string, admin bool) (*dto.LoginR
 	if err != nil {
 		return nil, "", errcode.TokenError
 	}
-	result, next, err := s.buildLoginResponse(user, claims.LoginSource)
+	result, next, err := s.buildLoginResponse(s.repo, user, claims.LoginSource)
 	if err != nil {
 		return nil, "", err
 	}

@@ -301,8 +301,8 @@ func (c *Client) Search(ctx context.Context, keyword string) ([]musicapi.Song, e
 	var response struct {
 		Data struct {
 			Lists []struct {
+				trackArtwork
 				FileHash, SongName, SingerName, AlbumName string
-				Image, AlbumImage                         string
 				Duration                                  apiNumber
 			}
 		}
@@ -316,13 +316,9 @@ func (c *Client) Search(ctx context.Context, keyword string) ([]musicapi.Song, e
 		if !songHash.MatchString(item.FileHash) || item.SongName == "" {
 			continue
 		}
-		cover := item.Image
-		if cover == "" {
-			cover = item.AlbumImage
-		}
 		songs = append(songs, musicapi.Song{
 			KugouHash: strings.ToLower(item.FileHash), Name: item.SongName, Artist: item.SingerName,
-			Album: item.AlbumName, Cover: coverURL(cover), Duration: int(item.Duration),
+			Album: item.AlbumName, Cover: coverURL(item.cover()), Duration: int(item.Duration),
 		})
 	}
 	return songs, nil

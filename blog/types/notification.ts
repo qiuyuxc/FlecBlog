@@ -1,7 +1,7 @@
 /**
  * 通知类型枚举（前台用户）
  */
-export type NotificationType = 'comment_reply'; // 评论回复
+export type NotificationType = 'comment_reply' | 'lottery_won';
 
 /**
  * 评论通知数据类型

@@ -101,6 +101,9 @@ func (c *AtomController) GetAtomFeed(ctx *gin.Context) {
 	}
 
 	for _, article := range articles {
+		if article.IsProtected {
+			continue
+		}
 		articleURL := article.URL
 		if baseURL != "" {
 			articleURL = baseURL + article.URL

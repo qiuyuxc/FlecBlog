@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"mime/multipart"
+	"net/http"
 	"strconv"
 
 	"flec_blog/internal/dto"
@@ -129,7 +130,7 @@ func (c *ArticleController) GetRandom(ctx *gin.Context) {
 // GetBySlug 文章详情
 //
 //	@Summary		文章详情
-//	@Description	通过 slug 读取文章完整内容
+//	@Description	受保护的文章仅返回公开信息和 is_locked 标记
 //	@Tags			文章
 //	@Accept			json
 //	@Produce		json
@@ -139,6 +140,7 @@ func (c *ArticleController) GetRandom(ctx *gin.Context) {
 //	@Failure		404		{object}	response.Response
 //	@Router			/articles/{slug} [get]
 func (c *ArticleController) GetBySlug(ctx *gin.Context) {
+	ctx.Header("Cache-Control", "no-store")
 	slug := ctx.Param("slug")
 	if slug == "" {
 		response.Error(ctx, errcode.SlugRequired)
@@ -151,6 +153,32 @@ func (c *ArticleController) GetBySlug(ctx *gin.Context) {
 		return
 	}
 
+	response.Success(ctx, article)
+}
+
+// Unlock 校验文章访问密码，仅在本次响应中返回正文。
+// @Summary 使用密码阅读文章
+// @Tags 文章
+// @Accept json
+// @Produce json
+// @Param slug path string true "文章 slug"
+// @Param request body dto.UnlockArticleRequest true "访问密码"
+// @Success 200 {object} response.Response{data=dto.ArticleDetailResponse}
+// @Failure 400,404,429 {object} response.Response
+// @Router /articles/{slug}/unlock [post]
+func (c *ArticleController) Unlock(ctx *gin.Context) {
+	ctx.Header("Cache-Control", "private, no-store")
+	ctx.Request.Body = http.MaxBytesReader(ctx.Writer, ctx.Request.Body, 1024)
+	var req dto.UnlockArticleRequest
+	if ctx.ShouldBindJSON(&req) != nil {
+		response.Error(ctx, errcode.InvalidParams)
+		return
+	}
+	article, err := c.articleService.Unlock(ctx.Request.Context(), ctx.Param("slug"), req.Password)
+	if err != nil {
+		response.Error(ctx, err)
+		return
+	}
 	response.Success(ctx, article)
 }
 

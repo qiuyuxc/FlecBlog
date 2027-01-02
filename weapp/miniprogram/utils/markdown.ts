@@ -15,6 +15,7 @@ export type BlockType =
   | 'video'
   | 'audio'
   | 'music'
+  | 'lottery'
   | 'photo';
 
 /**
@@ -118,6 +119,7 @@ export type ContentBlock =
   | VideoBlock
   | AudioBlock
   | MusicBlock
+  | { type: 'lottery'; id: string }
   | PhotoBlock;
 
 /**
@@ -207,6 +209,8 @@ export function parseMarkdownToBlocks(markdown: string): ContentBlock[] {
           server: params[0] || '',
           musicId: params[1] || '',
         });
+      } else if (tag === 'lottery' && params.length === 1 && /^[1-9]\d{0,9}$/.test(params[0])) {
+        blocks.push({ type: 'lottery', id: params[0] });
       }
       i++;
       continue;

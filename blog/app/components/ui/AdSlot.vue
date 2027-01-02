@@ -22,6 +22,16 @@ const ads = computed(() => {
     return [{ title, image: showImage ? image : '', url: themeLink(slot.url) }];
   });
 });
+
+const images = useTemplateRef<HTMLImageElement[]>('images');
+
+function setImageRatio(image: HTMLImageElement) {
+  if (props.position === 'footer' && image.naturalWidth) {
+    image.style.setProperty('--image-ratio', String(image.naturalHeight / image.naturalWidth));
+  }
+}
+
+onMounted(() => images.value?.forEach(setImageRatio));
 </script>
 
 <template>
@@ -38,11 +48,13 @@ const ads = computed(() => {
     >
       <img
         v-if="ad.image"
+        ref="images"
         :src="ad.image"
         :alt="ad.title || $t('common.ad')"
         loading="lazy"
         decoding="async"
         referrerpolicy="no-referrer"
+        @load="setImageRatio($event.currentTarget as HTMLImageElement)"
         @error="failed.add(ad.image)"
       />
       <span v-else>{{ ad.title }}</span>
@@ -62,10 +74,22 @@ const ads = computed(() => {
     margin: 20px 0;
   }
 
-  &.footer {
-    margin: 24px auto 0;
-    max-width: 1200px;
-    padding: 0 15px;
+  &.footer .banner {
+    container-type: inline-size;
+
+    img {
+      // 横向与评论区外框对齐，高度按文章内的图片宽度计算。
+      height: calc((100cqw - 2 * var(--post-padding)) * var(--image-ratio));
+      object-fit: cover;
+    }
+
+    @media (max-width: 900px) {
+      height: calc(var(--announcement-height) * 0.75);
+
+      img {
+        height: 100%;
+      }
+    }
   }
 }
 

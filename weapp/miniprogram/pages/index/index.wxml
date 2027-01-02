@@ -24,7 +24,7 @@
             <text wx:for="{{item.tags}}" wx:for-item="tag" wx:key="id" class="swiper-tag">{{tag.name}}</text>
           </view>
           <text class="swiper-title">{{item.title}}</text>
-          <text class="swiper-summary">{{item.summary}}</text>
+          <text class="swiper-summary">{{item.is_protected ? '需要访问密码' : item.summary}}</text>
         </view>
       </view>
     </swiper-item>
@@ -67,7 +67,7 @@
           <text wx:if="{{item.category && item.category.name}}" class="category-tag" catchtap="onCategoryTap" data-category="{{item.category}}">{{item.category.name}}</text>
           <text class="title-text" catchtap="onArticleTap" data-article="{{item}}">{{item.title}}</text>
         </view>
-        <text wx:if="{{item.summary}}" class="summary" decode>{{item.summary}}</text>
+        <text wx:if="{{item.is_protected || item.summary}}" class="summary" decode>{{item.is_protected ? '需要访问密码' : item.summary}}</text>
 
         <view class="meta-wrapper">
           <view class="time-comment">

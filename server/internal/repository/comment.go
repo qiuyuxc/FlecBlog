@@ -39,7 +39,9 @@ func commentDetails(db *gorm.DB) *gorm.DB {
 		Select(`comments.id, comments.content, comments.user_id, comments.target_type, comments.target_key,
 			comments.root_id, comments.status, comments.is_pinned, comments.location, comments.browser,
 			comments.os, comments.created_at, parent.id AS parent_id, parent.user_id AS reply_to`).
-		Preload("User", profile).Preload("ReplyUser", profile)
+		Preload("User", profile).Preload("User.Medals", func(q *gorm.DB) *gorm.DB {
+		return q.Order("minutes")
+	}).Preload("ReplyUser", profile)
 }
 
 func (r *CommentRepository) GetByTarget(ctx context.Context, targetType, targetKey string, page, pageSize int) ([]model.Comment, int64, error) {

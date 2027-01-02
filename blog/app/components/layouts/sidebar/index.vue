@@ -3,6 +3,12 @@ const route = useRoute();
 
 // 判断当前页面类型
 const isArticlePage = computed(() => route.meta.typeHeader === 'post');
+
+const announcement = useTemplateRef('announcement');
+const { height: announcementHeight } = useElementSize(() => announcement.value?.card, undefined, {
+  box: 'border-box',
+});
+defineExpose({ announcementHeight });
 </script>
 
 <template>
@@ -10,7 +16,7 @@ const isArticlePage = computed(() => route.meta.typeHeader === 'post');
     <LayoutsSidebarAuthorCard />
     <UiAdSlot position="sidebar" />
     <FeaturesMomentWidget v-if="route.path === '/'" />
-    <LayoutsSidebarAnnouncementCard v-else />
+    <LayoutsSidebarAnnouncementCard v-else ref="announcement" />
     <div class="sticky-sidebar">
       <template v-if="isArticlePage">
         <ClientOnly>

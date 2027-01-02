@@ -232,19 +232,19 @@ func (s *NotificationService) FetchAndSyncAnnouncements() error {
 
 // ============ 查询方法 ============
 
-// ListForWeb 获取前台用户通知列表（仅评论回复）
+var webNotifications = []model.NotificationType{model.TypeCommentReply, model.TypeLotteryWon}
+var adminNotifications = []model.NotificationType{
+	model.TypeCommentNew, model.TypeFeedbackNew, model.TypeFriendApply, model.TypeSystemAlert, model.TypeDonationPaid,
+}
+
+// ListForWeb 获取前台用户通知列表
 func (s *NotificationService) ListForWeb(ctx context.Context, userID uint, req *dto.NotificationListRequest) (*dto.NotificationListResponse, error) {
-	return s.list(ctx, userID, req, []model.NotificationType{model.TypeCommentReply})
+	return s.list(ctx, userID, req, webNotifications)
 }
 
 // List 获取后台管理员通知列表
 func (s *NotificationService) List(ctx context.Context, userID uint, req *dto.NotificationListRequest) (*dto.NotificationListResponse, error) {
-	return s.list(ctx, userID, req, []model.NotificationType{
-		model.TypeCommentNew,
-		model.TypeFeedbackNew,
-		model.TypeFriendApply,
-		model.TypeSystemAlert,
-	})
+	return s.list(ctx, userID, req, adminNotifications)
 }
 
 // MarkAsRead 标记为已读
@@ -252,12 +252,32 @@ func (s *NotificationService) MarkAsRead(ctx context.Context, id, userID uint) e
 	return s.repo.MarkAsRead(ctx, id, userID)
 }
 
-// MarkAllAsRead 标记所有为已读
-func (s *NotificationService) MarkAllAsRead(ctx context.Context, userID uint) error {
-	return s.repo.MarkAllAsRead(ctx, userID)
+// MarkAllAsRead 只标记当前收件箱，前台读完中奖消息后，后台仍能看到未读到账提醒。
+func (s *NotificationService) MarkAllAsRead(ctx context.Context, userID uint, admin bool) error {
+	types := webNotifications
+	if admin {
+		types = adminNotifications
+	}
+	return s.repo.MarkAllAsRead(ctx, userID, types)
 }
 
 // ============ 内部方法 ============
+
+// pushDonation 在到账事务提交后分发，避免回滚或重复回调导致误报。
+func (s *NotificationService) pushDonation(notice *model.Notification, recipients []uint) {
+	if s.notificationSvc == nil {
+		return
+	}
+	s.queueEmails(notice, recipients)
+	s.broadcast(notice.Type, notice.Title, notice.Content, notice.Link, nil)
+}
+
+func (s *NotificationService) queueEmails(notification *model.Notification, receiverIDs []uint) {
+	go func() {
+		defer logsetup.Recover("邮件通知发送", slog.Any("notification_id", notification.ID), slog.String("notification_type", string(notification.Type)))
+		s.sendEmails(notification, receiverIDs)
+	}() // #nosec G118 - 邮件发送使用独立上下文
+}
 
 // send 发送通知（站内+邮件）
 func (s *NotificationService) send(ctx context.Context, notifType model.NotificationType, title, content, link string, data any, senderID, targetID *uint, receiverIDs []uint) error {
@@ -280,10 +300,7 @@ func (s *NotificationService) send(ctx context.Context, notifType model.Notifica
 			return err
 		}
 		notification.Data = string(dataJSON)
-		go func() {
-			defer logsetup.Recover("邮件通知发送", slog.Any("notification_id", notification.ID), slog.String("notification_type", string(notification.Type)))
-			s.sendEmails(notification, receiverIDs)
-		}() // #nosec G118 - 邮件发送使用独立上下文
+		s.queueEmails(notification, receiverIDs)
 	}
 
 	return nil
@@ -492,6 +509,8 @@ func getNotificationTypeText(notifType string) string {
 		"comment_new":   "notify.type.commentNew",
 		"feedback_new":  "notify.type.feedbackNew",
 		"friend_apply":  "notify.type.friendApply",
+		"donation_paid": "notify.type.donationPaid",
+		"lottery_won":   "notify.type.lotteryWon",
 		"system_alert":  "notify.type.systemAlert",
 	}
 	if key, ok := keyMap[notifType]; ok {

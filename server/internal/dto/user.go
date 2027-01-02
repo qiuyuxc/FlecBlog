@@ -24,6 +24,8 @@ type UserResponse struct {
 	LastLogin        *utils.JSONTime `json:"last_login,omitempty"`
 	CreatedAt        utils.JSONTime  `json:"created_at"`
 	IsEnabled        bool            `json:"is_enabled"`
+
+	Medals []model.UserMedal `json:"medals,omitempty"`
 }
 
 // NewUserResponse 从model.User创建UserResponse
@@ -62,6 +64,7 @@ func NewUserResponse(user *model.User) *UserResponse {
 		Nickname:         user.Nickname,
 		Avatar:           user.Avatar,
 		Badge:            user.Badge,
+		Medals:           user.Medals,
 		Website:          user.Website,
 		Role:             user.Role,
 		HasPassword:      user.HasPassword,

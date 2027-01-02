@@ -11,8 +11,11 @@ export const getArticleList = async (params: ArticleQuery = {}) => {
 
 /** 获取文章详情 */
 export const getArticleBySlug = async (slug: string) => {
-  return articleApi.getOne(slug);
+  return articleApi.getOne(encodeURIComponent(slug));
 };
+
+export const unlockArticle = (slug: string, password: string) =>
+  articleApi.post(`/${encodeURIComponent(slug)}/unlock`, { password });
 
 /** 搜索文章 */
 export const searchArticles = async (keyword: string, params: Partial<ArticleQuery> = {}) => {

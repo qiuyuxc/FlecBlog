@@ -266,6 +266,11 @@ export default defineNuxtConfig({
     '/go': { sitemap: false },
     '/profile': { sitemap: false },
     '/radio': { sitemap: false, headers: { 'Cache-Control': 'no-store' } },
+    '/lotteries/**': { headers: { 'Cache-Control': 'private, no-store' } },
+    '/donations/epay': {
+      sitemap: false,
+      headers: { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' },
+    },
     '/notifications': { sitemap: false },
     '/feedback': { sitemap: false },
     '/subscribe': { sitemap: false },

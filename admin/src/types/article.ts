@@ -8,6 +8,7 @@ export interface Article {
   ai_summary?: string;
   cover?: string;
   is_publish: boolean; // 是否已发布
+  is_protected: boolean;
   is_top: boolean;
   is_essence: boolean;
   is_outdated: boolean; // 是否过时
@@ -29,6 +30,7 @@ export interface Article {
 // 创建文章请求
 export interface CreateArticleRequest {
   title: string;
+  access_password?: string;
   slug?: string;
   content: string;
   summary?: string;
@@ -46,6 +48,7 @@ export interface CreateArticleRequest {
 // 更新文章请求
 export interface UpdateArticleRequest {
   title?: string;
+  access_password?: string;
   slug?: string;
   content?: string;
   summary?: string;

@@ -399,7 +399,7 @@ onMounted(async () => {
 
   // 只在客户端获取需要认证的数据
   if (import.meta.client) {
-    if (!userInfo.value) await fetchUserInfo();
+    await fetchUserInfo();
 
     // 处理 OAuth 绑定回调消息
     const bindStatus = route.query.bind as string;
@@ -468,6 +468,10 @@ onMounted(async () => {
       <div class="info-card">
         <h3 class="card-title">{{ $t('profile.accountInfo') }}</h3>
         <div class="info-list">
+          <div v-if="userInfo.medals?.length" class="info-item medal-row">
+            <span class="label">{{ $t('medal.mine') }}</span>
+            <UiUserMedals :medals="userInfo.medals" show-names />
+          </div>
           <div class="info-item">
             <span class="label">{{ $t('profile.badgeLabel') }}</span>
             <span class="value">
@@ -969,6 +973,10 @@ onMounted(async () => {
     min-height: 48px;
     padding: 8px 0;
     border-bottom: 1px solid #8080800d;
+
+    &.medal-row .label {
+      flex-shrink: 0;
+    }
 
     &:last-child {
       border-bottom: none;

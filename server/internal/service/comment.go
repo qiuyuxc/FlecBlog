@@ -404,7 +404,7 @@ func (s *CommentService) createComment(ctx context.Context, req *dto.CreateComme
 
 func commentUser(user *model.User) dto.CommentUser {
 	return dto.CommentUser{
-		ID: user.ID, Nickname: user.Nickname, Avatar: user.Avatar, Badge: user.Badge,
+		ID: user.ID, Nickname: user.Nickname, Avatar: user.Avatar, Badge: user.Badge, Medals: user.Medals,
 		EmailHash: utils.GetEmailHash(user.Email), Website: user.Website, Role: string(user.Role),
 	}
 }

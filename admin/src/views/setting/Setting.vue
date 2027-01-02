@@ -92,6 +92,21 @@
           <CaptchaSettingsTab v-model:form="captchaForm" :loading="loading || !captchaLoaded" />
         </el-tab-pane>
 
+        <el-tab-pane v-if="canEditSettings" :label="t('setting.epay.title')" name="epay">
+          <EPaySettingsTab
+            v-if="epayForm"
+            v-model:form="epayForm"
+            :disabled="loading || saving"
+            :original="originalEPayForm"
+          />
+          <el-alert
+            v-else-if="!loading"
+            type="error"
+            :closable="false"
+            :title="t('setting.epay.loadFailed')"
+          />
+        </el-tab-pane>
+
         <!-- 后台配置标签页 -->
         <el-tab-pane :label="t('setting.tabAdmin')" name="admin">
           <AdminSettingsTab
@@ -126,6 +141,7 @@ import { applyMeta } from '@/utils/meta';
 import BasicSettingsTab from './components/BasicSettingsTab.vue';
 import NotificationSettingsTab from './components/NotificationSettingsTab.vue';
 import IndexingSettingsTab from './components/IndexingSettingsTab.vue';
+import EPaySettingsTab from './components/EPaySettingsTab.vue';
 import UploadSettingsTab from './components/UploadSettingsTab.vue';
 import AISettingsTab from './components/AISettingsTab.vue';
 import OAuthSettingsTab from './components/OAuthSettingsTab.vue';
@@ -166,6 +182,21 @@ const originalAdminForm = ref<Record<string, string>>({});
 
 const indexingForm = ref<Record<string, string>>();
 const originalIndexingForm = ref<Record<string, string>>({});
+const epayForm = ref<Record<string, string>>();
+const originalEPayForm = ref<Record<string, string>>({});
+
+async function loadEPayConfig() {
+  if (!canEditSettings.value) return;
+  epayForm.value = undefined;
+  try {
+    const data = await getSettingGroup('epay');
+    if (!('enabled' in data)) return;
+    epayForm.value = { ...data, merchant_key: '' };
+    originalEPayForm.value = { ...epayForm.value };
+  } catch (error) {
+    ElMessage.error((error as Error).message);
+  }
+}
 
 async function loadIndexingConfigs() {
   if (!canEditSettings.value) return;
@@ -487,6 +518,7 @@ const loadAllConfigs = async () => {
       loadBasicConfigs(),
       loadNotificationConfigs(),
       loadIndexingConfigs(),
+      loadEPayConfig(),
       loadUploadConfigs(),
       loadAIConfigs(),
       loadOAuthConfigs(),
@@ -548,6 +580,15 @@ const handleSave = async () => {
   if (oauthError) {
     activeTab.value = 'oauth';
     ElMessage.warning(oauthError);
+    return;
+  }
+  const payment = epayForm.value;
+  if (
+    payment?.enabled === 'true' &&
+    (!payment.gateway || !payment.pid || (!payment.merchant_key && payment.key_set !== 'true'))
+  ) {
+    activeTab.value = 'epay';
+    ElMessage.warning(t('setting.epay.invalid'));
     return;
   }
 
@@ -710,6 +751,17 @@ const handleSave = async () => {
       await updateSettingGroup('indexing', { ...indexingForm.value });
       originalIndexingForm.value = { ...indexingForm.value };
     }
+    if (payment && isFormDirty(payment, originalEPayForm.value)) {
+      const changes = Object.fromEntries(
+        Object.entries(payment).filter(
+          ([key, value]) => key !== 'key_set' && value !== originalEPayForm.value[key]
+        )
+      );
+      await updateSettingGroup('epay', changes);
+      if (payment.merchant_key) payment.key_set = 'true';
+      payment.merchant_key = '';
+      originalEPayForm.value = { ...payment };
+    }
 
     // 更新原始值快照
     originalBasicForm.value = { ...basicForm.value };
@@ -740,6 +792,7 @@ const validTabs = new Set<SettingGroupType | 'import-export'>([
   'basic',
   'notification',
   'indexing',
+  'epay',
   'upload',
   'ai',
   'oauth',
@@ -751,7 +804,7 @@ const validTabs = new Set<SettingGroupType | 'import-export'>([
 watch(
   () => route.query.tab,
   tab => {
-    if ((tab === 'indexing' || tab === 'oauth') && !canEditSettings.value) return;
+    if ((tab === 'indexing' || tab === 'oauth' || tab === 'epay') && !canEditSettings.value) return;
     if (typeof tab === 'string' && validTabs.has(tab as SettingGroupType | 'import-export')) {
       activeTab.value = tab;
     }
@@ -779,6 +832,7 @@ const hasUnsavedChanges = computed(() => {
     isFormDirty(basicForm.value, originalBasicForm.value) ||
     isFormDirty(notificationForm.value, originalNotificationForm.value) ||
     (indexingForm.value && isFormDirty(indexingForm.value, originalIndexingForm.value)) ||
+    (epayForm.value && isFormDirty(epayForm.value, originalEPayForm.value)) ||
     isFormDirty(uploadForm.value, originalUploadForm.value) ||
     isFormDirty(aiForm.value, originalAiForm.value) ||
     isFormDirty(oauthForm.value, originalOAuthForm.value) ||

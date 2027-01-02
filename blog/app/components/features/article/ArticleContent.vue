@@ -10,6 +10,18 @@ interface Props {
 }
 
 const props = defineProps<Props>();
+const contentEl = useTemplateRef('contentEl');
+const lotteries = shallowRef<{ target: HTMLElement; id: number }[]>([]);
+
+// 由 Markdown 块规则生成占位链接，代码块里的示例不会成为抽奖卡片。
+function mountLotteries() {
+  const targets = contentEl.value?.querySelectorAll<HTMLElement>('.lottery-block[data-lottery-id]');
+  lotteries.value = Array.from(targets ?? []).flatMap(target => {
+    const id = Number(target.dataset.lotteryId);
+    if (!Number.isSafeInteger(id) || id < 1) return [];
+    return [{ target, id }];
+  });
+}
 
 const initMermaid = () => {
   mermaid.initialize({
@@ -53,10 +65,9 @@ const renderedContent = computed(() => {
 let zoom: ReturnType<typeof mediumZoom> | null = null;
 
 const initZoom = () => {
-  const contentEl = document.querySelector('.markdown-content');
-  if (!contentEl) return;
+  if (!contentEl.value) return;
 
-  const images = contentEl.querySelectorAll('img');
+  const images = contentEl.value.querySelectorAll('img');
   if (images.length === 0) return;
   if (zoom) zoom.detach();
   zoom = mediumZoom(images, { margin: 24, background: 'rgba(0, 0, 0, 0.9)', scrollOffset: 48 });
@@ -66,6 +77,7 @@ watch(
   () => renderedContent.value,
   async () => {
     await nextTick();
+    mountLotteries();
     initZoom();
     await renderMermaidDiagrams();
     void loadFileSizes();
@@ -73,6 +85,7 @@ watch(
 );
 
 onMounted(() => {
+  mountLotteries();
   initMermaid();
 
   // 加载表情数据
@@ -96,7 +109,10 @@ onUnmounted(() => {
 <template>
   <article class="post-content">
     <!-- eslint-disable-next-line vue/no-v-html -- 内容经过 DOMPurify 净化处理 -->
-    <div class="markdown-content" v-html="renderedContent" />
+    <div ref="contentEl" class="markdown-content" v-html="renderedContent" />
+    <Teleport v-for="(item, index) in lotteries" :key="`${item.id}-${index}`" :to="item.target">
+      <LazyFeaturesLotteryCard :id="item.id" embedded />
+    </Teleport>
   </article>
 </template>
 
@@ -121,6 +137,10 @@ onUnmounted(() => {
   word-wrap: break-word;
 
   :deep(.markdown-content) {
+    .lottery-block:has(> .lottery-card) > a {
+      display: none;
+    }
+
     img {
       cursor: zoom-in;
       transition: transform 0.2s ease;

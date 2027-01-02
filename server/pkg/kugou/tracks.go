@@ -1,6 +1,7 @@
 package kugou
 
 import (
+	"cmp"
 	"context"
 	"strings"
 
@@ -10,6 +11,20 @@ import (
 type audioInfo struct {
 	Name   string `json:"audio_name"`
 	Artist string `json:"author_name"`
+}
+
+// 聚合网关和独立服务的单曲、搜索和专辑接口使用不同的封面字段。
+type trackArtwork struct {
+	Image, AlbumImage, Cover string
+	SizableCover             string                 `json:"sizable_cover"`
+	AlbumInfo                struct{ Cover string } `json:"album_info"`
+	TransParam               struct {
+		UnionCover string `json:"union_cover"`
+	} `json:"trans_param"`
+}
+
+func (art trackArtwork) cover() string {
+	return cmp.Or(art.Image, art.AlbumImage, art.Cover, art.SizableCover, art.AlbumInfo.Cover, art.TransParam.UnionCover)
 }
 
 func (info audioInfo) song(hash, cover string) musicapi.Song {
@@ -43,11 +58,9 @@ func (c *Client) Tracks(ctx context.Context, kind, id string) ([]musicapi.Song, 
 	var result struct {
 		Data []struct {
 			audioInfo
-			Hash       string
-			Published  *apiNumber `json:"is_publish"`
-			TransParam struct {
-				Cover string `json:"union_cover"`
-			} `json:"trans_param"`
+			trackArtwork
+			Hash      string
+			Published *apiNumber `json:"is_publish"`
 		}
 	}
 	if _, err := c.post(ctx, path, params, &result); err != nil {
@@ -59,7 +72,7 @@ func (c *Client) Tracks(ctx context.Context, kind, id string) ([]musicapi.Song, 
 			(kind == "song" && !strings.EqualFold(item.Hash, id)) {
 			continue
 		}
-		songs = append(songs, item.song(item.Hash, item.TransParam.Cover))
+		songs = append(songs, item.song(item.Hash, item.cover()))
 	}
 	if len(songs) == 0 {
 		return nil, musicapi.ErrNoAudio
@@ -75,8 +88,8 @@ func (c *Client) albumTracks(ctx context.Context, id string) ([]musicapi.Song, e
 			Data struct {
 				Total apiNumber
 				Songs []struct {
-					Audio struct{ Hash string }  `json:"audio_info"`
-					Album struct{ Cover string } `json:"album_info"`
+					trackArtwork
+					Audio struct{ Hash string } `json:"audio_info"`
 					Base  struct {
 						audioInfo
 						Published *apiNumber `json:"is_publish"`
@@ -92,7 +105,7 @@ func (c *Client) albumTracks(ctx context.Context, id string) ([]musicapi.Song, e
 			if !songHash.MatchString(row.Audio.Hash) || row.Base.Name == "" || (row.Base.Published != nil && *row.Base.Published == 0) {
 				continue
 			}
-			songs = append(songs, row.Base.song(row.Audio.Hash, row.Album.Cover))
+			songs = append(songs, row.Base.song(row.Audio.Hash, row.cover()))
 		}
 		if len(result.Data.Songs) < pageSize || page*pageSize >= int(result.Data.Total) {
 			break

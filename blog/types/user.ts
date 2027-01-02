@@ -3,6 +3,13 @@
  */
 export type UserRole = 'super_admin' | 'admin' | 'user';
 
+export interface UserMedal {
+  id: number;
+  icon: string;
+  name: string;
+  minutes: number;
+}
+
 /**
  * 用户基本信息
  */
@@ -13,6 +20,7 @@ export interface UserInfo {
   is_virtual_email: boolean; // 是否为虚拟邮箱（需绑定真实邮箱）
   avatar?: string;
   badge?: string;
+  medals?: UserMedal[];
   nickname: string;
   website?: string;
   last_login?: string;

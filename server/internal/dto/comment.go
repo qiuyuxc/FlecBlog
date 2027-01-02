@@ -1,6 +1,9 @@
 package dto
 
-import "flec_blog/pkg/utils"
+import (
+	"flec_blog/internal/model"
+	"flec_blog/pkg/utils"
+)
 
 // ============ 通用评论请求 ============
 
@@ -39,6 +42,8 @@ type CommentUser struct {
 	EmailHash string `json:"email_hash"` // 邮箱哈希（用于 Gravatar）
 	Website   string `json:"website"`    // 网站
 	Role      string `json:"role"`       // 角色
+
+	Medals []model.UserMedal `json:"medals,omitempty"`
 }
 
 // CommentResponse 评论列表响应（前台用）

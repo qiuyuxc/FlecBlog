@@ -18,11 +18,13 @@ import (
 	"flec_blog/internal/dto"
 	"flec_blog/internal/model"
 	"flec_blog/internal/repository"
+	"flec_blog/pkg/errcode"
 	"flec_blog/pkg/i18n"
 	"flec_blog/pkg/logsetup"
 	"flec_blog/pkg/random"
 	"flec_blog/pkg/utils"
 
+	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 )
 
@@ -109,7 +111,7 @@ func (s *ArticleService) ListForWeb(ctx context.Context, req *dto.ListArticlesFo
 		item := dto.ArticleWebResponse{
 			ID:           article.ID,
 			Title:        article.Title,
-			Summary:      article.Summary,
+			IsProtected:  article.IsProtected(),
 			Cover:        article.Cover,
 			Location:     article.Location,
 			IsTop:        article.IsTop,
@@ -119,6 +121,9 @@ func (s *ArticleService) ListForWeb(ctx context.Context, req *dto.ListArticlesFo
 			CommentCount: commentCounts[strconv.FormatUint(uint64(article.ID), 10)],
 			PublishTime:  utils.ToJSONTime(article.PublishTime),
 			UpdateTime:   utils.ToJSONTime(article.UpdateTime),
+		}
+		if !item.IsProtected {
+			item.Summary = article.Summary
 		}
 
 		// 填充分类信息
@@ -180,16 +185,19 @@ func (s *ArticleService) Search(ctx context.Context, req *dto.SearchArticlesRequ
 		item := dto.ArticleWebResponse{
 			ID:           article.ID,
 			Title:        article.Title,
-			Summary:      article.Summary,
+			IsProtected:  article.IsProtected(),
 			Cover:        article.Cover,
 			Location:     article.Location,
 			IsTop:        article.IsTop,
 			IsEssence:    article.IsEssence,
 			URL:          fmt.Sprintf("/posts/%s", article.Slug),
-			Excerpt:      utils.GenerateExcerpt(article.Content, req.Keyword, 40), // 生成包含关键词的摘录
 			CommentCount: commentCounts[strconv.FormatUint(uint64(article.ID), 10)],
 			PublishTime:  utils.ToJSONTime(article.PublishTime),
 			UpdateTime:   utils.ToJSONTime(article.UpdateTime),
+		}
+		if !item.IsProtected {
+			item.Summary = article.Summary
+			item.Excerpt = utils.GenerateExcerpt(article.Content, req.Keyword, 40)
 		}
 
 		if article.Category.ID > 0 {
@@ -216,18 +224,31 @@ func (s *ArticleService) Search(ctx context.Context, req *dto.SearchArticlesRequ
 	return response, total, nil
 }
 
-// GetBySlug 通过slug获取文章详情
+// GetBySlug 公开请求只返回受保护文章的元数据。
 func (s *ArticleService) GetBySlug(ctx context.Context, slug string) (*dto.ArticleDetailResponse, error) {
+	return s.articleDetail(ctx, slug, "")
+}
+
+func (s *ArticleService) Unlock(ctx context.Context, slug, password string) (*dto.ArticleDetailResponse, error) {
+	if password == "" || len(password) > 72 {
+		return nil, errcode.PasswordIncorrect
+	}
+	return s.articleDetail(ctx, slug, password)
+}
+
+func (s *ArticleService) articleDetail(ctx context.Context, slug, password string) (*dto.ArticleDetailResponse, error) {
 	article, err := s.articleRepo.GetBySlug(slug)
+	if err == gorm.ErrRecordNotFound {
+		return nil, errcode.ArticleNotFound
+	}
 	if err != nil {
 		return nil, err
 	}
 
-	// 异步增加浏览数
-	go func() {
-		defer logsetup.RecoverContext(ctx, "浏览数统计", slog.Any("article_id", article.ID))
-		_ = s.articleRepo.IncrementViewCount(article.ID)
-	}()
+	locked := article.IsProtected() && password == ""
+	if article.IsProtected() && !locked && bcrypt.CompareHashAndPassword([]byte(article.AccessPasswordHash), []byte(password)) != nil {
+		return nil, errcode.PasswordIncorrect
+	}
 
 	// 获取文章评论数
 	var commentCount int64
@@ -240,11 +261,10 @@ func (s *ArticleService) GetBySlug(ctx context.Context, slug string) (*dto.Artic
 
 	response := &dto.ArticleDetailResponse{
 		ID:           article.ID,
+		IsProtected:  article.IsProtected(),
+		IsLocked:     locked,
 		Title:        article.Title,
 		Slug:         article.Slug,
-		Content:      article.Content,
-		Summary:      article.Summary,
-		AISummary:    article.AISummary,
 		Cover:        article.Cover,
 		Location:     article.Location,
 		IsTop:        article.IsTop,
@@ -255,6 +275,15 @@ func (s *ArticleService) GetBySlug(ctx context.Context, slug string) (*dto.Artic
 		URL:          fmt.Sprintf("/posts/%s", article.Slug),
 		PublishTime:  utils.ToJSONTime(article.PublishTime),
 		UpdateTime:   utils.ToJSONTime(article.UpdateTime),
+	}
+	if !locked {
+		response.Content = article.Content
+		response.Summary = article.Summary
+		response.AISummary = article.AISummary
+		go func() {
+			defer logsetup.RecoverContext(ctx, "浏览数统计", slog.Any("article_id", article.ID))
+			_ = s.articleRepo.IncrementViewCount(article.ID)
+		}()
 	}
 
 	// 填充分类信息
@@ -338,6 +367,7 @@ func (s *ArticleService) List(ctx context.Context, req *dto.ListArticlesRequest)
 	for _, article := range articles {
 		item := dto.ArticleListResponse{
 			ID:           article.ID,
+			IsProtected:  article.IsProtected(),
 			Title:        article.Title,
 			Slug:         article.Slug,
 			Cover:        article.Cover,
@@ -377,6 +407,7 @@ func (s *ArticleService) Get(_ context.Context, id uint) (*dto.ArticleAdminDetai
 
 	response := &dto.ArticleAdminDetailResponse{
 		ID:          article.ID,
+		IsProtected: article.IsProtected(),
 		Title:       article.Title,
 		Slug:        article.Slug,
 		Content:     article.Content,
@@ -421,6 +452,17 @@ func setArticlePublication(article *model.Article, publish *bool, publishTime *u
 	}
 }
 
+func articlePasswordHash(password string) (string, error) {
+	if password == "" {
+		return "", nil
+	}
+	if strings.TrimSpace(password) == "" || len(password) > 72 {
+		return "", errcode.InvalidParams.WithKey("articleForm.invalidPassword").WithMsg("访问密码不能为空白，最多 72 字节")
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	return string(hash), err
+}
+
 // Create 创建文章
 func (s *ArticleService) Create(ctx context.Context, req *dto.CreateArticleRequest) (*dto.ArticleAdminDetailResponse, error) {
 	// 验证分类是否存在
@@ -431,13 +473,19 @@ func (s *ArticleService) Create(ctx context.Context, req *dto.CreateArticleReque
 		}
 	}
 
+	hash, err := articlePasswordHash(req.AccessPassword)
+	if err != nil {
+		return nil, err
+	}
 	article := &model.Article{
-		Title:      req.Title,
-		Content:    req.Content,
-		Summary:    req.Summary,
-		Cover:      req.Cover,
-		Location:   req.Location,
-		CategoryID: req.CategoryID,
+		Title:              req.Title,
+		Content:            req.Content,
+		Summary:            req.Summary,
+		AISummary:          req.AISummary,
+		AccessPasswordHash: hash,
+		Cover:              req.Cover,
+		Location:           req.Location,
+		CategoryID:         req.CategoryID,
 	}
 
 	// 设置置顶状态
@@ -509,6 +557,13 @@ func (s *ArticleService) Update(ctx context.Context, id uint, req *dto.UpdateArt
 	oldCover := article.Cover
 	oldContent := article.Content
 	oldIsPublish := article.IsPublish
+	previousPasswordHash := article.AccessPasswordHash
+	if req.AccessPassword != nil {
+		article.AccessPasswordHash, err = articlePasswordHash(*req.AccessPassword)
+		if err != nil {
+			return nil, err
+		}
+	}
 
 	// 更新字段
 	if req.Title != "" {
@@ -549,7 +604,10 @@ func (s *ArticleService) Update(ctx context.Context, id uint, req *dto.UpdateArt
 		article.UpdateTime = utils.FromJSONTime(req.UpdateTime)
 	}
 
-	if err := s.articleRepo.Update(article, req.TagIDs); err != nil {
+	if err := s.articleRepo.Update(article, req.TagIDs, previousPasswordHash); err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return nil, errcode.NewError(10006, "文章访问设置已变更，请刷新后重试").WithKey("articleForm.accessChanged").WithHTTPStatus(http.StatusConflict)
+		}
 		return nil, err
 	}
 
@@ -577,6 +635,9 @@ func (s *ArticleService) Update(ctx context.Context, id uint, req *dto.UpdateArt
 
 func (s *ArticleService) afterPublish(ctx context.Context, article *model.Article) {
 	slog.InfoContext(ctx, "文章发布成功", slog.Any("article_id", article.ID), slog.String("title", article.Title))
+	if article.IsProtected() {
+		return
+	}
 	if s.subscriberService != nil {
 		s.pushArticleAsync(ctx, article)
 	}

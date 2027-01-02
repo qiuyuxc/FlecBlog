@@ -98,6 +98,16 @@
     "updatedAt": "更新日"
   },
   "donation": {
+    "epay": "易支付",
+    "epayAmount": "金額を選択（人民元）",
+    "epayHint": "易支付の決済画面でお支払いください",
+    "epayConfirm": "{amount} 元の決済へ進む",
+    "epayFailed": "注文を作成できませんでした。しばらくしてからお試しください。",
+    "epayPaid": "{amount} 元のご支援を受け取りました。",
+    "epayPending": "決済の確認を待っています。重複して支払わないようご注意ください。",
+    "epayUnknown": "決済状況を確認できません。決済サービスの取引履歴をご確認ください。",
+    "epayRefresh": "再確認",
+    "backToArticle": "記事に戻る",
     "link": "サポートページを開く",
     "scan": "QR コードでサポート",
     "qrError": "QR コードを読み込めませんでした。",
@@ -1186,6 +1196,8 @@
     "loginFailed": "ログインに失敗しました"
   },
   "radio": {
+    "repeatOff": "リピートなし",
+    "repeatAll": "全曲リピート",
     "title": "リクエストラジオ",
     "description": "曲名や歌手名で検索して、自分だけの再生キューを作れます。",
     "placeholder": "曲名またはアーティスト名を入力",
@@ -1220,6 +1232,9 @@
     "volume": "音量"
   },
   "post": {
+    "protected": "この記事の閲覧にはパスワードが必要です",
+    "password": "閲覧パスワードを入力",
+    "unlock": "記事を読む",
     "comments": "コメント数:",
     "fallbackDesc": "{title} - 続きを読んで詳細をご覧ください",
     "publishedAt": "公開日",
@@ -1392,5 +1407,31 @@
     "totalViews": "本サイトの総閲覧数 :",
     "totalVisitors": "本サイトの訪問者数:",
     "totalWords": "本サイトの総文字数 :"
+  },
+  "medal": {
+    "mine": "マイメダル",
+    "registered": "登録時",
+    "minutes": "登録から {n} 分",
+    "hours": "登録から {n} 時間",
+    "days": "登録から {n} 日"
+  },
+  "lottery": {
+    "details": "抽選を見る",
+    "entries": "{count} 人が参加",
+    "drawAt": "{time} 抽選予定",
+    "drawnAt": "{time} 抽選済み",
+    "manual": "主催者が抽選します",
+    "won": "当選おめでとうございます！",
+    "missed": "今回は残念ながら落選です。ご参加ありがとうございました。",
+    "winners": "当選者",
+    "noWinners": "当選者なしで終了しました。",
+    "drawing": "応募を締め切りました。抽選をお待ちください。",
+    "joined": "応募済みです。抽選をお待ちください。",
+    "join": "抽選に参加",
+    "login": "ログインして参加",
+    "rule": "1 アカウントにつき 1 回。当選者にはサイト内通知が届きます。",
+    "closed": "受付を終了しました。",
+    "refresh": "結果を更新",
+    "unavailable": "現在この抽選は表示できません"
   }
 }

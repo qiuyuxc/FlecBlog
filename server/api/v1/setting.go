@@ -58,7 +58,7 @@ func (c *SettingController) Status(ctx *gin.Context) {
 //	@Accept			json
 //	@Produce		json
 //	@Security		BearerAuth
-//	@Param			group	path		string	true	"配置分组"	Enums(basic, notification, upload, ai, oauth, admin, captcha, indexing)
+//	@Param			group	path		string	true	"配置分组"	Enums(basic, notification, upload, ai, oauth, admin, captcha, indexing, epay)
 //	@Success		200		{object}	response.Response{data=map[string]string}
 //	@Failure		400		{object}	response.Response
 //	@Failure		401		{object}	response.Response
@@ -100,7 +100,7 @@ func (c *SettingController) GetGroup(ctx *gin.Context) {
 //	@Accept			json
 //	@Produce		json
 //	@Security		BearerAuth
-//	@Param			group	path		string				true	"配置分组"	Enums(basic, notification, upload, ai, oauth, admin, captcha, indexing)
+//	@Param			group	path		string				true	"配置分组"	Enums(basic, notification, upload, ai, oauth, admin, captcha, indexing, epay)
 //	@Param			request	body		map[string]string	true	"配置更新内容"
 //	@Success		200		{object}	response.Response
 //	@Failure		400		{object}	response.Response
@@ -223,7 +223,7 @@ func (c *SettingController) CheckIndexNowKey(ctx *gin.Context) {
 //	@Tags			配置
 //	@Accept			json
 //	@Produce		json
-//	@Param			group	path		string	true	"配置分组"	Enums(basic, oauth, upload, admin, captcha)
+//	@Param			group	path		string	true	"配置分组"	Enums(basic, oauth, upload, admin, captcha, epay)
 //	@Success		200	{object}	response.Response{data=map[string]string}
 //	@Failure		400	{object}	response.Response
 //	@Failure		500	{object}	response.Response
@@ -241,6 +241,9 @@ func (c *SettingController) GetPublicSettingGroup(ctx *gin.Context) {
 		slog.ErrorContext(ctx.Request.Context(), "获取公开配置失败", slog.String("group", group), slog.Any("err", err))
 		response.Error(ctx, errcode.GetSettingFailed)
 		return
+	}
+	if group == model.SettingGroupEPay {
+		ctx.Header("Cache-Control", "no-store")
 	}
 	if group == model.SettingGroupOAuth {
 		ctx.Header("Cache-Control", "no-store")

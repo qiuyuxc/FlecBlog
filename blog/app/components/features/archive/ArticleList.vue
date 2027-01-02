@@ -75,9 +75,10 @@ const groupedArticles = computed(() => {
               <i class="ri-calendar-2-fill" />
               <span>{{ formatDate(article.publish_time) }}</span>
             </div>
-            <NuxtLink :to="article.url" class="article-sort-item-title">{{
-              article.title
-            }}</NuxtLink>
+            <NuxtLink :to="article.url" class="article-sort-item-title">
+              <i v-if="article.is_protected" class="ri-lock-line" :title="$t('post.protected')" />
+              {{ article.title }}
+            </NuxtLink>
           </div>
         </div>
       </template>
@@ -94,7 +95,10 @@ const groupedArticles = computed(() => {
             <i class="ri-calendar-2-fill" />
             <span>{{ formatDate(article.publish_time) }}</span>
           </div>
-          <NuxtLink :to="article.url" class="article-sort-item-title">{{ article.title }}</NuxtLink>
+          <NuxtLink :to="article.url" class="article-sort-item-title">
+            <i v-if="article.is_protected" class="ri-lock-line" :title="$t('post.protected')" />
+            {{ article.title }}
+          </NuxtLink>
         </div>
       </div>
     </template>

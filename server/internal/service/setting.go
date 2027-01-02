@@ -167,7 +167,7 @@ func (s *SettingService) GetByGroup(group string, isPublicOnly ...bool) (map[str
 
 // GetGroupForCaller 获取配置分组，根据调用者角色决定是否脱敏敏感字段
 func (s *SettingService) GetGroupForCaller(group string, callerRole string) (map[string]string, error) {
-	if (group == model.SettingGroupCaptcha || group == model.SettingGroupIndexing || group == model.SettingGroupPanel || group == model.SettingGroupOAuth) && callerRole != string(model.RoleSuperAdmin) {
+	if (group == model.SettingGroupCaptcha || group == model.SettingGroupIndexing || group == model.SettingGroupPanel || group == model.SettingGroupOAuth || group == model.SettingGroupEPay) && callerRole != string(model.RoleSuperAdmin) {
 		return s.repo.GetByGroup(group, true)
 	}
 	settings, err := s.repo.GetByGroup(group)
@@ -179,6 +179,10 @@ func (s *SettingService) GetGroupForCaller(group string, callerRole string) (map
 	}
 	if group == model.SettingGroupOAuth {
 		delete(settings, KeyOAuthSessionSecret)
+	}
+	if group == model.SettingGroupEPay {
+		settings["key_set"] = strconv.FormatBool(settings["merchant_key"] != "")
+		delete(settings, "merchant_key")
 	}
 	if group != model.SettingGroupAI || callerRole == string(model.RoleSuperAdmin) || settings == nil {
 		return settings, nil
@@ -248,6 +252,9 @@ func (s *SettingService) ResetMCPSecret() (string, error) {
 
 // UpdateGroup 更新某个分组的配置（patch 方式），更新后自动重载
 func (s *SettingService) UpdateGroup(group string, updates map[string]string) error {
+	if group == model.SettingGroupEPay {
+		return s.updateEPay(updates)
+	}
 	if group == model.SettingGroupUpload {
 		delete(updates, "panel_enabled") // 服务端根据运行环境提供的只读状态。
 		if strings.EqualFold(updates[KeyUploadStorageType], upload.StorageTypePanel) && !panel.Enabled() {

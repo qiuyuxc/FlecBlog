@@ -190,7 +190,7 @@ func (s *UserService) ChangeTwoFactor(current *model.User, source utils.LoginSou
 			user.TwoFactorRecovery = ""
 		}
 		user.TokenVersion++
-		result, refresh, err = s.buildLoginResponse(user, source)
+		result, refresh, err = s.buildLoginResponse(repo, user, source)
 		if err != nil {
 			return err
 		}

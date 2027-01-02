@@ -189,6 +189,8 @@ definitions:
         type: boolean
       is_outdated:
         type: boolean
+      is_protected:
+        type: boolean
       is_publish:
         type: boolean
       is_top:
@@ -247,7 +249,13 @@ definitions:
         type: integer
       is_essence:
         type: boolean
+      is_locked:
+        description: 本次响应隐藏正文及摘要
+        type: boolean
       is_outdated:
+        type: boolean
+      is_protected:
+        description: 已设置访问密码
         type: boolean
       is_top:
         type: boolean
@@ -415,47 +423,34 @@ definitions:
           $ref: '#/definitions/dto.CommentResponse'
         type: array
       reply_user:
-        properties:
-          avatar:
-            type: string
-          badge:
-            description: 铭牌
-            type: string
-          email_hash:
-            description: 邮箱哈希（用于 Gravatar）
-            type: string
-          id:
-            type: integer
-          nickname:
-            type: string
-          role:
-            description: 角色
-            type: string
-          website:
-            description: 网站
-            type: string
-        type: object
+        $ref: '#/definitions/dto.CommentUser'
       user:
-        properties:
-          avatar:
-            type: string
-          badge:
-            description: 铭牌
-            type: string
-          email_hash:
-            description: 邮箱哈希（用于 Gravatar）
-            type: string
-          id:
-            type: integer
-          nickname:
-            type: string
-          role:
-            description: 角色
-            type: string
-          website:
-            description: 网站
-            type: string
-        type: object
+        $ref: '#/definitions/dto.CommentUser'
+    type: object
+  dto.CommentUser:
+    properties:
+      avatar:
+        type: string
+      badge:
+        description: 铭牌
+        type: string
+      email_hash:
+        description: 邮箱哈希（用于 Gravatar）
+        type: string
+      id:
+        type: integer
+      medals:
+        items:
+          $ref: '#/definitions/model.UserMedal'
+        type: array
+      nickname:
+        type: string
+      role:
+        description: 角色
+        type: string
+      website:
+        description: 网站
+        type: string
     type: object
   dto.CompleteLoginRequest:
     properties:
@@ -480,6 +475,11 @@ definitions:
     type: object
   dto.CreateArticleRequest:
     properties:
+      access_password:
+        description: 选填，最多 72 字节
+        type: string
+      ai_summary:
+        type: string
       category_id:
         type: integer
       content:
@@ -692,6 +692,42 @@ definitions:
     required:
     - password
     type: object
+  dto.DonationOrder:
+    properties:
+      amount_cents:
+        type: integer
+      article_id:
+        type: integer
+      article_title:
+        type: string
+      created_at:
+        type: string
+      nickname:
+        type: string
+      order_no:
+        type: string
+      paid_at:
+        type: string
+      pay_type:
+        type: string
+      trade_no:
+        type: string
+      user_id:
+        type: integer
+    type: object
+  dto.DonationOrders:
+    properties:
+      list:
+        items:
+          $ref: '#/definitions/dto.DonationOrder'
+        type: array
+      paid_cents:
+        type: integer
+      paid_count:
+        type: integer
+      total:
+        type: integer
+    type: object
   dto.DonationSimulation:
     properties:
       amount:
@@ -710,6 +746,35 @@ definitions:
         type: integer
     required:
     - amount
+    type: object
+  dto.EPayCheckout:
+    properties:
+      url:
+        type: string
+    type: object
+  dto.EPayCheckoutRequest:
+    properties:
+      amount:
+        description: 人民币元
+        enum:
+        - 1
+        - 6
+        - 18
+        type: integer
+      article_id:
+        type: integer
+    required:
+    - article_id
+    type: object
+  dto.EPayStatus:
+    properties:
+      amount:
+        description: 人民币元
+        type: integer
+      paid:
+        type: boolean
+      slug:
+        type: string
     type: object
   dto.FeedbackForWebResponse:
     properties:
@@ -938,6 +1003,96 @@ definitions:
         type: boolean
       user:
         $ref: '#/definitions/dto.UserResponse'
+    type: object
+  dto.LotteryDetail:
+    properties:
+      closed:
+        type: boolean
+      created_at:
+        type: string
+      description:
+        type: string
+      draw_at:
+        type: string
+      drawn_at:
+        type: string
+      entry_count:
+        type: integer
+      id:
+        type: integer
+      is_publish:
+        type: boolean
+      joined:
+        type: boolean
+      prize:
+        type: string
+      title:
+        type: string
+      winner_count:
+        type: integer
+      winners:
+        items:
+          type: string
+        type: array
+      won:
+        type: boolean
+    type: object
+  dto.LotteryEntry:
+    properties:
+      is_winner:
+        type: boolean
+      joined_at:
+        type: string
+      nickname:
+        type: string
+      user_id:
+        type: integer
+    type: object
+  dto.LotteryInput:
+    properties:
+      description:
+        maxLength: 4000
+        type: string
+      draw_at:
+        type: string
+      is_publish:
+        type: boolean
+      prize:
+        maxLength: 160
+        type: string
+      title:
+        maxLength: 100
+        type: string
+      winner_count:
+        maximum: 100
+        minimum: 1
+        type: integer
+    required:
+    - prize
+    - title
+    type: object
+  dto.LotterySummary:
+    properties:
+      created_at:
+        type: string
+      description:
+        type: string
+      draw_at:
+        type: string
+      drawn_at:
+        type: string
+      entry_count:
+        type: integer
+      id:
+        type: integer
+      is_publish:
+        type: boolean
+      prize:
+        type: string
+      title:
+        type: string
+      winner_count:
+        type: integer
     type: object
   dto.MenuUpdateRequest:
     properties:
@@ -1395,8 +1550,18 @@ definitions:
       setup_token:
         type: string
     type: object
+  dto.UnlockArticleRequest:
+    properties:
+      password:
+        type: string
+    required:
+    - password
+    type: object
   dto.UpdateArticleRequest:
     properties:
+      access_password:
+        description: 省略时保留原密码，传空字符串移除密码
+        type: string
       ai_summary:
         description: AI 总结
         type: string
@@ -1599,6 +1764,10 @@ definitions:
         items:
           type: string
         type: array
+      medals:
+        items:
+          $ref: '#/definitions/model.UserMedal'
+        type: array
       nickname:
         type: string
       role:
@@ -1673,6 +1842,19 @@ definitions:
       updated_at:
         type: string
     type: object
+  model.Medal:
+    properties:
+      icon:
+        type: string
+      id:
+        type: integer
+      is_enabled:
+        type: boolean
+      minutes:
+        type: integer
+      name:
+        type: string
+    type: object
   model.Tag:
     properties:
       created_at:
@@ -1686,6 +1868,19 @@ definitions:
       slug:
         type: string
       updated_at:
+        type: string
+    type: object
+  model.UserMedal:
+    properties:
+      icon:
+        type: string
+      id:
+        type: integer
+      is_enabled:
+        type: boolean
+      minutes:
+        type: integer
+      name:
         type: string
     type: object
   model.UserRole:
@@ -1788,6 +1983,25 @@ definitions:
     properties:
       time.Time:
         type: string
+    type: object
+  v1.MedalInput:
+    properties:
+      icon:
+        maxLength: 12
+        type: string
+      is_enabled:
+        type: boolean
+      minutes:
+        maximum: 52560000
+        minimum: 0
+        type: integer
+      name:
+        maxLength: 24
+        type: string
+    required:
+    - icon
+    - minutes
+    - name
     type: object
   v1.MusicSearchRequest:
     properties:
@@ -2890,6 +3104,44 @@ paths:
       summary: 导入评论数据
       tags:
       - 评论管理
+  /admin/donations/orders:
+    get:
+      parameters:
+      - in: query
+        maxLength: 120
+        name: keyword
+        type: string
+      - in: query
+        maximum: 10000000
+        minimum: 1
+        name: page
+        type: integer
+      - in: query
+        maximum: 100
+        minimum: 1
+        name: page_size
+        type: integer
+      - enum:
+        - pending
+        - paid
+        in: query
+        name: status
+        type: string
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.DonationOrders'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 赞赏订单管理
+      tags:
+      - 赞赏
   /admin/files:
     get:
       consumes:
@@ -3497,6 +3749,251 @@ paths:
       summary: 更新友链类型 [类型]
       tags:
       - 友链管理
+  /admin/lotteries:
+    get:
+      parameters:
+      - in: query
+        maxLength: 100
+        name: keyword
+        type: string
+      - in: query
+        maximum: 10000000
+        minimum: 1
+        name: page
+        type: integer
+      - in: query
+        maximum: 100
+        minimum: 1
+        name: page_size
+        type: integer
+      - in: query
+        name: published_only
+        type: boolean
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  allOf:
+                  - $ref: '#/definitions/response.PageResult'
+                  - properties:
+                      list:
+                        items:
+                          $ref: '#/definitions/dto.LotterySummary'
+                        type: array
+                    type: object
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 抽奖管理列表
+      tags:
+      - 抽奖管理
+    post:
+      parameters:
+      - description: 抽奖信息
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.LotteryInput'
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - BearerAuth: []
+      summary: 保存抽奖活动
+      tags:
+      - 抽奖管理
+  /admin/lotteries/{id}:
+    delete:
+      parameters:
+      - description: 抽奖 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - BearerAuth: []
+      summary: 删除抽奖
+      tags:
+      - 抽奖管理
+    put:
+      parameters:
+      - description: 抽奖 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 抽奖信息
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.LotteryInput'
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - BearerAuth: []
+      summary: 保存抽奖活动
+      tags:
+      - 抽奖管理
+  /admin/lotteries/{id}/draw:
+    post:
+      parameters:
+      - description: 抽奖 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - BearerAuth: []
+      summary: 手动开奖
+      tags:
+      - 抽奖管理
+  /admin/lotteries/{id}/entries:
+    get:
+      parameters:
+      - description: 抽奖 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页数量
+        in: query
+        name: page_size
+        type: integer
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  allOf:
+                  - $ref: '#/definitions/response.PageResult'
+                  - properties:
+                      list:
+                        items:
+                          $ref: '#/definitions/dto.LotteryEntry'
+                        type: array
+                    type: object
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 获取报名和中奖名单
+      tags:
+      - 抽奖管理
+  /admin/medals:
+    get:
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/model.Medal'
+                  type: array
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 查看勋章规则
+      tags:
+      - 勋章管理
+    post:
+      parameters:
+      - description: 注册时长（分钟），0 表示注册即得
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/v1.MedalInput'
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.Medal'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 保存勋章规则
+      tags:
+      - 勋章管理
+  /admin/medals/{id}:
+    delete:
+      parameters:
+      - description: 勋章 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - BearerAuth: []
+      summary: 删除勋章规则
+      tags:
+      - 勋章管理
+    put:
+      parameters:
+      - description: 勋章 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 注册时长（分钟），0 表示注册即得
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/v1.MedalInput'
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/model.Medal'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 保存勋章规则
+      tags:
+      - 勋章管理
   /admin/moments:
     get:
       consumes:
@@ -4167,6 +4664,7 @@ paths:
         - admin
         - captcha
         - indexing
+        - epay
         in: path
         name: group
         required: true
@@ -4222,6 +4720,7 @@ paths:
         - admin
         - captcha
         - indexing
+        - epay
         in: path
         name: group
         required: true
@@ -6052,7 +6551,7 @@ paths:
     get:
       consumes:
       - application/json
-      description: 通过 slug 读取文章完整内容
+      description: 受保护的文章仅返回公开信息和 is_locked 标记
       parameters:
       - description: 文章 slug
         in: path
@@ -6080,6 +6579,49 @@ paths:
           schema:
             $ref: '#/definitions/response.Response'
       summary: 文章详情
+      tags:
+      - 文章
+  /articles/{slug}/unlock:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 文章 slug
+        in: path
+        name: slug
+        required: true
+        type: string
+      - description: 访问密码
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UnlockArticleRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.ArticleDetailResponse'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.Response'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: 使用密码阅读文章
       tags:
       - 文章
   /articles/random:
@@ -6931,6 +7473,106 @@ paths:
       summary: 修改评论
       tags:
       - 评论
+  /donations/epay:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 文章 ID 和人民币金额
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.EPayCheckoutRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.EPayCheckout'
+              type: object
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.Response'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: 获取易支付收银台地址
+      tags:
+      - 赞赏
+  /donations/epay/notify:
+    get:
+      produces:
+      - text/plain
+      responses:
+        "200":
+          description: success
+          schema:
+            type: string
+        "400":
+          description: fail
+          schema:
+            type: string
+      summary: 易支付异步通知
+      tags:
+      - 赞赏
+    post:
+      produces:
+      - text/plain
+      responses:
+        "200":
+          description: success
+          schema:
+            type: string
+        "400":
+          description: fail
+          schema:
+            type: string
+      summary: 易支付异步通知
+      tags:
+      - 赞赏
+  /donations/epay/orders/{order}:
+    get:
+      parameters:
+      - description: 商户订单号
+        in: path
+        name: order
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.EPayStatus'
+              type: object
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.Response'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: 查询易支付订单状态
+      tags:
+      - 赞赏
   /donations/simulate:
     post:
       consumes:
@@ -7087,6 +7729,45 @@ paths:
       summary: 友圈统计
       tags:
       - 友链
+  /lotteries/{id}:
+    get:
+      parameters:
+      - description: 抽奖 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.LotteryDetail'
+              type: object
+      summary: 获取抽奖详情
+      tags:
+      - 抽奖
+  /lotteries/{id}/join:
+    post:
+      parameters:
+      - description: 抽奖 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - BearerAuth: []
+      summary: 参与抽奖
+      tags:
+      - 抽奖
   /moments:
     get:
       consumes:
@@ -7346,6 +8027,7 @@ paths:
         - upload
         - admin
         - captcha
+        - epay
         in: path
         name: group
         required: true

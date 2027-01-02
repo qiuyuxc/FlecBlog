@@ -4,7 +4,7 @@
  */
 import type { ArticleDetail } from '../../../types';
 import type { IAppOption } from '../../../app';
-import { getArticleBySlug } from '../../../api/article';
+import { getArticleBySlug, unlockArticle } from '../../../api/article';
 import { formatRelativeTime } from '../../../utils/format';
 import { parseMarkdownToBlocks, type ContentBlock } from '../../../utils/markdown';
 
@@ -21,6 +21,8 @@ Page({
     article: {} as ArticleDetail,
     loading: true,
     error: '',
+    unlocking: false,
+    unlockError: '',
     slug: '',
     formattedTime: '',
     contentBlocks: [] as RenderedBlock[],
@@ -49,19 +51,32 @@ Page({
     try {
       const article = await getArticleBySlug(slug);
       wx.setNavigationBarTitle({ title: article.title });
-
-      const app = getApp<IAppOption>();
-      const blocks = parseMarkdownToBlocks(article.content);
-      const contentBlocks = this.renderBlocks(blocks, app);
-
-      this.setData({
-        article,
-        loading: false,
-        formattedTime: formatRelativeTime(article.publish_time),
-        contentBlocks,
-      });
+      this.showArticle(article);
     } catch {
       this.setData({ loading: false, error: '加载失败' });
+    }
+  },
+
+  showArticle(article: ArticleDetail) {
+    const blocks = article.is_locked ? [] : parseMarkdownToBlocks(article.content);
+    this.setData({
+      article,
+      loading: false,
+      formattedTime: formatRelativeTime(article.publish_time),
+      contentBlocks: this.renderBlocks(blocks, getApp<IAppOption>()),
+    });
+  },
+
+  async onUnlock(event: { detail: { value: { password: string } } }) {
+    const password = event.detail.value.password;
+    if (!password || this.data.unlocking) return;
+    this.setData({ unlocking: true, unlockError: '' });
+    try {
+      this.showArticle(await unlockArticle(this.data.slug, password));
+    } catch {
+      this.setData({ unlockError: '解锁失败，请检查密码或稍后重试' });
+    } finally {
+      this.setData({ unlocking: false });
     }
   },
 
@@ -73,6 +88,15 @@ Page({
  */
   renderBlocks(blocks: ContentBlock[], app: IAppOption): RenderedBlock[] {
     return blocks.map(block => {
+      if (block.type === 'lottery') {
+        const blog = (app.globalData.siteConfig.blog_url || '').replace(/\/+$/, '');
+        return {
+          type: 'link',
+          title: '参与抽奖',
+          link: `${blog}/lotteries/${block.id}`,
+          description: '点击复制活动链接，在浏览器中打开并报名',
+        };
+      }
       if (block.type === 'markdown') {
         return {
           type: 'markdown',

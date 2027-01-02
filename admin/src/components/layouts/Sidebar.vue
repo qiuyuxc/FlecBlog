@@ -60,6 +60,18 @@
           <i class="ri-message-3-line ri-lg"></i>
           <template #title>{{ t('nav.comments') }}</template>
         </el-menu-item>
+        <el-menu-item index="/lotteries">
+          <i class="ri-gift-line ri-lg"></i>
+          <template #title>{{ t('nav.lotteries') }}</template>
+        </el-menu-item>
+        <el-menu-item index="/medals">
+          <i class="ri-medal-line ri-lg"></i>
+          <template #title>{{ t('nav.medals') }}</template>
+        </el-menu-item>
+        <el-menu-item v-if="isSuperAdmin()" index="/orders">
+          <i class="ri-receipt-line ri-lg"></i>
+          <template #title>{{ t('nav.orders') }}</template>
+        </el-menu-item>
         <el-menu-item index="/rssfeed">
           <i class="ri-rss-line ri-lg"></i>
           <template #title>{{ t('nav.rssfeed') }}</template>
@@ -109,6 +121,7 @@ import { useRoute } from 'vue-router';
 import { computed, ref, nextTick } from 'vue';
 import { t } from '@/utils/i18n';
 import { adminMeta } from '@/utils/meta';
+import { isSuperAdmin } from '@/utils/auth';
 import { useTheme } from '@/composables/useTheme';
 
 const route = useRoute();
@@ -134,6 +147,9 @@ const routeToParent: Record<string, string> = {
   '/links': 'content',
   '/friends': 'interaction',
   '/comments': 'interaction',
+  '/lotteries': 'interaction',
+  '/medals': 'interaction',
+  '/orders': 'interaction',
   '/rssfeed': 'interaction',
   '/feedback': 'interaction',
   '/users': 'management',

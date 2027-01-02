@@ -120,6 +120,7 @@ const handleReplyClick = () => {
           <span v-if="comment.user.badge" class="comment-badge" :class="comment.user.role">{{
             comment.user.badge
           }}</span>
+          <UiUserMedals :medals="comment.user.medals" />
           <span v-if="comment.reply_user" class="reply-arrow">
             <i class="ri-arrow-right-s-fill" />
             {{ comment.reply_user.nickname }}

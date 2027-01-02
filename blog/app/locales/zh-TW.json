@@ -98,6 +98,16 @@
     "updatedAt": "更新時間"
   },
   "donation": {
+    "epay": "易支付",
+    "epayAmount": "選擇贊助金額（人民幣）",
+    "epayHint": "將在易支付收銀台完成付款",
+    "epayConfirm": "前往支付 ¥{amount}",
+    "epayFailed": "暫時無法建立訂單，請稍後再試。",
+    "epayPaid": "已收到你的 ¥{amount} 贊助",
+    "epayPending": "正在等候付款確認，請勿重複付款。",
+    "epayUnknown": "暫時無法確認訂單狀態，請在支付平台查看交易紀錄。",
+    "epayRefresh": "重新查詢",
+    "backToArticle": "返回文章",
     "link": "開啟讚賞連結",
     "scan": "掃碼讚賞",
     "qrError": "二維碼載入失敗",
@@ -1186,6 +1196,8 @@
     "loginFailed": "登入失敗"
   },
   "radio": {
+    "repeatOff": "循環已關閉",
+    "repeatAll": "清單循環",
     "title": "電台點歌",
     "description": "搜尋歌名或歌手，建立自己的播放佇列。",
     "placeholder": "輸入歌名或歌手",
@@ -1220,6 +1232,9 @@
     "volume": "音量"
   },
   "post": {
+    "protected": "這篇文章需要存取密碼",
+    "password": "請輸入存取密碼",
+    "unlock": "解鎖閱讀",
     "comments": "評論數:",
     "fallbackDesc": "{title} - 閱讀全文了解更多詳情",
     "publishedAt": "發表於",
@@ -1392,5 +1407,31 @@
     "totalViews": "本站總瀏覽量 :",
     "totalVisitors": "本站訪客量:",
     "totalWords": "本站總字數 :"
+  },
+  "medal": {
+    "mine": "我的勳章",
+    "registered": "註冊即得",
+    "minutes": "註冊滿 {n} 分鐘",
+    "hours": "註冊滿 {n} 小時",
+    "days": "註冊滿 {n} 天"
+  },
+  "lottery": {
+    "details": "查看抽獎活動",
+    "entries": "{count} 人參加",
+    "drawAt": "{time} 開獎",
+    "drawnAt": "{time} 已開獎",
+    "manual": "由站長手動開獎",
+    "won": "恭喜你中獎了！",
+    "missed": "本次未中獎，感謝參加。",
+    "winners": "中獎名單",
+    "noWinners": "活動已結束，沒有中獎者。",
+    "drawing": "報名已截止，等待開獎",
+    "joined": "已報名，等待開獎",
+    "join": "參加抽獎",
+    "login": "登入後參加",
+    "rule": "每個帳號限一次，中獎後透過站內信通知。",
+    "closed": "抽獎已截止",
+    "refresh": "重新整理結果",
+    "unavailable": "暫時無法查看此抽獎"
   }
 }

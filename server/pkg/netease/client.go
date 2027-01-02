@@ -2,6 +2,7 @@
 package netease
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -150,12 +151,14 @@ func (c *Client) Logout(ctx context.Context, cookie string) error {
 	return c.post(ctx, "/logout", map[string]string{"cookie": cookie}, nil)
 }
 
+type album struct{ Name, PicURL string }
+
 type track struct {
-	ID   int64
-	Name string
-	Ar   []struct{ Name string }
-	Al   struct{ Name, PicURL string }
-	Dt   int
+	ID        int64
+	Name      string
+	Ar        []struct{ Name string }
+	Al, Album album
+	Dt        int
 }
 
 func (t track) song() Song {
@@ -163,12 +166,18 @@ func (t track) song() Song {
 	for _, artist := range t.Ar {
 		artists = append(artists, artist.Name)
 	}
-	return Song{ID: t.ID, Name: t.Name, Artist: strings.Join(artists, " / "), Album: t.Al.Name, Cover: t.Al.PicURL, Duration: t.Dt / 1000}
+	return Song{
+		ID: t.ID, Name: t.Name, Artist: strings.Join(artists, " / "), Duration: t.Dt / 1000,
+		Album: cmp.Or(t.Al.Name, t.Album.Name), Cover: cmp.Or(t.Al.PicURL, t.Album.PicURL),
+	}
 }
 
 // Tracks 读取动态中的单曲、专辑或歌手热门歌曲，按曲目 ID 一一匹配播放权限。
 func (c *Client) Tracks(ctx context.Context, kind, id string) ([]Song, error) {
-	var result struct{ Songs, HotSongs []track }
+	var result struct {
+		Songs, HotSongs []track
+		Album           album
+	}
 	path, param := "", "id"
 	switch kind {
 	case "song":
@@ -192,7 +201,11 @@ func (c *Client) Tracks(ctx context.Context, kind, id string) ([]Song, error) {
 		if item.ID <= 0 || (kind == "song" && strconv.FormatInt(item.ID, 10) != id) {
 			continue
 		}
-		songs = append(songs, item.song())
+		song := item.song()
+		if kind == "album" && song.Cover == "" {
+			song.Cover = result.Album.PicURL
+		}
+		songs = append(songs, song)
 	}
 	if len(songs) == 0 {
 		return nil, ErrNoAudio

@@ -1,4 +1,4 @@
-import { useEventListener, useMediaControls } from '@vueuse/core';
+import { useCycleList, useEventListener, useMediaControls } from '@vueuse/core';
 import type { LyricLine, RadioTrack } from '~~/types/music';
 import { fetchLrc } from './useMeting';
 
@@ -8,6 +8,14 @@ export function useRadioPlayer() {
   const queue = ref<RadioTrack[]>([]);
   const index = ref(0);
   const current = computed(() => queue.value[index.value]);
+  const { state: repeat, next: cycleRepeat } = useCycleList(['off', 'all', 'one'] as const);
+  // 随机顺序独立于点歌列表，上一首可以沿原来的播放顺序返回。
+  const shuffleOrder = ref<string[] | null>(null);
+  const shuffled = computed(() => shuffleOrder.value !== null);
+  const order = computed(() => shuffleOrder.value ?? queue.value.map(track => track.key));
+  const cursor = computed(() => (current.value ? order.value.indexOf(current.value.key) : -1));
+  const previousIndex = computed(() => adjacentIndex(-1));
+  const nextIndex = computed(() => adjacentIndex(1));
   const { currentTime, duration, volume, playing: mediaPlaying } = useMediaControls(audio);
   const { claim, release } = usePlaybackSlot('radio', () => audio.value?.pause());
   const loading = ref(false);
@@ -44,11 +52,41 @@ export function useRadioPlayer() {
     loading.value = !audio.value?.paused;
   });
   useEventListener(audio, 'pause', onPause);
-  useEventListener(audio, 'ended', () => playAt(index.value + 1));
+  useEventListener(audio, 'ended', () => {
+    if (repeat.value === 'one' || (repeat.value === 'all' && queue.value.length === 1)) {
+      playAt(index.value);
+    } else {
+      playAt(nextIndex.value);
+    }
+  });
   useEventListener(audio, 'loadedmetadata', loadLyrics);
   useEventListener(audio, 'error', () => {
     if (audio.value?.error) onError();
   });
+
+  function adjacentIndex(step: -1 | 1) {
+    const count = order.value.length;
+    if (count < 2) return -1;
+    let position = cursor.value + step;
+    if (repeat.value === 'all') position = (position + count) % count;
+    const key = order.value[position];
+    return queue.value.findIndex(track => track.key === key);
+  }
+
+  function toggleShuffle() {
+    if (shuffleOrder.value) {
+      shuffleOrder.value = null;
+      return;
+    }
+    const keys = queue.value.map(track => track.key);
+    const [active] = keys.splice(index.value, 1);
+    for (let i = keys.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [keys[i], keys[j]] = [keys[j]!, keys[i]!];
+    }
+    if (active) keys.unshift(active);
+    shuffleOrder.value = keys;
+  }
 
   function playAt(position: number) {
     const track = queue.value[position];
@@ -60,6 +98,8 @@ export function useRadioPlayer() {
       duration.value = 0;
       el.src = track.url;
       el.load();
+    } else if (el.ended) {
+      el.currentTime = 0;
     }
     failed.value = false;
     loading.value = true;
@@ -76,7 +116,13 @@ export function useRadioPlayer() {
   }
 
   function enqueue(track: RadioTrack) {
-    if (!queue.value.some(item => item.key === track.key)) queue.value.push(track);
+    if (queue.value.some(item => item.key === track.key)) return;
+    if (shuffleOrder.value) {
+      const first = cursor.value + 1;
+      const slot = first + Math.floor(Math.random() * (queue.value.length - first + 1));
+      shuffleOrder.value.splice(slot, 0, track.key);
+    }
+    queue.value.push(track);
   }
 
   function requestTrack(track: RadioTrack) {
@@ -84,14 +130,23 @@ export function useRadioPlayer() {
     if (position === -1) {
       // 尚未开始播放时，保留已排队的第一首作为下一首。
       const insertAt = audio.value?.src ? index.value + 1 : index.value;
+      shuffleOrder.value?.splice(audio.value?.src ? cursor.value + 1 : 0, 0, track.key);
       queue.value.splice(insertAt, 0, track);
       playAt(insertAt);
       return;
     }
     // 重新搜索可以取得新的播放凭证。
     queue.value[position] = track;
-    if (position === index.value) toggle();
-    else playAt(position);
+    if (position === index.value) {
+      toggle();
+      return;
+    }
+    if (shuffleOrder.value) {
+      // 点播已排队的歌曲时，保留后面还没听过的歌。
+      shuffleOrder.value = shuffleOrder.value.filter(key => key !== track.key);
+      shuffleOrder.value.splice(audio.value?.src ? cursor.value + 1 : 0, 0, track.key);
+    }
+    playAt(position);
   }
 
   function resetAudio() {
@@ -107,13 +162,18 @@ export function useRadioPlayer() {
   }
 
   function remove(position: number) {
+    const track = queue.value[position];
+    if (!track) return;
     const resume = audio.value && !audio.value.paused;
+    const next = nextIndex.value;
+    const replacement = next >= 0 ? next : previousIndex.value;
+    shuffleOrder.value = shuffleOrder.value?.filter(key => key !== track.key) ?? null;
     queue.value.splice(position, 1);
     if (position < index.value) index.value--;
     else if (position === index.value) {
       resetAudio();
-      index.value = Math.max(0, Math.min(position, queue.value.length - 1));
-      if (resume && position < queue.value.length) playAt(position);
+      index.value = Math.max(0, replacement > position ? replacement - 1 : replacement);
+      if (resume && next >= 0) playAt(index.value);
     }
   }
 
@@ -123,7 +183,12 @@ export function useRadioPlayer() {
     audio,
     queue,
     current,
-    index,
+    previousIndex,
+    nextIndex,
+    shuffled,
+    toggleShuffle,
+    repeat,
+    cycleRepeat,
     playing,
     loading,
     failed,

@@ -153,6 +153,7 @@ provideCommentContext({
       >
         {{ comment.user.nickname }}
       </button>
+      <UiUserMedals :medals="comment.user.medals" />
       <template v-if="comment.reply_user">
         {{ $t('moment.reply') }} <strong>{{ comment.reply_user.nickname }}</strong>
       </template>

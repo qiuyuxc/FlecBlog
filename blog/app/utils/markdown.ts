@@ -654,6 +654,13 @@ function customBlocksPlugin(md: MarkdownIt) {
         html = renderAudio(params);
       } else if (tag === 'music') {
         html = renderMusic(params);
+      } else if (
+        tag === 'lottery' &&
+        params.length === 1 &&
+        /^[1-9]\d{0,9}$/.test(params[0] ?? '')
+      ) {
+        const id = params[0];
+        html = `<div class="lottery-block" data-lottery-id="${id}"><a href="/lotteries/${id}">${$t('lottery.details')}</a></div>`;
       } else if (tag === 'file') {
         html = renderFile(params);
       }

@@ -248,22 +248,36 @@ test('电台只允许匿名单曲搜索，限制关键词、条数和响应字�
 
 test('动态按固定标识匿名读取单曲、专辑与歌手曲目，过滤无关字段和未发布曲目', async t => {
   const hash = 'a'.repeat(32);
-  const song = { id: 42, name: 'Title', ar: [{ name: 'Artist' }], al: { name: 'Album' } };
+  const cover = 'http://imge.kugou.com/stdmusic/{size}/album.jpg';
+  const song = { id: 42, name: 'Title', ar: [{ name: 'Artist' }], al: { name: 'Album', picUrl: 'picture' } };
+  let lookups = 0;
+  let directCover;
   const { post } = await start(t, {
     neteaseRequest: async (uri, data, options) => {
       assert(!options.cookie);
-      const tracks = [{ ...song, url: 'private' }];
+      const tracks = [{ ...song, al: { name: 'Album' }, url: 'private' }];
       if (uri === '/api/v3/song/detail') assert.deepEqual(JSON.parse(data.c), [{ id: 42 }]);
       else assert(['/api/v1/artist/42', '/api/v1/album/42'].includes(uri));
       const field = uri.includes('/artist/') ? 'hotSongs' : 'songs';
+      if (uri.includes('/album/')) return { body: { code: 200, songs: tracks, album: song.al } };
+      tracks[0].album = song.al;
       return { body: { code: 200, [field]: tracks } };
     },
-    kugouRequest: async ({ url, cookie, data }) => {
+    kugouRequest: async ({ url, cookie, data, params }) => {
       assert(!cookie.token && !cookie.userid);
       const track = { hash, audio_name: 'Title', author_name: 'Artist', url: 'private' };
       if (url === '/v1/audio/audio') {
         assert.equal(data.data[0].hash, hash);
-        return { body: { status: 1, data: [{ ...track, hash: 'b'.repeat(32) }, track] } };
+        return { body: { status: 1, data: [{ ...track, hash: 'b'.repeat(32) }, { ...track, cover: directCover }] } };
+      }
+      if (url.startsWith('/container/v2/image?')) {
+        lookups++;
+        const query = new URL(url, 'https://example.org').searchParams;
+        assert.equal(JSON.parse(query.get('data'))[0].hash, hash);
+        assert.equal(query.get('count'), '1');
+        assert.equal(params.appid, undefined);
+        if (lookups > 1) throw new Error('封面服务暂时不可用');
+        return { body: { status: 1, data: [{ album: [{ sizable_cover: cover, private: true }] }] } };
       }
       if (url === '/v1/album_audio/lite') {
         assert.equal(data.pagesize, 30);
@@ -277,7 +291,12 @@ test('动态按固定标识匿名读取单曲、专辑与歌手曲目，过滤�
   assert.deepEqual((await post('/netease/song/detail', { ids: '42' })).body.songs, [song]);
   assert.deepEqual((await post('/netease/album', { id: '42' })).body.songs, [song]);
   assert.deepEqual((await post('/netease/artists', { id: '42' })).body.hotSongs, [song]);
-  assert.deepEqual((await post('/kugou/audio', { hash })).body.data, [{ hash, audio_name: 'Title' }]);
+  const audio = () => post('/kugou/audio', { hash });
+  assert.deepEqual((await audio()).body.data, [{ hash, audio_name: 'Title', trans_param: { union_cover: cover } }]);
+  assert.equal((await audio()).body.data[0].audio_name, 'Title');
+  directCover = 'direct';
+  assert.equal((await audio()).body.data[0].trans_param.union_cover, 'direct');
+  assert.equal(lookups, 2);
   const album = await post('/kugou/album/songs', { id: '42', page: 1, pagesize: 30 });
   assert.deepEqual(album.body.data.songs, [{
     audio_info: { hash }, base: { audio_name: 'Title', author_name: 'Artist' }, album_info: { cover: 'cover' },

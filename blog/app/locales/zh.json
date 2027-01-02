@@ -98,6 +98,16 @@
     "updatedAt": "更新时间"
   },
   "donation": {
+    "epay": "易支付",
+    "epayAmount": "选择赞赏金额（人民币）",
+    "epayHint": "将在易支付收银台完成付款",
+    "epayConfirm": "前往支付 ¥{amount}",
+    "epayFailed": "暂时无法创建订单，请稍后重试。",
+    "epayPaid": "已收到你的 ¥{amount} 赞赏",
+    "epayPending": "正在等待支付确认，请勿重复付款。",
+    "epayUnknown": "暂时无法确认订单状态，请在支付平台查看交易记录。",
+    "epayRefresh": "重新查询",
+    "backToArticle": "返回文章",
     "link": "打开赞赏链接",
     "scan": "扫码赞赏",
     "qrError": "二维码加载失败",
@@ -1186,6 +1196,8 @@
     "loginFailed": "登录失败"
   },
   "radio": {
+    "repeatOff": "循环已关闭",
+    "repeatAll": "列表循环",
     "title": "电台点歌",
     "description": "搜索歌名或歌手，创建自己的播放队列。",
     "placeholder": "输入歌名或歌手",
@@ -1220,6 +1232,9 @@
     "volume": "音量"
   },
   "post": {
+    "protected": "这篇文章需要访问密码",
+    "password": "请输入访问密码",
+    "unlock": "解锁阅读",
     "comments": "评论数:",
     "fallbackDesc": "{title} - 阅读全文了解更多详情",
     "publishedAt": "发表于",
@@ -1392,5 +1407,31 @@
     "totalViews": "本站总浏览量 :",
     "totalVisitors": "本站访客量:",
     "totalWords": "本站总字数 :"
+  },
+  "medal": {
+    "mine": "我的勋章",
+    "registered": "注册即得",
+    "minutes": "注册满 {n} 分钟",
+    "hours": "注册满 {n} 小时",
+    "days": "注册满 {n} 天"
+  },
+  "lottery": {
+    "details": "查看抽奖活动",
+    "entries": "{count} 人参与",
+    "drawAt": "{time} 开奖",
+    "drawnAt": "{time} 已开奖",
+    "manual": "由博主手动开奖",
+    "won": "恭喜你中奖了！",
+    "missed": "本次未中奖，感谢参与。",
+    "winners": "中奖名单",
+    "noWinners": "活动已结束，暂无中奖者。",
+    "drawing": "报名已截止，等待开奖",
+    "joined": "已报名，等待开奖",
+    "join": "参与抽奖",
+    "login": "登录后参与",
+    "rule": "每个账号限一次，中奖后通过站内信通知。",
+    "closed": "抽奖已截止",
+    "refresh": "刷新结果",
+    "unavailable": "暂时无法查看此抽奖"
   }
 }

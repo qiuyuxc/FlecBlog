@@ -11,9 +11,12 @@ const album = require('NeteaseCloudMusicApi/module/album');
 const artists = require('NeteaseCloudMusicApi/module/artists');
 const { GatewayError, isID, isKey, isKeyword, route } = require('./routes');
 
-function trackInfo({ id, name, ar, al, dt, artists, album, duration }) {
-  const record = al || album;
-  return { id, name, ar: (ar || artists)?.map(artist => ({ name: artist.name })), al: { picUrl: record?.picUrl, name: record?.name }, dt: dt ?? duration };
+function trackInfo({ id, name, ar, al, dt, artists, album, duration }, fallbackAlbum) {
+  return {
+    id, name, ar: (ar || artists)?.map(artist => ({ name: artist.name })),
+    al: { picUrl: al?.picUrl || album?.picUrl || fallbackAlbum?.picUrl, name: al?.name || album?.name || fallbackAlbum?.name },
+    dt: dt ?? duration,
+  };
 }
 
 function loadRequest() {
@@ -55,7 +58,7 @@ function neteaseRoutes(request = loadRequest()) {
     return route(operation === songDetail ? { ids: isID } : { id: isID }, async params => {
       const { body } = await operation(params, (uri, data) => post(uri, data));
       if (!Array.isArray(body[field])) throw new GatewayError(502);
-      return { code: 200, [field]: body[field].map(trackInfo) };
+      return { code: 200, [field]: body[field].map(track => trackInfo(track, body.album)) };
     });
   }
 
@@ -100,7 +103,7 @@ function neteaseRoutes(request = loadRequest()) {
       offset: value => value === '0' || (isID(value) && Number(value) < 10000),
     }, async params => {
       const { body } = await playlistTracks(params, (uri, data) => post(uri, data));
-      return { code: 200, songs: body.songs.map(trackInfo) };
+      return { code: 200, songs: body.songs.map(track => trackInfo(track)) };
     }),
 
     '/netease/song/detail': publicTracks(songDetail, 'songs'),
@@ -112,7 +115,7 @@ function neteaseRoutes(request = loadRequest()) {
     }, async params => {
       const { body } = await cloudSearch(params, (uri, data) => post(uri, data));
       if (!body.result) throw new GatewayError(502);
-      const songs = (body.result.songs ?? []).slice(0, 20).map(trackInfo);
+      const songs = (body.result.songs ?? []).slice(0, 20).map(track => trackInfo(track));
       return { code: 200, result: { songs } };
     }),
 

@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { Article } from '~~/types/article';
+
 definePageMeta({
   typeHeader: 'post',
 });
@@ -9,7 +11,15 @@ const { $tracker } = useNuxtApp();
 const { setCurrentArticle, clearCurrentArticle } = useCurrentArticle();
 
 // SSR 获取文章详情（与 PostHeader 共享同一请求）
-const { data: article, error } = useArticle(() => route.params.slug as string);
+const { data: preview, error } = useArticle(() => route.params.slug as string);
+// 解锁的正文只在当前阅读页使用，公开请求缓存和分享描述始终取自预览。
+const unlocked = shallowRef<Article>();
+const article = computed(() => unlocked.value ?? preview.value);
+watch(preview, () => (unlocked.value = undefined));
+
+function showArticle(result: Article) {
+  if (result.id === preview.value?.id && result.slug === route.params.slug) unlocked.value = result;
+}
 
 // 同步到全局当前文章（供 TocCard / MobileToc / Menu 读取）
 watch(article, a => setCurrentArticle(a ?? null), { immediate: true });
@@ -33,14 +43,15 @@ useHead({
 
 useSeoMeta({
   title: () => article.value?.title,
+  robots: () => (preview.value?.is_protected ? 'noindex, noarchive' : undefined),
   description: () =>
-    article.value?.summary || $t('post.fallbackDesc', { title: article.value?.title ?? '' }),
+    preview.value?.summary || $t('post.fallbackDesc', { title: article.value?.title ?? '' }),
   ogTitle: () => article.value?.title,
-  ogDescription: () => article.value?.summary,
+  ogDescription: () => preview.value?.summary,
   ogImage: () => article.value?.cover,
   ogType: 'article',
   twitterTitle: () => article.value?.title,
-  twitterDescription: () => article.value?.summary,
+  twitterDescription: () => preview.value?.summary,
   twitterImage: () => article.value?.cover,
 });
 
@@ -48,7 +59,7 @@ useSeoMeta({
 useSchemaOrg([
   defineArticle({
     headline: () => article.value?.title,
-    description: () => article.value?.summary,
+    description: () => preview.value?.summary,
     image: () => article.value?.cover,
     datePublished: () => article.value?.publish_time,
     dateModified: () => article.value?.update_time,
@@ -59,7 +70,7 @@ useSchemaOrg([
 watch(
   article,
   a => {
-    if (!a || !import.meta.client) return;
+    if (!a || a.is_locked || !import.meta.client) return;
     $tracker?.setArticleId(a.id);
     $tracker?.trackPageView(undefined, a.id);
     nextTick(() => {
@@ -86,21 +97,29 @@ onUnmounted(() => {
 
 <template>
   <div v-if="article" id="post">
-    <FeaturesArticleAISummary v-if="article.ai_summary" :summary="article.ai_summary" />
+    <FeaturesArticlePassword
+      v-if="article.is_locked"
+      :key="article.id"
+      :slug="article.slug!"
+      @unlock="showArticle"
+    />
+    <template v-else>
+      <FeaturesArticleAISummary v-if="article.ai_summary" :summary="article.ai_summary" />
 
-    <FeaturesArticleOutdatedNotice v-if="article.is_outdated" />
+      <FeaturesArticleOutdatedNotice v-if="article.is_outdated" />
 
-    <FeaturesArticleContent :content="article.content!" />
+      <FeaturesArticleContent :content="article.content!" />
 
-    <FeaturesArticleCopyright :article="article" />
+      <FeaturesArticleCopyright :article="article" />
 
-    <FeaturesArticleTags :article="article" />
+      <FeaturesArticleTags :article="article" />
 
-    <UiAdSlot position="article" />
+      <UiAdSlot position="article" />
 
-    <FeaturesArticleNavigation :prev="article.prev" :next="article.next" />
+      <FeaturesArticleNavigation :prev="article.prev" :next="article.next" />
 
-    <LazyFeaturesCommentComments target-type="article" :target-key="article.id!" />
+      <LazyFeaturesCommentComments target-type="article" :target-key="article.id!" />
+    </template>
   </div>
 </template>
 
@@ -110,19 +129,6 @@ onUnmounted(() => {
 #post {
   @extend .cardHover;
   align-self: flex-start;
-  padding: 40px;
-}
-
-// 响应式设计
-@media screen and (max-width: 1024px) {
-  #post {
-    padding: 30px;
-  }
-}
-
-@media screen and (max-width: 768px) {
-  #post {
-    padding: 18px;
-  }
+  padding: var(--post-padding);
 }
 </style>

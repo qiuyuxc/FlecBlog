@@ -1,8 +1,11 @@
 <script lang="ts" setup>
 import type { DonationMethod } from '~~/types/theme';
+import { getSettingGroup } from '~/composables/api/sysconfig';
 
-defineProps<{ article: { tags: Array<{ id: number; name: string; url: string }> } }>();
+defineProps<{ article: { id: number; tags: Array<{ id: number; name: string; url: string }> } }>();
 const { themeConfig } = useTheme();
+const { data: epay } = useAsyncData('epay', () => getSettingGroup('epay'));
+const epayEnabled = computed(() => epay.value?.enabled === 'true');
 const showModal = ref(false);
 const methods = computed(() => {
   const items = parseJSON<DonationMethod[]>(themeConfig.value.donation_methods, []);
@@ -18,7 +21,9 @@ const methods = computed(() => {
 const demoEnabled = computed(
   () => parseJSON<boolean>(themeConfig.value.donation_demo_enabled, false) === true
 );
-const hasDonation = computed(() => methods.value.length > 0 || demoEnabled.value);
+const hasDonation = computed(
+  () => methods.value.length > 0 || demoEnabled.value || epayEnabled.value
+);
 </script>
 
 <template>
@@ -35,6 +40,8 @@ const hasDonation = computed(() => methods.value.length > 0 || demoEnabled.value
       v-model="showModal"
       :methods="methods"
       :demo-enabled="demoEnabled"
+      :epay-enabled="epayEnabled"
+      :article-id="article.id"
     />
   </div>
 </template>

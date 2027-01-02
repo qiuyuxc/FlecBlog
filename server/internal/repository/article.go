@@ -23,7 +23,7 @@ func NewArticleRepository(db *gorm.DB) *ArticleRepository {
 // ============ 查询方法 ============
 
 // 站点地图和搜索引擎推送共用可见范围。
-const indexableArticle = "is_publish AND slug <> '' AND (publish_time IS NULL OR publish_time <= NOW())"
+const indexableArticle = "is_publish AND access_password_hash = '' AND slug <> '' AND (publish_time IS NULL OR publish_time <= NOW())"
 
 func (r *ArticleRepository) sitemapArticles(ctx context.Context) *gorm.DB {
 	return r.db.WithContext(ctx).Model(&model.Article{}).Where(indexableArticle)
@@ -97,7 +97,7 @@ func (r *ArticleRepository) ListForWeb(page, pageSize int, year, month, category
 		query = query.Offset(offset).Limit(pageSize)
 	}
 
-	if err := query.Order("is_top DESC, publish_time DESC, created_at DESC").
+	if err := query.Omit("Content", "AISummary").Order("is_top DESC, publish_time DESC, created_at DESC").
 		Preload("Category").
 		Preload("Tags").
 		Find(&articles).Error; err != nil {
@@ -124,7 +124,7 @@ func (r *ArticleRepository) Search(keyword string, offset, limit int) ([]model.A
 	var articles []model.Article
 	var total int64
 
-	searchCondition := "is_publish = ? AND (title ILIKE ? OR content ILIKE ?)"
+	searchCondition := "is_publish = ? AND (title ILIKE ? OR (access_password_hash = '' AND content ILIKE ?))"
 	searchKeyword := "%" + keyword + "%"
 
 	if err := r.db.Model(&model.Article{}).
@@ -328,14 +328,18 @@ func (r *ArticleRepository) Create(article *model.Article, tagIDs []uint) error 
 }
 
 // Update 更新文章
-func (r *ArticleRepository) Update(article *model.Article, tagIDs []uint) error {
+func (r *ArticleRepository) Update(article *model.Article, tagIDs []uint, previousPasswordHash string) error {
 	return r.db.Transaction(func(tx *gorm.DB) error {
+		// 并发修改密码时，旧的文章快照不能覆盖新密码。
 		result := tx.Model(&model.Article{}).
-			Where("id = ?", article.ID).
+			Where("id = ? AND access_password_hash = ?", article.ID, previousPasswordHash).
 			Select("*").Omit("Category", "Tags", "id", "created_at").
 			Updates(article)
 		if result.Error != nil {
 			return result.Error
+		}
+		if result.RowsAffected == 0 {
+			return gorm.ErrRecordNotFound
 		}
 
 		if tagIDs != nil {

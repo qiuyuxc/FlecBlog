@@ -21,6 +21,8 @@ type SitemapCollection struct {
 // ArticleDetailResponse 文章详情响应（前台专用）
 type ArticleDetailResponse struct {
 	ID           uint            `json:"id"`
+	IsProtected  bool            `json:"is_protected"` // 已设置访问密码
+	IsLocked     bool            `json:"is_locked"`    // 本次响应隐藏正文及摘要
 	Title        string          `json:"title"`
 	Slug         string          `json:"slug"`
 	Content      string          `json:"content"`
@@ -58,6 +60,10 @@ type ArticleDetailResponse struct {
 
 // ============ 前台文章请求 ============
 
+type UnlockArticleRequest struct {
+	Password string `json:"password" binding:"required"`
+}
+
 // ListArticlesForWebRequest 前台文章列表请求
 type ListArticlesForWebRequest struct {
 	Page     int    `form:"page,default=1" binding:"min=0"`
@@ -80,6 +86,7 @@ type SearchArticlesRequest struct {
 // ArticleWebResponse 前台文章列表响应
 type ArticleWebResponse struct {
 	ID           uint            `json:"id"`
+	IsProtected  bool            `json:"is_protected"`
 	Title        string          `json:"title"`
 	Summary      string          `json:"summary"`
 	Excerpt      string          `json:"excerpt,omitempty"`
@@ -124,38 +131,41 @@ type ListArticlesRequest struct {
 
 // CreateArticleRequest 创建文章请求
 type CreateArticleRequest struct {
-	Title       string          `json:"title" binding:"required"`
-	Slug        string          `json:"slug"` // 自定义文章Slug
-	Content     string          `json:"content" binding:"required"`
-	Summary     string          `json:"summary"`
-	Cover       string          `json:"cover"`
-	Location    string          `json:"location"`    // 发布地点
-	IsPublish   *bool           `json:"is_publish"`  // 是否发布
-	IsTop       *bool           `json:"is_top"`      // 是否置顶
-	IsEssence   *bool           `json:"is_essence"`  // 是否精选
-	IsOutdated  *bool           `json:"is_outdated"` // 是否过时
-	CategoryID  *uint           `json:"category_id"`
-	TagIDs      []uint          `json:"tag_ids"`
-	PublishTime *utils.JSONTime `json:"publish_time"` // 选填，首次发布时默认使用当前时间
+	Title          string          `json:"title" binding:"required"`
+	AccessPassword string          `json:"access_password"` // 选填，最多 72 字节
+	Slug           string          `json:"slug"`            // 自定义文章Slug
+	Content        string          `json:"content" binding:"required"`
+	Summary        string          `json:"summary"`
+	AISummary      string          `json:"ai_summary"`
+	Cover          string          `json:"cover"`
+	Location       string          `json:"location"`    // 发布地点
+	IsPublish      *bool           `json:"is_publish"`  // 是否发布
+	IsTop          *bool           `json:"is_top"`      // 是否置顶
+	IsEssence      *bool           `json:"is_essence"`  // 是否精选
+	IsOutdated     *bool           `json:"is_outdated"` // 是否过时
+	CategoryID     *uint           `json:"category_id"`
+	TagIDs         []uint          `json:"tag_ids"`
+	PublishTime    *utils.JSONTime `json:"publish_time"` // 选填，首次发布时默认使用当前时间
 }
 
 // UpdateArticleRequest 更新文章请求
 type UpdateArticleRequest struct {
-	Title       string          `json:"title"`
-	Slug        string          `json:"slug"` // 自定义文章Slug
-	Content     string          `json:"content"`
-	Summary     string          `json:"summary"`
-	AISummary   string          `json:"ai_summary"` // AI 总结
-	Cover       string          `json:"cover"`
-	Location    string          `json:"location"`    // 发布地点
-	IsPublish   *bool           `json:"is_publish"`  // 是否发布
-	IsTop       *bool           `json:"is_top"`      // 是否置顶
-	IsEssence   *bool           `json:"is_essence"`  // 是否精选
-	IsOutdated  *bool           `json:"is_outdated"` // 是否过时
-	CategoryID  *uint           `json:"category_id"`
-	TagIDs      []uint          `json:"tag_ids"`
-	PublishTime *utils.JSONTime `json:"publish_time"`
-	UpdateTime  *utils.JSONTime `json:"update_time"`
+	Title          string          `json:"title"`
+	AccessPassword *string         `json:"access_password"` // 省略时保留原密码，传空字符串移除密码
+	Slug           string          `json:"slug"`            // 自定义文章Slug
+	Content        string          `json:"content"`
+	Summary        string          `json:"summary"`
+	AISummary      string          `json:"ai_summary"` // AI 总结
+	Cover          string          `json:"cover"`
+	Location       string          `json:"location"`    // 发布地点
+	IsPublish      *bool           `json:"is_publish"`  // 是否发布
+	IsTop          *bool           `json:"is_top"`      // 是否置顶
+	IsEssence      *bool           `json:"is_essence"`  // 是否精选
+	IsOutdated     *bool           `json:"is_outdated"` // 是否过时
+	CategoryID     *uint           `json:"category_id"`
+	TagIDs         []uint          `json:"tag_ids"`
+	PublishTime    *utils.JSONTime `json:"publish_time"`
+	UpdateTime     *utils.JSONTime `json:"update_time"`
 }
 
 // ============ 后台文章管理响应 ============
@@ -163,6 +173,7 @@ type UpdateArticleRequest struct {
 // ArticleListResponse 后台文章列表响应
 type ArticleListResponse struct {
 	ID           uint            `json:"id"`
+	IsProtected  bool            `json:"is_protected"`
 	Title        string          `json:"title"`
 	Slug         string          `json:"slug"`
 	Cover        string          `json:"cover"`
@@ -188,6 +199,7 @@ type ArticleListResponse struct {
 // ArticleAdminDetailResponse 后台文章详情响应
 type ArticleAdminDetailResponse struct {
 	ID          uint            `json:"id"`
+	IsProtected bool            `json:"is_protected"`
 	Title       string          `json:"title"`
 	Slug        string          `json:"slug"`
 	Content     string          `json:"content"`

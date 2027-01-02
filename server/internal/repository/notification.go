@@ -21,9 +21,10 @@ func NewNotificationRepository(db *gorm.DB) *NotificationRepository {
 
 // ============ 查询方法 ============
 
-func (r *NotificationRepository) notificationIDs(ctx context.Context, types []model.NotificationType) *gorm.DB {
+func (r *NotificationRepository) notificationIDs(ctx context.Context, userID uint, types []model.NotificationType) *gorm.DB {
 	db := r.db.WithContext(ctx)
 	return db.Model(&model.Notification{}).Select("id").Where("type IN ?", types).
+		Where("type <> ? OR EXISTS (SELECT 1 FROM users WHERE id = ? AND role = ? AND is_enabled AND deleted_at IS NULL)", model.TypeDonationPaid, userID, model.RoleSuperAdmin).
 		Where("type <> ? OR target_id IN (?)", model.TypeCommentReply, visibleComments(db).Select("id"))
 }
 
@@ -32,7 +33,7 @@ func (r *NotificationRepository) List(ctx context.Context, userID uint, notifTyp
 	var userNotifications []model.UserNotification
 	var total int64
 
-	subQuery := r.notificationIDs(ctx, notifTypes)
+	subQuery := r.notificationIDs(ctx, userID, notifTypes)
 
 	// 主查询：根据用户ID和通知类型过滤
 	query := r.db.WithContext(ctx).
@@ -46,7 +47,7 @@ func (r *NotificationRepository) List(ctx context.Context, userID uint, notifTyp
 	// 获取列表（关联查询通知和发送者信息）
 	err := query.
 		Preload("Notification.Sender").
-		Order("created_at DESC").
+		Order("created_at DESC, id DESC").
 		Offset(offset).
 		Limit(limit).
 		Find(&userNotifications).Error
@@ -58,7 +59,7 @@ func (r *NotificationRepository) List(ctx context.Context, userID uint, notifTyp
 func (r *NotificationRepository) GetUnreadCount(ctx context.Context, userID uint, notifTypes []model.NotificationType) (int64, error) {
 	var count int64
 
-	subQuery := r.notificationIDs(ctx, notifTypes)
+	subQuery := r.notificationIDs(ctx, userID, notifTypes)
 
 	err := r.db.WithContext(ctx).
 		Model(&model.UserNotification{}).
@@ -105,10 +106,10 @@ func (r *NotificationRepository) MarkAsRead(ctx context.Context, id, userID uint
 }
 
 // MarkAllAsRead 标记所有通知为已读
-func (r *NotificationRepository) MarkAllAsRead(ctx context.Context, userID uint) error {
+func (r *NotificationRepository) MarkAllAsRead(ctx context.Context, userID uint, types []model.NotificationType) error {
 	return r.db.WithContext(ctx).
 		Model(&model.UserNotification{}).
-		Where("user_id = ? AND is_read = ?", userID, false).
+		Where("user_id = ? AND NOT is_read AND notification_id IN (?)", userID, r.notificationIDs(ctx, userID, types)).
 		Updates(map[string]interface{}{
 			"is_read": true,
 			"read_at": gorm.Expr("CURRENT_TIMESTAMP"),

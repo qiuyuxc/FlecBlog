@@ -10,6 +10,8 @@ const (
 	TypeCommentNew   NotificationType = "comment_new"   // 评论通知
 	TypeFeedbackNew  NotificationType = "feedback_new"  // 问题反馈
 	TypeFriendApply  NotificationType = "friend_apply"  // 友链申请
+	TypeDonationPaid NotificationType = "donation_paid" // 赞赏到账
+	TypeLotteryWon   NotificationType = "lottery_won"   // 抽奖中奖
 	TypeSystemAlert  NotificationType = "system_alert"  // 系统通知
 
 	AlertTypeVersionUpdate = "version_update" // 版本更新提醒

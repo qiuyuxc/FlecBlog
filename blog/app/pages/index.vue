@@ -94,7 +94,8 @@ useSeoMeta({
             </span>
           </div>
           <div class="post-desc">
-            {{ article.summary }}
+            <i v-if="article.is_protected" class="ri-lock-line" />
+            {{ article.is_protected ? $t('post.protected') : article.summary }}
           </div>
         </div>
       </div>
@@ -127,7 +128,8 @@ useSeoMeta({
             </span>
           </div>
           <div class="single-column-desc">
-            {{ article.summary }}
+            <i v-if="article.is_protected" class="ri-lock-line" />
+            {{ article.is_protected ? $t('post.protected') : article.summary }}
           </div>
         </div>
         <div v-if="article.cover" class="single-column-cover">

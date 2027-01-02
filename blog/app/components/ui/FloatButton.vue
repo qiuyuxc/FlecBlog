@@ -380,11 +380,14 @@ html[data-reading-mode='true'] {
   }
 
   .main-layout {
+    --post-padding: 0px;
+
     max-width: 800px !important;
     padding: 0 40px !important;
   }
 
-  .main-content {
+  .main-content,
+  .footer-ads {
     width: 100% !important;
   }
 

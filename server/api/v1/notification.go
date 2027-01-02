@@ -102,10 +102,15 @@ func (h *NotificationController) MarkAsRead(c *gin.Context) {
 //	@Failure		500	{object}	response.Response
 //	@Router			/api/v1/notifications/read-all [put]
 func (h *NotificationController) MarkAllAsRead(c *gin.Context) {
-	// 从上下文获取用户 ID
-	userID := c.GetUint("user_id")
+	h.markInboxRead(c, false)
+}
 
-	if err := h.service.MarkAllAsRead(c.Request.Context(), userID); err != nil {
+func (h *NotificationController) MarkAdminRead(c *gin.Context) {
+	h.markInboxRead(c, true)
+}
+
+func (h *NotificationController) markInboxRead(c *gin.Context, admin bool) {
+	if err := h.service.MarkAllAsRead(c.Request.Context(), c.GetUint("user_id"), admin); err != nil {
 		response.Error(c, err)
 		return
 	}

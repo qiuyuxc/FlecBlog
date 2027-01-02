@@ -98,6 +98,16 @@
     "updatedAt": "Updated"
   },
   "donation": {
+    "epay": "Epay",
+    "epayAmount": "Choose an amount in CNY",
+    "epayHint": "Complete your payment at Epay checkout.",
+    "epayConfirm": "Continue to pay CNY {amount}",
+    "epayFailed": "Could not create an order. Please try again later.",
+    "epayPaid": "Your CNY {amount} donation has been received.",
+    "epayPending": "Waiting for payment confirmation. Please avoid paying twice.",
+    "epayUnknown": "Payment status is unavailable. Check your payment history on Epay.",
+    "epayRefresh": "Check again",
+    "backToArticle": "Back to the post",
     "link": "Open donation link",
     "scan": "Scan to donate",
     "qrError": "Could not load the QR code.",
@@ -1186,6 +1196,8 @@
     "loginFailed": "Sign-in failed"
   },
   "radio": {
+    "repeatOff": "Repeat off",
+    "repeatAll": "Repeat all",
     "title": "Song requests",
     "description": "Search by song or artist and build your own queue.",
     "placeholder": "Search by song or artist",
@@ -1220,6 +1232,9 @@
     "volume": "Volume"
   },
   "post": {
+    "protected": "This post is password protected.",
+    "password": "Enter the post password",
+    "unlock": "Unlock post",
     "comments": "Comments:",
     "fallbackDesc": "{title} - Read the full story",
     "publishedAt": "Published at",
@@ -1392,5 +1407,31 @@
     "totalViews": "Total views:",
     "totalVisitors": "Total visitors:",
     "totalWords": "Total words :"
+  },
+  "medal": {
+    "mine": "My medals",
+    "registered": "On registration",
+    "minutes": "Member for {n} minutes",
+    "hours": "Member for {n} hours",
+    "days": "Member for {n} days"
+  },
+  "lottery": {
+    "details": "View giveaway",
+    "entries": "{count} entered",
+    "drawAt": "Draw on {time}",
+    "drawnAt": "Drawn on {time}",
+    "manual": "The host will draw the winners",
+    "won": "You won!",
+    "missed": "Thanks for entering. You weren’t selected this time.",
+    "winners": "Winners",
+    "noWinners": "This giveaway ended without a winner.",
+    "drawing": "Entries closed. Waiting for the draw.",
+    "joined": "You’re entered. Waiting for the draw.",
+    "join": "Enter giveaway",
+    "login": "Sign in to enter",
+    "rule": "One entry per account. Winners receive an inbox message.",
+    "closed": "Entries are closed.",
+    "refresh": "Refresh results",
+    "unavailable": "Giveaway unavailable"
   }
 }

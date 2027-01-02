@@ -3,7 +3,11 @@ const router = useRouter();
 const route = useRoute();
 
 // 与文章详情页共享同一请求
-const { data: article } = useArticle(() => route.params.slug as string);
+const { data: preview } = useArticle(() => route.params.slug as string);
+const { currentArticle } = useCurrentArticle();
+const article = computed(() =>
+  currentArticle.value?.id === preview.value?.id ? currentArticle.value : preview.value
+);
 
 // 计算文章字数（去除 Markdown 标记后的准确字数）
 const wordCount = computed(() => {
@@ -61,7 +65,7 @@ const goToCategory = () => {
           <i class="ri-folder-line" />
           <span>{{ article.category.name }}</span>
         </span>
-        <ClientOnly>
+        <ClientOnly v-if="!article.is_locked">
           <span class="post-meta-item">
             <i class="ri-file-word-line" />
             <span>{{ $t('post.wordCount') }} {{ wordCount }}</span>
@@ -75,7 +79,11 @@ const goToCategory = () => {
           <i class="ri-eye-line" />
           <span>{{ $t('post.views') }} {{ article.view_count }}</span>
         </span>
-        <span class="post-meta-item clickable" @click="scrollToElement('.comment-input')">
+        <span
+          v-if="!article.is_locked"
+          class="post-meta-item clickable"
+          @click="scrollToElement('.comment-input')"
+        >
           <i class="ri-message-3-line" />
           <span>{{ $t('post.comments') }} {{ commentCount }}</span>
         </span>
@@ -102,7 +110,7 @@ const goToCategory = () => {
           </span>
         </div>
         <div class="post-meta">
-          <ClientOnly>
+          <ClientOnly v-if="!article.is_locked">
             <span class="post-meta-item">
               <i class="ri-file-word-line" />
               <span>{{ $t('post.wordCount') }} {{ wordCount }}</span>
@@ -116,7 +124,11 @@ const goToCategory = () => {
             <i class="ri-eye-line" />
             <span>{{ $t('post.views') }} {{ article.view_count }}</span>
           </span>
-          <span class="post-meta-item clickable" @click="scrollToElement('.comment-input')">
+          <span
+            v-if="!article.is_locked"
+            class="post-meta-item clickable"
+            @click="scrollToElement('.comment-input')"
+          >
             <i class="ri-message-3-line" />
             <span>{{ $t('post.comments') }} {{ commentCount }}</span>
           </span>
