@@ -1,17 +1,21 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onDeactivated, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
   checkMusicQR,
   createMusicQR,
   getMusicStatus,
   revokeMusic,
+  type MusicProvider,
   type MusicQR,
   type MusicStatus,
 } from '@/api/music';
 import { t } from '@/utils/i18n';
 
-const props = defineProps<{ showLogin: boolean }>();
+const props = defineProps<{ provider: MusicProvider; showLogin: boolean }>();
+const app = t(`music.${props.provider}`);
+const title = t('music.title', { app });
+const loginLabel = t('music.login', { app });
 const status = ref<MusicStatus>();
 const busy = ref(false);
 const visible = ref(false);
@@ -26,17 +30,19 @@ const description = computed(() => {
   if (!account) return '';
   if (account.unavailable) return t('music.unavailable');
   if (!props.showLogin) return account.nickname;
-  if (!account.enabled) return t('music.configure');
+  if (!account.enabled)
+    return t(props.provider === 'kugou' ? 'music.configureKugou' : 'music.configure');
   if (!account.connected) return t('music.preview');
   return t(account.vip ? 'music.vip' : 'music.standard', {
-    name: account.nickname || t('music.title'),
+    name: account.nickname || title,
+    app,
   });
 });
 
 async function refresh() {
   error.value = '';
   try {
-    status.value = await getMusicStatus();
+    status.value = await getMusicStatus(props.provider);
   } catch (e) {
     error.value = (e as Error).message;
   }
@@ -47,7 +53,7 @@ function cancel() {
   visible.value = false;
   const pending = qr.value;
   qr.value = undefined;
-  if (pending) void revokeMusic(pending.id).catch(() => {});
+  if (pending) void revokeMusic(props.provider, pending.id).catch(() => {});
 }
 
 async function poll(id: string) {
@@ -57,7 +63,7 @@ async function poll(id: string) {
     return;
   }
   try {
-    const result = await checkMusicQR(id);
+    const result = await checkMusicQR(props.provider, id);
     if (qr.value?.id !== id) return;
     if (result.state === 'connected') {
       qr.value = undefined;
@@ -81,9 +87,9 @@ async function begin() {
   visible.value = true;
   state.value = 'waiting';
   try {
-    const result = await createMusicQR();
+    const result = await createMusicQR(props.provider);
     if (!visible.value) {
-      await revokeMusic(result.id);
+      await revokeMusic(props.provider, result.id);
       return;
     }
     qr.value = result;
@@ -98,16 +104,21 @@ async function begin() {
 }
 
 async function revoke() {
-  const confirmed = await ElMessageBox.confirm(t('music.revokeConfirm'), t('music.revoke'), {
-    type: 'warning',
-    confirmButtonText: t('music.revoke'),
-    cancelButtonText: t('common.cancel'),
-  }).catch(() => false);
+  const confirmed = await ElMessageBox.confirm(
+    t('music.revokeConfirm', { app }),
+    t('music.revoke'),
+    {
+      type: 'warning',
+      confirmButtonText: t('music.revoke'),
+      cancelButtonText: t('common.cancel'),
+    }
+  ).catch(() => false);
   if (!confirmed) return;
   busy.value = true;
   try {
-    const result = await revokeMusic();
-    if (result.logged_out) ElMessage.success(t('music.revoked'));
+    const result = await revokeMusic(props.provider);
+    if (props.provider === 'kugou') ElMessage.success(t('music.kugouRevoked'));
+    else if (result.logged_out) ElMessage.success(t('music.revoked', { app }));
     else ElMessage.warning(t('music.revokedLocal'));
     await refresh();
   } catch (e) {
@@ -118,14 +129,20 @@ async function revoke() {
 }
 
 onMounted(refresh);
+watch(
+  () => props.showLogin,
+  active => {
+    if (!active) cancel();
+  }
+);
 onBeforeUnmount(cancel);
 onDeactivated(cancel);
 </script>
 
 <template>
-  <div v-if="showLogin || status?.connected" class="netease-account">
+  <div v-if="showLogin || status?.connected" class="music-account">
     <div>
-      <strong>{{ t('music.title') }}</strong>
+      <strong>{{ title }}</strong>
       <div>{{ description }}</div>
       <div v-if="error && !visible" role="alert">{{ error }}</div>
     </div>
@@ -133,14 +150,14 @@ onDeactivated(cancel);
       {{ t('music.revoke') }}
     </el-button>
     <el-button v-else-if="status?.enabled" type="primary" plain :loading="busy" @click="begin">
-      {{ t('music.login') }}
+      {{ loginLabel }}
     </el-button>
     <el-button v-else-if="error" @click="refresh">{{ t('music.retry') }}</el-button>
   </div>
   <el-dialog
     v-model="visible"
     append-to-body
-    :title="t('music.login')"
+    :title="loginLabel"
     width="min(380px, 92vw)"
     @close="cancel"
   >
@@ -151,15 +168,15 @@ onDeactivated(cancel);
         <el-button @click="begin">{{ t('music.retry') }}</el-button>
       </template>
       <template v-else-if="qr">
-        <img :src="qr.qr_code" :alt="t('music.login')" />
-        <p aria-live="polite">{{ t(`music.${state}`) }}</p>
+        <img :src="qr.qr_code" :alt="loginLabel" />
+        <p aria-live="polite">{{ t(`music.${state}`, { app }) }}</p>
       </template>
     </div>
   </el-dialog>
 </template>
 
 <style scoped lang="scss">
-.netease-account {
+.music-account {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

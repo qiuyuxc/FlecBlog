@@ -2,68 +2,42 @@
 package netease
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
-	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
+
+	"flec_blog/pkg/musicapi"
 )
 
 const songURLPath = "/song/url"
 
 var (
-	ErrUnavailable = errors.New("网易云音乐服务暂不可用")
-	ErrExpired     = errors.New("网易云音乐授权已失效")
-	ErrLimited     = errors.New("网易云音乐服务请求受限")
-	ErrNoAudio     = errors.New("该曲目暂无可播放的音源")
+	ErrUnavailable = musicapi.ErrUnavailable
+	ErrExpired     = musicapi.ErrExpired
+	ErrLimited     = musicapi.ErrLimited
+	ErrNoAudio     = musicapi.ErrNoAudio
 )
 
+type Profile = musicapi.Profile
+type Song = musicapi.Song
+type Audio = musicapi.Audio
+
 type Client struct {
-	endpoint string
-	http     *http.Client
+	gateway  *musicapi.Gateway
 	resumeAt atomic.Int64
 }
 
-// New 不接受前端传来的网关地址。明文 HTTP 仅允许回环地址及容器内网。
 func New(endpoint string) *Client {
-	u, err := url.Parse(endpoint)
-	if err != nil || u.Hostname() == "" || u.User != nil || strings.ContainsAny(endpoint, "?#\\ ") ||
-		(u.Scheme != "https" && u.Scheme != "http") {
+	gateway := musicapi.NewGateway(endpoint)
+	if gateway == nil {
 		return nil
 	}
-	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.Proxy = nil
-	if u.Scheme == "http" {
-		dialer := &net.Dialer{Timeout: 5 * time.Second}
-		transport.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
-			host, port, err := net.SplitHostPort(address)
-			if err != nil {
-				return nil, ErrUnavailable
-			}
-			ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
-			if err != nil {
-				return nil, ErrUnavailable
-			}
-			for _, ip := range ips {
-				if ip.IP.IsLoopback() || ip.IP.IsPrivate() {
-					return dialer.DialContext(ctx, network, net.JoinHostPort(ip.IP.String(), port))
-				}
-			}
-			return nil, ErrUnavailable
-		}
-	}
-	return &Client{endpoint: strings.TrimRight(endpoint, "/"), http: &http.Client{
-		Transport:     transport,
-		Timeout:       10 * time.Second,
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}}
+	return &Client{gateway: gateway}
 }
 
 // 登录状态和音源按当次授权读取。凭据仅随 POST 正文发送给指定服务。
@@ -74,29 +48,11 @@ func (c *Client) post(ctx context.Context, path string, body map[string]string, 
 	if path != "/logout" && time.Now().Unix() < c.resumeAt.Load() {
 		return ErrLimited
 	}
-	endpoint := c.endpoint + path
-	if strings.HasPrefix(path, "/login/") || path == songURLPath || path == "/logout" {
-		endpoint += "?timestamp=" + strconv.FormatInt(time.Now().UnixMilli(), 10)
-	}
-	data, err := json.Marshal(body)
+	res, err := c.gateway.Post(ctx, path, body)
 	if err != nil {
-		return ErrUnavailable
+		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(data))
-	if err != nil {
-		return ErrUnavailable
-	}
-	req.Header.Set("Content-Type", "application/json")
-	res, err := c.http.Do(req)
-	if err != nil {
-		return ErrUnavailable
-	}
-	defer res.Body.Close()
-	const maxSize = 4 << 20
-	raw, err := io.ReadAll(io.LimitReader(res.Body, maxSize+1))
-	if err != nil || len(raw) > maxSize {
-		return ErrUnavailable
-	}
+	raw := res.Body
 	var result struct{ Code int }
 	_ = json.Unmarshal(raw, &result)
 	if path == "/login/status" && (result.Code == 0 || result.Code == 200) {
@@ -109,8 +65,7 @@ func (c *Client) post(ctx context.Context, path string, body map[string]string, 
 	for _, code := range []int{res.StatusCode, result.Code} {
 		switch code {
 		case -460, 405, 429, 509:
-			seconds, _ := strconv.Atoi(res.Header.Get("Retry-After"))
-			c.resumeAt.Store(time.Now().Unix() + int64(min(86400, max(60, seconds))))
+			c.resumeAt.Store(res.RetryAt())
 			return ErrLimited
 		}
 	}
@@ -171,12 +126,6 @@ func (c *Client) CheckQR(ctx context.Context, key string) (state, cookie string,
 	return "", "", ErrUnavailable
 }
 
-type Profile struct {
-	UserID   int64
-	Nickname string
-	VIPType  int
-}
-
 func (c *Client) Profile(ctx context.Context, cookie string) (Profile, error) {
 	var result struct {
 		Data *struct{ Profile Profile }
@@ -195,15 +144,6 @@ func (c *Client) Profile(ctx context.Context, cookie string) (Profile, error) {
 
 func (c *Client) Logout(ctx context.Context, cookie string) error {
 	return c.post(ctx, "/logout", map[string]string{"cookie": cookie}, nil)
-}
-
-type Song struct {
-	ID     int64
-	Name   string
-	Artist string
-	Cover  string
-	URL    string
-	Lyric  string
 }
 
 // 榜单也是公开歌单。曲目、封面和歌词请求均使用访客身份。
@@ -246,11 +186,6 @@ func (c *Client) Lyrics(ctx context.Context, id int64) (string, error) {
 	var result struct{ LRC struct{ Lyric string } }
 	err := c.post(ctx, "/lyric", map[string]string{"id": strconv.FormatInt(id, 10)}, &result)
 	return result.LRC.Lyric, err
-}
-
-type Audio struct {
-	URL     string
-	Preview bool
 }
 
 func (c *Client) Audio(ctx context.Context, id int64, cookie string) (Audio, error) {

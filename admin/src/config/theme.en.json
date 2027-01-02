@@ -139,7 +139,7 @@
     "music_kugou_id": {
       "type": "string",
       "title": "Public KuGou playlist ID",
-      "description": "Enter the numeric ID (specialid) for previews of up to 30 seconds per track via Meting.",
+      "description": "Enter the numeric playlist ID (specialid). The site account’s membership determines playback rights. Without an active membership, visitors can preview up to 30 seconds per track.",
       "placeholder": "Leave blank to use only a share link",
       "default": ""
     },

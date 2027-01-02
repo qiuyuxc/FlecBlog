@@ -33,6 +33,7 @@ services:
       PANEL_API_KEY: ${PANEL_API_KEY:-}
       PANEL_ENABLED: ${PANEL_ENABLED:-}
       NETEASE_API_URL: ${NETEASE_API_URL:-}
+      KUGOU_API_URL: ${KUGOU_API_URL:-}
     ports:
       - "8080:8080"
     volumes:

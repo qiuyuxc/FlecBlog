@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"flec_blog/pkg/netease"
+	"flec_blog/pkg/musicapi"
 	"flec_blog/pkg/utils"
 
 	"github.com/tcolgate/mp3"
@@ -26,15 +26,15 @@ type musicStream struct {
 	until    time.Time
 }
 
-func (s *MusicService) clearMusicCache(revision string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+func (s *MusicAuthorization) clearMusicCache(revision string) {
+	s.music.mu.Lock()
+	defer s.music.mu.Unlock()
 	if s.profileRevision == revision {
-		s.profile, s.profileRevision = netease.Profile{}, ""
+		s.profile, s.profileRevision = musicapi.Profile{}, ""
 	}
-	for key, stream := range s.streams {
+	for key, stream := range s.music.streams {
 		if stream.revision == revision {
-			delete(s.streams, key)
+			delete(s.music.streams, key)
 		}
 	}
 }
@@ -55,7 +55,39 @@ func (s *MusicService) rememberStream(key string, stream musicStream) {
 	s.streams[key] = stream
 }
 
-func (s *MusicService) streamFor(ctx context.Context, key string, song netease.Song, account musicAccount) (musicStream, error) {
+func (s *MusicService) resolveAudio(ctx context.Context, song musicapi.Song, account musicAccount) (musicapi.Audio, error) {
+	var audio musicapi.Audio
+	var err error
+	provider := song.AccountProvider()
+	switch {
+	case provider == "netease":
+		audio, err = s.netease.Audio(ctx, song.ID, account.cookie)
+	case provider == "kugou" && account.revision != "":
+		audio, err = s.kugou.Audio(ctx, song.KugouHash, account.cookie)
+	default:
+		return musicapi.Audio{URL: song.URL, Preview: true}, nil
+	}
+	if err != nil {
+		return musicapi.Audio{}, err
+	}
+	u, err := utils.ValidateURL(audio.URL)
+	if err != nil || u.User != nil || u.Port() != "" {
+		return musicapi.Audio{}, musicapi.ErrNoAudio
+	}
+	host := strings.ToLower(u.Hostname())
+	if provider == "kugou" {
+		if !strings.HasSuffix(host, ".kugou.com") {
+			return musicapi.Audio{}, musicapi.ErrNoAudio
+		}
+	} else if !strings.HasSuffix(host, ".music.126.net") && !strings.HasSuffix(host, ".music.163.com") {
+		return musicapi.Audio{}, musicapi.ErrNoAudio
+	}
+	u.Scheme = "https"
+	audio.URL = u.String()
+	return audio, nil
+}
+
+func (s *MusicService) streamFor(ctx context.Context, key string, song musicapi.Song, account musicAccount) (musicStream, error) {
 	cacheKey := account.revision + ":" + key
 	s.mu.Lock()
 	stream, found := s.streams[cacheKey]
@@ -64,27 +96,16 @@ func (s *MusicService) streamFor(ctx context.Context, key string, song netease.S
 		return stream, nil
 	}
 	value, err, _ := s.requests.Do("audio:"+cacheKey, func() (any, error) {
-		// 全站共享一份账号，只有首次解析不同曲目时才占用额度。
+		// 每个平台单独限流，缓存命中和并发的同曲请求共用一次解析。
 		if account.revision != "" {
-			rate, err := s.playLimit.Get(ctx, "netease")
+			rate, err := s.playLimit.Get(ctx, song.AccountProvider())
 			if err != nil || rate.Reached {
-				return nil, netease.ErrLimited
+				return nil, musicapi.ErrLimited
 			}
 		}
-		audio := netease.Audio{URL: song.URL, Preview: true}
-		if song.ID != 0 {
-			var err error
-			audio, err = s.client.Audio(ctx, song.ID, account.cookie)
-			if err != nil {
-				return nil, err
-			}
-			u, err := utils.ValidateURL(audio.URL)
-			if err != nil || u.User != nil || u.Port() != "" ||
-				!(strings.HasSuffix(u.Hostname(), ".music.126.net") || strings.HasSuffix(u.Hostname(), ".music.163.com")) {
-				return nil, netease.ErrNoAudio
-			}
-			u.Scheme = "https"
-			audio.URL = u.String()
+		audio, err := s.resolveAudio(ctx, song, account)
+		if err != nil {
+			return nil, err
 		}
 		resolved := musicStream{revision: account.revision, until: time.Now().Add(time.Minute)}
 		if audio.Preview || account.revision == "" {
@@ -110,25 +131,25 @@ const maxPreviewBytes = 4 << 20
 func (s *MusicService) preview(ctx context.Context, rawURL string) ([]byte, error) {
 	u, err := utils.ValidateURL(rawURL)
 	if err != nil {
-		return nil, netease.ErrUnavailable
+		return nil, musicapi.ErrUnavailable
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
-		return nil, netease.ErrUnavailable
+		return nil, musicapi.ErrUnavailable
 	}
 	// 始终从音源开头取样，浏览器的 Range 仅作用于截取后的片段。
 	req.Header.Set("Range", "bytes=0-"+strconv.Itoa(maxPreviewBytes-1))
 	res, err := s.media.Do(req)
 	if err != nil {
-		return nil, netease.ErrUnavailable
+		return nil, musicapi.ErrUnavailable
 	}
 	defer res.Body.Close()
 	if res.StatusCode == http.StatusPartialContent {
 		if span := res.Header.Get("Content-Range"); span != "" && !strings.HasPrefix(span, "bytes 0-") {
-			return nil, netease.ErrNoAudio
+			return nil, musicapi.ErrNoAudio
 		}
 	} else if res.StatusCode != http.StatusOK {
-		return nil, netease.ErrNoAudio
+		return nil, musicapi.ErrNoAudio
 	}
 	return mp3Preview(res.Body)
 }
@@ -142,7 +163,7 @@ func mp3Preview(source io.Reader) ([]byte, error) {
 			size = (size << 7) | int(b&0x7f)
 		}
 		if _, err := reader.Discard(10 + size); err != nil {
-			return nil, netease.ErrNoAudio
+			return nil, musicapi.ErrNoAudio
 		}
 	}
 	decoder := mp3.NewDecoder(reader)
@@ -179,7 +200,7 @@ func mp3Preview(source io.Reader) ([]byte, error) {
 		_, _ = clip.ReadFrom(frame.Reader())
 	}
 	if frames == 0 {
-		return nil, netease.ErrNoAudio
+		return nil, musicapi.ErrNoAudio
 	}
 	if xingOffset > 0 {
 		info := clip.Bytes()[xingOffset+4:]
@@ -200,15 +221,16 @@ func (s *MusicService) ServeAudio(w http.ResponseWriter, r *http.Request, key st
 		return err
 	}
 	var account musicAccount
-	if song.ID != 0 {
-		account, err = s.account(ctx)
+	authorization := s.Authorizations[song.AccountProvider()]
+	if authorization != nil {
+		account, err = authorization.account(ctx)
 		if err != nil {
 			return err
 		}
 	}
 	stream, err := s.streamFor(ctx, key, song, account)
-	if errors.Is(err, netease.ErrExpired) && account.revision != "" {
-		if err := s.expireGrant(ctx, account.revision); err != nil {
+	if errors.Is(err, musicapi.ErrExpired) && account.revision != "" {
+		if err := authorization.expireGrant(ctx, account.revision); err != nil {
 			return err
 		}
 		stream, err = s.streamFor(ctx, key, song, musicAccount{})
@@ -225,7 +247,7 @@ func (s *MusicService) ServeAudio(w http.ResponseWriter, r *http.Request, key st
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, stream.url, nil)
 	if err != nil {
-		return netease.ErrNoAudio
+		return musicapi.ErrNoAudio
 	}
 	if span := r.Header.Get("Range"); span != "" {
 		if !audioRange.MatchString(span) {
@@ -236,21 +258,20 @@ func (s *MusicService) ServeAudio(w http.ResponseWriter, r *http.Request, key st
 	}
 	res, err := s.streaming.Do(req)
 	if err != nil {
-		return netease.ErrUnavailable
+		return musicapi.ErrUnavailable
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK && res.StatusCode != http.StatusPartialContent {
-		return netease.ErrNoAudio
+		return musicapi.ErrNoAudio
 	}
 	// 在解析或连接 CDN 期间也可能收到撤销请求。
-	var current bool
-	if err := s.db.WithContext(ctx).Raw(`SELECT EXISTS(SELECT 1 FROM netease_authorizations
-		WHERE connected AND revision = ?)`, stream.revision).Scan(&current).Error; err != nil {
+	var current int64
+	if err := authorization.grants(ctx).Where("connected AND revision = ?", stream.revision).Count(&current).Error; err != nil {
 		return err
 	}
-	if !current {
+	if current == 0 {
 		res.Body.Close()
-		s.clearMusicCache(stream.revision)
+		authorization.clearMusicCache(stream.revision)
 		preview, err := s.streamFor(ctx, key, song, musicAccount{})
 		if err != nil {
 			return err

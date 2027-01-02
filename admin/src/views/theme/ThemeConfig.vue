@@ -176,10 +176,18 @@
                   clearable
                 />
 
-                <NeteaseAccount
+                <template
                   v-if="key === 'music_server' && canEditTheme && activeTab === groupTabName(group)"
-                  :show-login="!['tencent', 'kugou'].includes(configValues.music_server)"
-                />
+                >
+                  <MusicAccount
+                    provider="netease"
+                    :show-login="!['tencent', 'kugou'].includes(configValues.music_server)"
+                  />
+                  <MusicAccount
+                    provider="kugou"
+                    :show-login="configValues.music_server === 'kugou'"
+                  />
+                </template>
               </el-form-item>
             </el-form>
           </el-tab-pane>
@@ -221,7 +229,7 @@ import type { FieldConfig } from '@/components/common/JsonListEditor.vue';
 import ImageUploader from '@/components/common/ImageUploader.vue';
 import ThemeMenu from './components/ThemeMenu.vue';
 import ThemePage from './components/ThemePage.vue';
-import NeteaseAccount from './components/NeteaseAccount.vue';
+import MusicAccount from './components/MusicAccount.vue';
 import { getThemeConfig, updateThemeConfig } from '@/api/theme';
 import { uploadFile } from '@/api/file';
 import type { ThemeConfigResponse, SchemaField, SchemaGroup } from '@/types/theme';

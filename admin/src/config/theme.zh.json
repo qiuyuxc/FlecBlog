@@ -139,7 +139,7 @@
     "music_kugou_id": {
       "type": "string",
       "title": "酷狗公开歌单 ID",
-      "description": "填写数字 ID（specialid），通过 Meting 在站内试听，每首最多 30 秒。",
+      "description": "填写公开歌单的数字 ID（specialid）。站长授权后按会员权益播放，未授权或无会员权益时每首最多试听 30 秒。",
       "placeholder": "只使用分享链接时留空",
       "default": ""
     },

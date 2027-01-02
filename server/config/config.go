@@ -18,6 +18,7 @@ type Config struct {
 	AI            AIConfig
 	OAuth         OAuthConfig
 	NeteaseAPIURL string // 站长自建的网易云音乐服务，仅由部署环境指定
+	KugouAPIURL   string // 站长自建的酷狗概念版服务
 }
 
 // ServerConfig 服务器配置
@@ -152,6 +153,7 @@ type OAuthProviderConfig struct {
 func LoadConfig() (*Config, error) {
 	config := &Config{
 		NeteaseAPIURL: strings.TrimRight(strings.TrimSpace(os.Getenv("NETEASE_API_URL")), "/"),
+		KugouAPIURL:   strings.TrimRight(strings.TrimSpace(os.Getenv("KUGOU_API_URL")), "/"),
 		Server: ServerConfig{
 			Port:         getEnvAsInt("SERVER_PORT", 8080),
 			AllowOrigins: getEnvAsSlice("SERVER_ALLOW_ORIGINS", []string{"*"}),

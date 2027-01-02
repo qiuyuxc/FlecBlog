@@ -3032,7 +3032,7 @@ const docTemplate = `{
                 }
             }
         },
-        "/admin/music/netease": {
+        "/admin/music/kugou": {
             "get": {
                 "security": [
                     {
@@ -3042,7 +3042,7 @@ const docTemplate = `{
                 "tags": [
                     "音乐播放器"
                 ],
-                "summary": "查询网易云音乐授权",
+                "summary": "查询站长的音乐账号授权",
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -3073,7 +3073,162 @@ const docTemplate = `{
                 "tags": [
                     "音乐播放器"
                 ],
-                "summary": "撤销网易云授权",
+                "summary": "撤销站长的音乐账号授权",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "仅取消指定扫码请求",
+                        "name": "pending",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "boolean"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/music/kugou/qr": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "音乐播放器"
+                ],
+                "summary": "获取音乐账号登录二维码",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/service.MusicQR"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/music/kugou/qr/check": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "音乐播放器"
+                ],
+                "summary": "查询扫码状态",
+                "parameters": [
+                    {
+                        "description": "扫码请求",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/v1.musicQRRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "string"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/music/netease": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "音乐播放器"
+                ],
+                "summary": "查询站长的音乐账号授权",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/service.MusicStatus"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "tags": [
+                    "音乐播放器"
+                ],
+                "summary": "撤销站长的音乐账号授权",
                 "parameters": [
                     {
                         "type": "string",
@@ -3117,7 +3272,7 @@ const docTemplate = `{
                 "tags": [
                     "音乐播放器"
                 ],
-                "summary": "获取网易云登录二维码",
+                "summary": "获取音乐账号登录二维码",
                 "responses": {
                     "200": {
                         "description": "OK",

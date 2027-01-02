@@ -14,6 +14,8 @@ import (
 
 	"flec_blog/config"
 	"flec_blog/pkg/auth"
+	"flec_blog/pkg/kugou"
+	"flec_blog/pkg/musicapi"
 	"flec_blog/pkg/netease"
 	"flec_blog/pkg/utils"
 
@@ -72,34 +74,44 @@ func publicMusicConfig(values map[string]any) {
 type MusicService struct {
 	db        *gorm.DB
 	settings  *SettingService
-	endpoint  string
-	client    *netease.Client
+	netease   *netease.Client
+	kugou     *kugou.Client
 	codec     *securecookie.SecureCookie
 	media     *http.Client
 	streaming *http.Client
 	requests  singleflight.Group
 	playLimit *limiter.Limiter
 
-	mu              sync.Mutex
-	profile         netease.Profile
-	profileRevision string
-	profileUntil    time.Time
-	playlist        *musicPlaylist
-	streams         map[string]musicStream
+	Authorizations map[string]*MusicAuthorization
+	mu             sync.Mutex
+	playlist       *musicPlaylist
+	streams        map[string]musicStream
 }
 
 func NewMusicService(db *gorm.DB, settings *SettingService, cfg *config.Config) *MusicService {
 	media := utils.NewSafeHTTPClient(30 * time.Second)
-	return &MusicService{
-		db: db, settings: settings, endpoint: cfg.NeteaseAPIURL,
-		client: netease.New(cfg.NeteaseAPIURL),
-		codec:  auth.Codec(cfg.JWT.Secret, 0).MaxLength(32 << 10),
-		media:  media,
+	s := &MusicService{
+		db: db, settings: settings,
+		netease: netease.New(cfg.NeteaseAPIURL),
+		kugou:   kugou.New(cfg.KugouAPIURL),
+		codec:   auth.Codec(cfg.JWT.Secret, 0).MaxLength(32 << 10),
+		media:   media,
 		// 音频下载可能随浏览器播放进度持续数分钟，复用相同的拨号和重定向检查。
 		streaming: &http.Client{Transport: media.Transport, CheckRedirect: media.CheckRedirect, Timeout: 15 * time.Minute},
 		playLimit: limiter.New(memory.NewStore(), limiter.Rate{Period: time.Minute, Limit: 30}),
 		streams:   make(map[string]musicStream),
 	}
+	s.Authorizations = map[string]*MusicAuthorization{
+		"netease": {music: s, provider: "netease", endpoint: cfg.NeteaseAPIURL},
+		"kugou":   {music: s, provider: "kugou", endpoint: cfg.KugouAPIURL},
+	}
+	if s.netease != nil {
+		s.Authorizations["netease"].client = s.netease
+	}
+	if s.kugou != nil {
+		s.Authorizations["kugou"].client = s.kugou
+	}
+	return s
 }
 
 type MusicTrack struct {
@@ -119,7 +131,7 @@ type musicPlaylist struct {
 	source musicSource
 	until  time.Time
 	tracks []MusicTrack
-	songs  map[string]netease.Song
+	songs  map[string]musicapi.Song
 }
 
 // 每次播放先读取当前选择。切换平台或榜单时，即使浏览器仍有旧列表也无法继续解析旧曲目。
@@ -142,9 +154,9 @@ func (s *MusicService) source(ctx context.Context) (musicSource, error) {
 		source.id = playlistID(config["music_server"], config["music_chart"], config["music_id"])
 	}
 	if !playlistNumber.MatchString(source.id) {
-		return musicSource{}, netease.ErrNoAudio
+		return musicSource{}, musicapi.ErrNoAudio
 	}
-	if source.server == "kugou" || s.client == nil {
+	if source.server == "kugou" || s.netease == nil {
 		source.meting = s.settings.MetingAPI()
 	}
 	return source, nil
@@ -167,20 +179,22 @@ func (s *MusicService) currentPlaylist(ctx context.Context) (*musicPlaylist, err
 		listKey = source.server + ":" + source.id
 	}
 	result, err, _ := s.requests.Do("playlist:"+listKey+":"+source.meting, func() (any, error) {
-		var songs []netease.Song
+		var songs []musicapi.Song
 		var err error
 		if source.meting == "" {
-			songs, err = s.client.Playlist(ctx, source.id)
+			songs, err = s.netease.Playlist(ctx, source.id)
 		} else {
 			songs, err = s.metingPlaylist(ctx, source)
 		}
 		if err != nil {
 			return nil, err
 		}
-		list := &musicPlaylist{source: source, until: time.Now().Add(5 * time.Minute), songs: make(map[string]netease.Song)}
+		list := &musicPlaylist{source: source, until: time.Now().Add(5 * time.Minute), songs: make(map[string]musicapi.Song)}
 		for index, song := range songs {
 			identity := strconv.FormatInt(song.ID, 10)
-			if song.ID == 0 {
+			if song.KugouHash != "" {
+				identity = song.KugouHash
+			} else if song.ID == 0 {
 				// Meting 的临时链接会轮换，同名曲目的不同版本也应有独立的缓存。
 				identity = source.meting + "\x00" + strconv.Itoa(index) + "\x00" + song.Name + "\x00" + song.Artist
 			}
@@ -192,7 +206,7 @@ func (s *MusicService) currentPlaylist(ctx context.Context) (*musicPlaylist, err
 			list.tracks = append(list.tracks, MusicTrack{Key: key, Name: song.Name, Artist: song.Artist, Cover: song.Cover})
 		}
 		if len(list.tracks) == 0 {
-			return nil, netease.ErrNoAudio
+			return nil, musicapi.ErrNoAudio
 		}
 		s.mu.Lock()
 		s.playlist = list
@@ -214,25 +228,25 @@ func (s *MusicService) Playlist(ctx context.Context) ([]MusicTrack, error) {
 }
 
 // 访客只提交当前列表中的曲目标识，不能指定外部 URL、歌单或任意歌曲 ID。
-func (s *MusicService) findSong(ctx context.Context, key string) (netease.Song, error) {
+func (s *MusicService) findSong(ctx context.Context, key string) (musicapi.Song, error) {
 	if len(key) != 32 {
-		return netease.Song{}, netease.ErrNoAudio
+		return musicapi.Song{}, musicapi.ErrNoAudio
 	}
 	list, err := s.currentPlaylist(ctx)
 	if err != nil {
-		return netease.Song{}, err
+		return musicapi.Song{}, err
 	}
 	song, ok := list.songs[key]
 	if !ok {
-		return netease.Song{}, netease.ErrNoAudio
+		return musicapi.Song{}, musicapi.ErrNoAudio
 	}
 	return song, nil
 }
 
-func (s *MusicService) metingPlaylist(ctx context.Context, source musicSource) ([]netease.Song, error) {
+func (s *MusicService) metingPlaylist(ctx context.Context, source musicSource) ([]musicapi.Song, error) {
 	u, err := utils.ValidateURL(source.meting)
 	if err != nil {
-		return nil, netease.ErrUnavailable
+		return nil, musicapi.ErrUnavailable
 	}
 	query := u.Query()
 	query.Set("server", source.server)
@@ -241,19 +255,19 @@ func (s *MusicService) metingPlaylist(ctx context.Context, source musicSource) (
 	u.RawQuery = query.Encode()
 	res, err := utils.SafeGet(ctx, u.String(), s.media)
 	if err != nil {
-		return nil, netease.ErrUnavailable
+		return nil, musicapi.ErrUnavailable
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
-		return nil, netease.ErrUnavailable
+		return nil, musicapi.ErrUnavailable
 	}
 	const maxSize = 4 << 20
 	raw, err := io.ReadAll(io.LimitReader(res.Body, maxSize+1))
 	if err != nil || len(raw) > maxSize {
-		return nil, netease.ErrUnavailable
+		return nil, musicapi.ErrUnavailable
 	}
 	// 与旧播放器一致，兼容只返回单个曲目对象的 Meting 服务。
-	type entry struct{ Name, Title, Artist, Author, Pic, Cover, URL, LRC string }
+	type entry struct{ Name, Title, Artist, Author, Pic, Cover, URL, LRC, Hash string }
 	var entries []entry
 	raw = bytes.TrimSpace(raw)
 	if len(raw) > 0 && raw[0] == '{' {
@@ -263,9 +277,9 @@ func (s *MusicService) metingPlaylist(ctx context.Context, source musicSource) (
 		err = json.Unmarshal(raw, &entries)
 	}
 	if err != nil {
-		return nil, netease.ErrUnavailable
+		return nil, musicapi.ErrUnavailable
 	}
-	songs := make([]netease.Song, 0, len(entries))
+	songs := make([]musicapi.Song, 0, len(entries))
 	for _, item := range entries {
 		if item.URL == "" {
 			continue
@@ -279,7 +293,11 @@ func (s *MusicService) metingPlaylist(ctx context.Context, source musicSource) (
 		if item.Pic == "" {
 			item.Pic = item.Cover
 		}
-		songs = append(songs, netease.Song{Name: item.Name, Artist: item.Artist, Cover: item.Pic, URL: item.URL, Lyric: item.LRC})
+		song := musicapi.Song{Name: item.Name, Artist: item.Artist, Cover: item.Pic, URL: item.URL, Lyric: item.LRC}
+		if source.server == "kugou" && s.kugou != nil {
+			song.KugouHash = kugou.SongHash(item.Hash, item.URL)
+		}
+		songs = append(songs, song)
 	}
 	return songs, nil
 }
@@ -290,19 +308,19 @@ func (s *MusicService) Lyrics(ctx context.Context, key string) (string, error) {
 		return "", err
 	}
 	if song.ID != 0 {
-		return s.client.Lyrics(ctx, song.ID)
+		return s.netease.Lyrics(ctx, song.ID)
 	}
 	if !strings.HasPrefix(song.Lyric, "http") {
 		return song.Lyric, nil
 	}
 	res, err := utils.SafeGet(ctx, song.Lyric, s.media)
 	if err != nil {
-		return "", netease.ErrUnavailable
+		return "", musicapi.ErrUnavailable
 	}
 	defer res.Body.Close()
 	text, err := io.ReadAll(io.LimitReader(res.Body, 256<<10))
 	if err != nil || res.StatusCode != http.StatusOK {
-		return "", netease.ErrUnavailable
+		return "", musicapi.ErrUnavailable
 	}
 	return string(text), nil
 }

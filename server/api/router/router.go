@@ -120,7 +120,8 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 	friendController := v1.NewFriendController(friendService)
 	momentController := v1.NewMomentController(momentService)
 	themeHandler := v1.NewThemeHandler(themeService)
-	music := &v1.MusicController{Music: service.NewMusicService(db.DB, settingService, conf)}
+	musicService := service.NewMusicService(db.DB, settingService, conf)
+	music := &v1.MusicController{Music: musicService}
 	notificationController := v1.NewNotificationController(notificationService)
 	feedbackHandler := v1.NewFeedbackHandler(feedbackService)
 	subscriberHandler := v1.NewSubscriberHandler(subscriberService)
@@ -484,11 +485,14 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 		}
 
 		// ==================== 主题管理 ====================
-		musicManagement := adminAPI.Group("/music/netease", middleware.IsSuperAdmin())
-		musicManagement.GET("", music.Status)
-		musicManagement.POST("/qr", middleware.RateLimit(5, 5, "user"), music.BeginQR)
-		musicManagement.POST("/qr/check", middleware.RateLimit(30, 1, "user"), music.CheckQR)
-		musicManagement.DELETE("", music.Revoke)
+		for provider, authorization := range musicService.Authorizations {
+			account := &v1.MusicAccountController{Auth: authorization}
+			musicManagement := adminAPI.Group("/music/"+provider, middleware.IsSuperAdmin())
+			musicManagement.GET("", account.Status)
+			musicManagement.POST("/qr", middleware.RateLimit(5, 5, "user"), account.BeginQR)
+			musicManagement.POST("/qr/check", middleware.RateLimit(30, 1, "user"), account.CheckQR)
+			musicManagement.DELETE("", account.Revoke)
+		}
 
 		themeManagement := adminAPI.Group("/themes")
 		{

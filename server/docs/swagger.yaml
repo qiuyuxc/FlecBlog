@@ -3666,6 +3666,89 @@ paths:
       summary: 更新动态
       tags:
       - 动态管理
+  /admin/music/kugou:
+    delete:
+      parameters:
+      - description: 仅取消指定扫码请求
+        in: query
+        name: pending
+        type: string
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  additionalProperties:
+                    type: boolean
+                  type: object
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 撤销站长的音乐账号授权
+      tags:
+      - 音乐播放器
+    get:
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/service.MusicStatus'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 查询站长的音乐账号授权
+      tags:
+      - 音乐播放器
+  /admin/music/kugou/qr:
+    post:
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/service.MusicQR'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 获取音乐账号登录二维码
+      tags:
+      - 音乐播放器
+  /admin/music/kugou/qr/check:
+    post:
+      parameters:
+      - description: 扫码请求
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/v1.musicQRRequest'
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  additionalProperties:
+                    type: string
+                  type: object
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 查询扫码状态
+      tags:
+      - 音乐播放器
   /admin/music/netease:
     delete:
       parameters:
@@ -3687,7 +3770,7 @@ paths:
               type: object
       security:
       - BearerAuth: []
-      summary: 撤销网易云授权
+      summary: 撤销站长的音乐账号授权
       tags:
       - 音乐播放器
     get:
@@ -3703,7 +3786,7 @@ paths:
               type: object
       security:
       - BearerAuth: []
-      summary: 查询网易云音乐授权
+      summary: 查询站长的音乐账号授权
       tags:
       - 音乐播放器
   /admin/music/netease/qr:
@@ -3720,7 +3803,7 @@ paths:
               type: object
       security:
       - BearerAuth: []
-      summary: 获取网易云登录二维码
+      summary: 获取音乐账号登录二维码
       tags:
       - 音乐播放器
   /admin/music/netease/qr/check:

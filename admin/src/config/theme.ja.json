@@ -229,7 +229,7 @@
     "music_kugou_id": {
       "type": "string",
       "title": "酷狗の公開プレイリスト ID",
-      "description": "数字の ID（specialid）を入力すると、Meting 経由で各曲を最大 30 秒間試聴できます。",
+      "description": "公開プレイリストの数字 ID（specialid）を入力します。管理者の会員特典に応じて再生し、未連携または一般会員の場合は各曲最大 30 秒の試聴となります。",
       "placeholder": "共有リンクのみ使う場合は空欄",
       "default": ""
     },

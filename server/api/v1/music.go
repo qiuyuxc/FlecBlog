@@ -6,7 +6,8 @@ import (
 
 	"flec_blog/internal/service"
 	"flec_blog/pkg/errcode"
-	"flec_blog/pkg/netease"
+	"flec_blog/pkg/kugou"
+	"flec_blog/pkg/musicapi"
 	"flec_blog/pkg/response"
 
 	"github.com/gin-gonic/gin"
@@ -16,16 +17,22 @@ type MusicController struct {
 	Music *service.MusicService
 }
 
+type MusicAccountController struct {
+	Auth *service.MusicAuthorization
+}
+
 func musicResponse(ctx *gin.Context, data any, err error) {
 	ctx.Header("Cache-Control", "private, no-store")
 	switch {
 	case err == nil:
 		response.Success(ctx, data)
-	case errors.Is(err, netease.ErrNoAudio):
+	case errors.Is(err, kugou.ErrPlatform):
+		response.Error(ctx, errcode.InvalidParams.WithMsg(err.Error()).WithKey("music.kugouPlatform"))
+	case errors.Is(err, musicapi.ErrNoAudio):
 		response.Error(ctx, errcode.NotFound.WithMsg(err.Error()).WithKey("music.unplayable"))
-	case errors.Is(err, netease.ErrLimited):
+	case errors.Is(err, musicapi.ErrLimited):
 		response.Error(ctx, errcode.RateLimited)
-	case errors.Is(err, netease.ErrExpired), errors.Is(err, netease.ErrUnavailable):
+	case errors.Is(err, musicapi.ErrExpired), errors.Is(err, musicapi.ErrUnavailable):
 		response.Error(ctx, errcode.ServerError.WithHTTPStatus(http.StatusBadGateway).
 			WithMsg(err.Error()).WithKey("music.unavailable"))
 	default:
@@ -34,24 +41,26 @@ func musicResponse(ctx *gin.Context, data any, err error) {
 }
 
 // Status 返回站长的授权状态。
-// @Summary 查询网易云音乐授权
+// @Summary 查询站长的音乐账号授权
 // @Tags 音乐播放器
 // @Security BearerAuth
 // @Success 200 {object} response.Response{data=service.MusicStatus}
 // @Router /admin/music/netease [get]
-func (c *MusicController) Status(ctx *gin.Context) {
-	status, err := c.Music.Status(ctx.Request.Context())
+// @Router /admin/music/kugou [get]
+func (c *MusicAccountController) Status(ctx *gin.Context) {
+	status, err := c.Auth.Status(ctx.Request.Context())
 	musicResponse(ctx, status, err)
 }
 
-// BeginQR 发起一次网易云扫码授权。
-// @Summary 获取网易云登录二维码
+// BeginQR 发起一次音乐账号扫码授权。
+// @Summary 获取音乐账号登录二维码
 // @Tags 音乐播放器
 // @Security BearerAuth
 // @Success 200 {object} response.Response{data=service.MusicQR}
 // @Router /admin/music/netease/qr [post]
-func (c *MusicController) BeginQR(ctx *gin.Context) {
-	qr, err := c.Music.BeginQR(ctx.Request.Context(), ctx.GetUint("user_id"))
+// @Router /admin/music/kugou/qr [post]
+func (c *MusicAccountController) BeginQR(ctx *gin.Context) {
+	qr, err := c.Auth.BeginQR(ctx.Request.Context(), ctx.GetUint("user_id"))
 	musicResponse(ctx, qr, err)
 }
 
@@ -66,30 +75,32 @@ type musicQRRequest struct {
 // @Param request body musicQRRequest true "扫码请求"
 // @Success 200 {object} response.Response{data=map[string]string}
 // @Router /admin/music/netease/qr/check [post]
-func (c *MusicController) CheckQR(ctx *gin.Context) {
+// @Router /admin/music/kugou/qr/check [post]
+func (c *MusicAccountController) CheckQR(ctx *gin.Context) {
 	var request musicQRRequest
 	if err := ctx.ShouldBindJSON(&request); err != nil {
 		response.Error(ctx, errcode.InvalidParams)
 		return
 	}
-	state, err := c.Music.CheckQR(ctx.Request.Context(), ctx.GetUint("user_id"), request.ID)
+	state, err := c.Auth.CheckQR(ctx.Request.Context(), ctx.GetUint("user_id"), request.ID)
 	musicResponse(ctx, gin.H{"state": state}, err)
 }
 
 // Revoke 撤销授权或取消未完成的扫码。
-// @Summary 撤销网易云授权
+// @Summary 撤销站长的音乐账号授权
 // @Tags 音乐播放器
 // @Security BearerAuth
 // @Param pending query string false "仅取消指定扫码请求"
 // @Success 200 {object} response.Response{data=map[string]bool}
 // @Router /admin/music/netease [delete]
-func (c *MusicController) Revoke(ctx *gin.Context) {
+// @Router /admin/music/kugou [delete]
+func (c *MusicAccountController) Revoke(ctx *gin.Context) {
 	pending, cancel := ctx.GetQuery("pending")
 	if cancel && (pending == "" || len(pending) > 64) {
 		response.Error(ctx, errcode.InvalidParams)
 		return
 	}
-	loggedOut, err := c.Music.Revoke(ctx.Request.Context(), ctx.GetUint("user_id"), pending)
+	loggedOut, err := c.Auth.Revoke(ctx.Request.Context(), ctx.GetUint("user_id"), pending)
 	musicResponse(ctx, gin.H{"logged_out": loggedOut}, err)
 }
 

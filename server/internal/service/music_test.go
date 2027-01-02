@@ -2,13 +2,35 @@ package service
 
 import (
 	"bytes"
+	"crypto/rand"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
-	"flec_blog/pkg/netease"
+	"flec_blog/config"
+	"flec_blog/pkg/musicapi"
 )
+
+func TestMusicAuthorizationPreservesAndScopesExistingGrant(t *testing.T) {
+	const endpoint = "https://music.example.org"
+	svc := NewMusicService(nil, nil, &config.Config{
+		NeteaseAPIURL: endpoint, KugouAPIURL: endpoint,
+		JWT: config.JWTConfig{Secret: rand.Text()},
+	})
+	grant := musicGrant{OwnerID: 7, Revision: "existing", Connected: true}
+	legacy, err := svc.codec.Encode("netease:"+endpoint+":7:existing:true", "original")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded string
+	if svc.codec.Decode(svc.Authorizations["netease"].credentialName(grant), legacy, &decoded) != nil || decoded != "original" {
+		t.Fatal("升级后应能读取旧网易云授权")
+	}
+	if svc.codec.Decode(svc.Authorizations["kugou"].credentialName(grant), legacy, &decoded) == nil {
+		t.Fatal("同一部署地址下也必须按平台隔离授权")
+	}
+}
 
 func TestMusicChartReplacesPersonalPlaylist(t *testing.T) {
 	config := map[string]any{"music_server": "netease_top", "music_chart": "rising", "music_id": "99887766"}
@@ -78,7 +100,7 @@ func TestMusicPreviewAcceptsPartialContentFromStart(t *testing.T) {
 		if tc.ok && (err != nil || !bytes.Equal(clip, frame)) {
 			t.Errorf("无法读取 %d %q 的试听音频: %v", tc.status, tc.span, err)
 		}
-		if !tc.ok && !errors.Is(err, netease.ErrNoAudio) {
+		if !tc.ok && !errors.Is(err, musicapi.ErrNoAudio) {
 			t.Errorf("应拒绝 %d %q 的音频范围", tc.status, tc.span)
 		}
 	}
@@ -101,7 +123,7 @@ func TestMP3PreviewLimitsDurationAcrossBitrates(t *testing.T) {
 	if err != nil || len(preview) != (384+576)*625 {
 		t.Fatalf("试听应恰好包含 1250 帧，实际字节数 %d，错误 %v", len(preview), err)
 	}
-	if _, err = mp3Preview(bytes.NewBufferString("audio unavailable")); !errors.Is(err, netease.ErrNoAudio) {
+	if _, err = mp3Preview(bytes.NewBufferString("audio unavailable")); !errors.Is(err, musicapi.ErrNoAudio) {
 		t.Fatal("不可解析的音频应停止播放")
 	}
 }
