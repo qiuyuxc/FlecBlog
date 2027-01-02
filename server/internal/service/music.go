@@ -33,6 +33,7 @@ var musicCharts = map[string]string{
 }
 
 var playlistNumber = regexp.MustCompile(`^[1-9][0-9]{0,18}$`)
+var kugouShareLink = regexp.MustCompile(`^https://t[0-9]+\.kugou\.com/[a-zA-Z0-9_-]{1,128}/?$`)
 
 func playlistID(server, chart, id string) string {
 	switch server {
@@ -49,12 +50,21 @@ func playlistID(server, chart, id string) string {
 }
 
 func publicMusicConfig(values map[string]any) {
-	// 只在后台保留站长上一次填写的歌单号，切换榜单后不下发它。
-	if values["music_server"] == "netease_top" {
+	// 只公开选中的来源。酷狗的歌单号和概念版分享链接单独保存。
+	switch values["music_server"] {
+	case "netease_top":
 		chart, _ := values["music_chart"].(string)
 		values["music_id"] = playlistID("netease_top", chart, "")
 		values["music_server"] = "netease"
+	case "kugou":
+		id, _ := values["music_kugou_id"].(string)
+		values["music_id"] = id
 	}
+	share, _ := values["music_kugou_share"].(string)
+	if values["music_server"] != "kugou" || !kugouShareLink.MatchString(share) {
+		delete(values, "music_kugou_share")
+	}
+	delete(values, "music_kugou_id")
 	delete(values, "music_chart")
 	values["music_managed"] = true
 }
@@ -100,6 +110,7 @@ type MusicTrack struct {
 }
 
 type musicSource struct {
+	server string
 	id     string
 	meting string
 }
@@ -115,7 +126,7 @@ type musicPlaylist struct {
 func (s *MusicService) source(ctx context.Context) (musicSource, error) {
 	var rows []struct{ Key, Value string }
 	err := s.db.WithContext(ctx).Table("theme_configs").Select("key, value").
-		Where("key IN ?", []string{"music_server", "music_id", "music_chart"}).Find(&rows).Error
+		Where("key IN ?", []string{"music_server", "music_id", "music_chart", "music_kugou_id"}).Find(&rows).Error
 	if err != nil {
 		return musicSource{}, err
 	}
@@ -123,11 +134,17 @@ func (s *MusicService) source(ctx context.Context) (musicSource, error) {
 	for _, row := range rows {
 		config[row.Key] = row.Value
 	}
-	source := musicSource{id: playlistID(config["music_server"], config["music_chart"], config["music_id"])}
+	source := musicSource{server: "netease"}
+	if config["music_server"] == "kugou" {
+		source.server = "kugou"
+		source.id = config["music_kugou_id"]
+	} else {
+		source.id = playlistID(config["music_server"], config["music_chart"], config["music_id"])
+	}
 	if !playlistNumber.MatchString(source.id) {
 		return musicSource{}, netease.ErrNoAudio
 	}
-	if s.client == nil {
+	if source.server == "kugou" || s.client == nil {
 		source.meting = s.settings.MetingAPI()
 	}
 	return source, nil
@@ -144,7 +161,12 @@ func (s *MusicService) currentPlaylist(ctx context.Context) (*musicPlaylist, err
 	if playlist != nil && playlist.source == source && time.Now().Before(playlist.until) {
 		return playlist, nil
 	}
-	result, err, _ := s.requests.Do("playlist:"+source.id+":"+source.meting, func() (any, error) {
+	// 保留已打开的网易云歌单中的曲目标识，其他平台使用独立的缓存键。
+	listKey := source.id
+	if source.server != "netease" {
+		listKey = source.server + ":" + source.id
+	}
+	result, err, _ := s.requests.Do("playlist:"+listKey+":"+source.meting, func() (any, error) {
 		var songs []netease.Song
 		var err error
 		if source.meting == "" {
@@ -162,7 +184,7 @@ func (s *MusicService) currentPlaylist(ctx context.Context) (*musicPlaylist, err
 				// Meting 的临时链接会轮换，同名曲目的不同版本也应有独立的缓存。
 				identity = source.meting + "\x00" + strconv.Itoa(index) + "\x00" + song.Name + "\x00" + song.Artist
 			}
-			key := hashToken(source.id + "\x00" + identity)[:32]
+			key := hashToken(listKey + "\x00" + identity)[:32]
 			if _, ok := list.songs[key]; ok {
 				continue
 			}
@@ -213,7 +235,7 @@ func (s *MusicService) metingPlaylist(ctx context.Context, source musicSource) (
 		return nil, netease.ErrUnavailable
 	}
 	query := u.Query()
-	query.Set("server", "netease")
+	query.Set("server", source.server)
 	query.Set("type", "playlist")
 	query.Set("id", source.id)
 	u.RawQuery = query.Encode()

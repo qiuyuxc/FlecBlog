@@ -684,15 +684,25 @@ export function useGlobalMusic() {
 
   const source = computed<MusicSource>(() => {
     const raw = (themeConfig.value ?? {}) as Record<string, unknown>;
-    const server = readEnum(raw, 'music_server', ['netease', 'tencent'] as const, DEFAULT_SERVER);
+    const server = readEnum(
+      raw,
+      'music_server',
+      ['netease', 'tencent', 'kugou'] as const,
+      DEFAULT_SERVER
+    );
     return {
       server,
       type: MUSIC_TYPE,
       id: readId(raw),
-      managed: server === 'netease' && raw.music_managed === true,
+      managed: server !== 'tencent' && raw.music_managed === true,
     };
   });
 
+  const kugouShare = computed(() => {
+    const link = themeConfig.value?.music_kugou_share;
+    if (source.value.server !== 'kugou' || typeof link !== 'string') return '';
+    return /^https:\/\/t\d+\.kugou\.com\/[\w-]{1,128}\/?$/.test(link) ? link : '';
+  });
   const enabled = computed(() => !!source.value.id);
 
   /** 加载歌单，同一歌单只请求一次 */
@@ -708,5 +718,5 @@ export function useGlobalMusic() {
   onMounted(bootstrap);
   if (import.meta.client) watch(source, bootstrap);
 
-  return { source, enabled, ...engine };
+  return { source, enabled, kugouShare, ...engine };
 }

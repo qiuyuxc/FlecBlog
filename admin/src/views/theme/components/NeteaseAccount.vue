@@ -11,7 +11,7 @@ import {
 } from '@/api/music';
 import { t } from '@/utils/i18n';
 
-defineProps<{ showLogin: boolean }>();
+const props = defineProps<{ showLogin: boolean }>();
 const status = ref<MusicStatus>();
 const busy = ref(false);
 const visible = ref(false);
@@ -25,6 +25,7 @@ const description = computed(() => {
   const account = status.value;
   if (!account) return '';
   if (account.unavailable) return t('music.unavailable');
+  if (!props.showLogin) return account.nickname;
   if (!account.enabled) return t('music.configure');
   if (!account.connected) return t('music.preview');
   return t(account.vip ? 'music.vip' : 'music.standard', {

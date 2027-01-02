@@ -1168,6 +1168,7 @@
     "loginFailed": "Sign-in failed"
   },
   "player": {
+    "openKugou": "Open in KuGou Concept",
     "preview": "Preview",
     "musicLoadFailed": "Failed to load the music",
     "nextTrack": "Next track",

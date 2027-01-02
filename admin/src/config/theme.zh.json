@@ -114,6 +114,7 @@
       "enum": [
         { "label": "网易云歌单", "value": "netease" },
         { "label": "网易云 TOP 榜", "value": "netease_top" },
+        { "label": "酷狗概念版", "value": "kugou" },
         { "label": "QQ 音乐歌单", "value": "tencent" }
       ],
       "default": "netease"
@@ -133,6 +134,20 @@
       "type": "string",
       "title": "歌单 ID",
       "placeholder": "网易云 / QQ 音乐的歌单 ID",
+      "default": ""
+    },
+    "music_kugou_id": {
+      "type": "string",
+      "title": "酷狗公开歌单 ID",
+      "description": "填写数字 ID（specialid），通过 Meting 在站内试听，每首最多 30 秒。",
+      "placeholder": "只使用分享链接时留空",
+      "default": ""
+    },
+    "music_kugou_share": {
+      "type": "string",
+      "title": "酷狗概念版分享链接",
+      "description": "粘贴概念版的歌曲或歌单分享链接。访客点击后在酷狗使用自己的会员权益。",
+      "placeholder": "https://t1.kugou.com/…",
       "default": ""
     },
     "message_content": {

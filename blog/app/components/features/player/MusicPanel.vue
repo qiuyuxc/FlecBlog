@@ -1,4 +1,6 @@
 <script setup lang="ts">
+defineProps<{ kugouShare?: string }>();
+
 /**
  * 全局音乐播放器面板
  * 全部状态来自全局播放引擎，不持有私有播放状态
@@ -9,6 +11,7 @@ const {
   progress,
   playAt,
   toggle,
+  pause,
   next,
   prev,
   seekRatio,
@@ -266,6 +269,17 @@ const onBodyLeave = (el: Element) => {
             </div>
           </div>
 
+          <a
+            v-if="kugouShare"
+            class="kugou-share"
+            :href="kugouShare"
+            target="_blank"
+            rel="noopener noreferrer"
+            @click="pause"
+          >
+            {{ $t('player.openKugou') }} <i class="ri-external-link-line" />
+          </a>
+
           <!-- 播放列表 -->
           <div v-if="state.tracks.length > 1" class="panel-list">
             <div
@@ -343,6 +357,14 @@ const onBodyLeave = (el: Element) => {
 
 .panel-body {
   overflow: hidden;
+}
+
+.kugou-share {
+  display: block;
+  margin-top: 10px;
+  text-align: center;
+  color: var(--theme-color);
+  font-size: 0.75rem;
 }
 
 .panel-body-enter-active,

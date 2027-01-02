@@ -1168,6 +1168,7 @@
     "loginFailed": "登录失败"
   },
   "player": {
+    "openKugou": "在酷狗概念版打开",
     "preview": "试听",
     "musicLoadFailed": "音乐加载失败",
     "nextTrack": "下一首",

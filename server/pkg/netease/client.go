@@ -16,6 +16,8 @@ import (
 	"time"
 )
 
+const songURLPath = "/song/url"
+
 var (
 	ErrUnavailable = errors.New("网易云音乐服务暂不可用")
 	ErrExpired     = errors.New("网易云音乐授权已失效")
@@ -73,7 +75,7 @@ func (c *Client) post(ctx context.Context, path string, body map[string]string, 
 		return ErrLimited
 	}
 	endpoint := c.endpoint + path
-	if strings.HasPrefix(path, "/login/") || path == "/song/url/v1" || path == "/logout" {
+	if strings.HasPrefix(path, "/login/") || path == songURLPath || path == "/logout" {
 		endpoint += "?timestamp=" + strconv.FormatInt(time.Now().UnixMilli(), 10)
 	}
 	data, err := json.Marshal(body)
@@ -104,10 +106,6 @@ func (c *Client) post(ctx context.Context, path string, body map[string]string, 
 			result.Code = status.Data.Code
 		}
 	}
-	// 网关的 HTTP 重定向或服务故障不代表账号退出，保留授权供稍后重试。
-	if result.Code == 301 || result.Code == 401 || res.StatusCode == http.StatusUnauthorized {
-		return ErrExpired
-	}
 	for _, code := range []int{res.StatusCode, result.Code} {
 		switch code {
 		case -460, 405, 429, 509:
@@ -115,6 +113,10 @@ func (c *Client) post(ctx context.Context, path string, body map[string]string, 
 			c.resumeAt.Store(time.Now().Unix() + int64(min(86400, max(60, seconds))))
 			return ErrLimited
 		}
+	}
+	// 网关的 HTTP 重定向或服务故障不代表账号退出，保留授权供稍后重试。
+	if result.Code == 301 || result.Code == 401 || res.StatusCode == http.StatusUnauthorized {
+		return ErrExpired
 	}
 	if res.StatusCode != http.StatusOK || (result.Code != 200 && path != "/login/qr/check") {
 		return ErrUnavailable
@@ -252,7 +254,8 @@ type Audio struct {
 }
 
 func (c *Client) Audio(ctx context.Context, id int64, cookie string) (Audio, error) {
-	params := map[string]string{"id": strconv.FormatInt(id, 10), "level": "standard"}
+	// /song/url 按比特率指定音质。标准档适用于全曲和按 MP3 帧裁剪的试听。
+	params := map[string]string{"id": strconv.FormatInt(id, 10), "br": "128000"}
 	if cookie != "" {
 		params["cookie"] = cookie
 	}
@@ -264,7 +267,7 @@ func (c *Client) Audio(ctx context.Context, id int64, cookie string) (Audio, err
 			FreeTrialInfo *struct{}
 		}
 	}
-	if err := c.post(ctx, "/song/url/v1", params, &result); err != nil {
+	if err := c.post(ctx, songURLPath, params, &result); err != nil {
 		return Audio{}, err
 	}
 	if len(result.Data) != 1 || result.Data[0].ID != id || result.Data[0].Code != 200 || result.Data[0].URL == "" {

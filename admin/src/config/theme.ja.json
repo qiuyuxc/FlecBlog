@@ -187,6 +187,10 @@
           "value": "netease_top"
         },
         {
+          "label": "酷狗概念版",
+          "value": "kugou"
+        },
+        {
           "label": "QQ Music プレイリスト",
           "value": "tencent"
         }
@@ -220,6 +224,20 @@
       "type": "string",
       "title": "プレイリスト ID",
       "placeholder": "NetEase Cloud / QQ ミュージックのプレイリスト ID",
+      "default": ""
+    },
+    "music_kugou_id": {
+      "type": "string",
+      "title": "酷狗の公開プレイリスト ID",
+      "description": "数字の ID（specialid）を入力すると、Meting 経由で各曲を最大 30 秒間試聴できます。",
+      "placeholder": "共有リンクのみ使う場合は空欄",
+      "default": ""
+    },
+    "music_kugou_share": {
+      "type": "string",
+      "title": "酷狗概念版の共有リンク",
+      "description": "酷狗概念版の楽曲やプレイリストの共有リンクを貼り付けます。訪問者はリンク先で自分の会員特典を利用できます。",
+      "placeholder": "https://t1.kugou.com/…",
       "default": ""
     },
     "message_content": {

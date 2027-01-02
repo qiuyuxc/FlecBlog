@@ -1055,6 +1055,8 @@
     "loadFailed": "Failed to load"
   },
   "music": {
+    "invalidKugouID": "Enter a numeric ID for a public KuGou playlist.",
+    "invalidKugouShare": "Paste a KuGou Concept share link such as https://t1.kugou.com/…",
     "title": "NetEase Cloud Music account",
     "login": "Sign in with a QR code",
     "revoke": "Revoke access",

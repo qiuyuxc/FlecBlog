@@ -114,6 +114,7 @@
       "enum": [
         { "label": "NetEase playlist", "value": "netease" },
         { "label": "NetEase Top Charts", "value": "netease_top" },
+        { "label": "KuGou Concept", "value": "kugou" },
         { "label": "QQ Music playlist", "value": "tencent" }
       ],
       "default": "netease"
@@ -133,6 +134,20 @@
       "type": "string",
       "title": "Playlist ID",
       "placeholder": "Playlist ID from NetEase Cloud / QQ Music",
+      "default": ""
+    },
+    "music_kugou_id": {
+      "type": "string",
+      "title": "Public KuGou playlist ID",
+      "description": "Enter the numeric ID (specialid) for previews of up to 30 seconds per track via Meting.",
+      "placeholder": "Leave blank to use only a share link",
+      "default": ""
+    },
+    "music_kugou_share": {
+      "type": "string",
+      "title": "KuGou Concept share link",
+      "description": "Paste a song or playlist link from KuGou Concept. Visitors can open it in KuGou with their own membership.",
+      "placeholder": "https://t1.kugou.com/…",
       "default": ""
     },
     "message_content": {

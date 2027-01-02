@@ -178,7 +178,7 @@
 
                 <NeteaseAccount
                   v-if="key === 'music_server' && canEditTheme && activeTab === groupTabName(group)"
-                  :show-login="configValues.music_server !== 'tencent'"
+                  :show-login="!['tencent', 'kugou'].includes(configValues.music_server)"
                 />
               </el-form-item>
             </el-form>
@@ -277,9 +277,10 @@ const formDisabled = computed(() => loading.value || saving.value || !canEditThe
 const originalConfigValues = ref<Record<string, unknown>>({});
 
 function showField(key: string) {
-  const chart = configValues.value.music_server === 'netease_top';
-  if (key === 'music_id') return !chart;
-  if (key === 'music_chart') return chart;
+  const server = configValues.value.music_server;
+  if (key === 'music_id') return server !== 'netease_top' && server !== 'kugou';
+  if (key === 'music_chart') return server === 'netease_top';
+  if (key === 'music_kugou_id' || key === 'music_kugou_share') return server === 'kugou';
   return true;
 }
 
@@ -415,6 +416,21 @@ const handleSave = async () => {
     return;
   }
   if (!themeConfig.value) return;
+
+  // 概念版「复制链接」可能附带曲名、歌手与分享文案，只保存官方短链接。
+  const share = String(configValues.value.music_kugou_share ?? '').trim();
+  const link = share.match(/https?:\/\/(t\d+\.kugou\.com\/[\w-]{1,128})(?![\w-])/);
+  if (share && !link) {
+    ElMessage.warning(t('music.invalidKugouShare'));
+    return;
+  }
+  const playlist = String(configValues.value.music_kugou_id ?? '').trim();
+  if (playlist && !/^[1-9]\d{0,18}$/.test(playlist)) {
+    ElMessage.warning(t('music.invalidKugouID'));
+    return;
+  }
+  configValues.value.music_kugou_id = playlist;
+  configValues.value.music_kugou_share = link ? `https://${link[1]}` : '';
 
   saving.value = true;
   try {

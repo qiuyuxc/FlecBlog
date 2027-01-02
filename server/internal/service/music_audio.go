@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -104,13 +105,29 @@ func (s *MusicService) streamFor(ctx context.Context, key string, song netease.S
 	return value.(musicStream), nil
 }
 
+const maxPreviewBytes = 4 << 20
+
 func (s *MusicService) preview(ctx context.Context, rawURL string) ([]byte, error) {
-	res, err := utils.SafeGet(ctx, rawURL, s.media)
+	u, err := utils.ValidateURL(rawURL)
+	if err != nil {
+		return nil, netease.ErrUnavailable
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil {
+		return nil, netease.ErrUnavailable
+	}
+	// 始终从音源开头取样，浏览器的 Range 仅作用于截取后的片段。
+	req.Header.Set("Range", "bytes=0-"+strconv.Itoa(maxPreviewBytes-1))
+	res, err := s.media.Do(req)
 	if err != nil {
 		return nil, netease.ErrUnavailable
 	}
 	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
+	if res.StatusCode == http.StatusPartialContent {
+		if span := res.Header.Get("Content-Range"); span != "" && !strings.HasPrefix(span, "bytes 0-") {
+			return nil, netease.ErrNoAudio
+		}
+	} else if res.StatusCode != http.StatusOK {
 		return nil, netease.ErrNoAudio
 	}
 	return mp3Preview(res.Body)
@@ -118,7 +135,7 @@ func (s *MusicService) preview(ctx context.Context, rawURL string) ([]byte, erro
 
 // 在服务端按完整音频帧截取，避免可变码率、拖动进度和分段请求延长试听。
 func mp3Preview(source io.Reader) ([]byte, error) {
-	reader := bufio.NewReader(io.LimitReader(source, 4<<20))
+	reader := bufio.NewReader(io.LimitReader(source, maxPreviewBytes))
 	if header, err := reader.Peek(10); err == nil && string(header[:3]) == "ID3" {
 		size := 0
 		for _, b := range header[6:10] {

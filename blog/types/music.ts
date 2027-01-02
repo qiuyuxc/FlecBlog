@@ -1,5 +1,5 @@
 /** 音乐平台 */
-export type MusicServer = 'netease' | 'tencent';
+export type MusicServer = 'netease' | 'tencent' | 'kugou';
 
 /** 音乐源类型 */
 export type MusicType = 'song' | 'playlist' | 'album' | 'artist';

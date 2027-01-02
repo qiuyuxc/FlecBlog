@@ -1055,6 +1055,8 @@
     "loadFailed": "読み込みに失敗しました"
   },
   "music": {
+    "invalidKugouID": "酷狗の公開プレイリスト ID を数字で入力してください。",
+    "invalidKugouShare": "酷狗概念版の共有リンク（https://t1.kugou.com/…）を貼り付けてください。",
     "title": "NetEase Cloud Music アカウント",
     "login": "QR コードでログイン",
     "revoke": "連携を解除",

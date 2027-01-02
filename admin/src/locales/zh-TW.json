@@ -1055,6 +1055,8 @@
     "loadFailed": "載入失敗"
   },
   "music": {
+    "invalidKugouID": "請填寫酷狗公開歌單的數字 ID",
+    "invalidKugouShare": "請貼上酷狗概念版的分享短連結，例如 https://t1.kugou.com/…",
     "title": "網易雲音樂帳號",
     "login": "掃碼登入網易雲",
     "revoke": "撤銷授權",

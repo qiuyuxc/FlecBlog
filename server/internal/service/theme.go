@@ -88,6 +88,12 @@ func (s *ThemeService) UpdateConfig(req *dto.ConfigUpdateRequest, role model.Use
 		if err != nil {
 			return nil, err
 		}
+		if key == "music_kugou_id" && encoded != "" && !playlistNumber.MatchString(encoded) {
+			return nil, errcode.InvalidParams.WithKey("music.invalidKugouID").WithMsg("请填写酷狗公开歌单的数字 ID")
+		}
+		if key == "music_kugou_share" && encoded != "" && !kugouShareLink.MatchString(encoded) {
+			return nil, errcode.InvalidParams.WithKey("music.invalidKugouShare").WithMsg("请填写酷狗概念版的分享短链接")
+		}
 		items = append(items, model.ThemeConfig{Key: key, Value: encoded})
 	}
 
@@ -259,7 +265,12 @@ func (s *ThemeService) loadConfig() (map[string]interface{}, error) {
 		if isReservedConfigKey(items[i].Key) {
 			continue
 		}
-		config[items[i].Key] = decodeConfigValue(items[i].Value)
+		if items[i].Key == "music_kugou_id" {
+			// 歌单 ID 是标识符，保留文本以免大整数在 JSON 转换中丢失精度。
+			config[items[i].Key] = items[i].Value
+		} else {
+			config[items[i].Key] = decodeConfigValue(items[i].Value)
+		}
 	}
 	return config, nil
 }

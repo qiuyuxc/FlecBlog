@@ -1055,6 +1055,8 @@
     "loadFailed": "加载失败"
   },
   "music": {
+    "invalidKugouID": "请填写酷狗公开歌单的数字 ID",
+    "invalidKugouShare": "请粘贴酷狗概念版的分享短链接，例如 https://t1.kugou.com/…",
     "title": "网易云音乐账号",
     "login": "扫码登录网易云",
     "revoke": "撤销授权",

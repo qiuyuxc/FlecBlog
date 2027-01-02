@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestPlaybackEntitlementsAndRateLimit(t *testing.T) {
@@ -22,15 +23,27 @@ func TestPlaybackEntitlementsAndRateLimit(t *testing.T) {
 		switch r.URL.Path {
 		case "/login/status":
 			io.WriteString(w, `{"data":{"code":200,"profile":{"userId":1,"vipType":11}}}`)
-		case "/song/url/v1":
+		case "/song/url":
+			if params["br"] != "128000" || params["level"] != "" || r.URL.Query().Get("timestamp") == "" {
+				t.Error("标准音质应直接通过 /song/url 的 br 参数获取，并隔离网关缓存")
+			}
 			switch params["id"] {
+			case "10":
+				if _, ok := params["cookie"]; ok {
+					t.Error("匿名试听不应携带凭据")
+				}
+				io.WriteString(w, `{"code":200,"data":[{"id":10,"code":200,"url":"https://example.org/song"}]}`)
 			case "11":
+				if params["cookie"] != "example" {
+					t.Error("已授权播放缺少凭据")
+				}
 				io.WriteString(w, `{"code":200,"data":[{"id":11,"code":200,"url":"https://example.org/song"}]}`)
 			case "12":
 				io.WriteString(w, `{"code":200,"data":[{"id":12,"code":200,"url":"https://example.org/trial","freeTrialInfo":{"start":15,"end":45}}]}`)
 			case "13":
 				io.WriteString(w, `{"code":200,"data":[{"id":13,"code":404,"url":null}]}`)
 			default:
+				w.Header().Set("Retry-After", "120")
 				w.WriteHeader(http.StatusBadRequest)
 				io.WriteString(w, `{"code":-460}`)
 			}
@@ -48,7 +61,7 @@ func TestPlaybackEntitlementsAndRateLimit(t *testing.T) {
 		id      int64
 		cookie  string
 		preview bool
-	}{{11, "", true}, {11, "example", false}, {12, "example", true}} {
+	}{{10, "", true}, {11, "example", false}, {12, "example", true}} {
 		audio, err := c.Audio(t.Context(), tc.id, tc.cookie)
 		if err != nil || audio.Preview != tc.preview {
 			t.Fatalf("曲目 %d 的试听状态错误 %v", tc.id, err)
@@ -57,13 +70,14 @@ func TestPlaybackEntitlementsAndRateLimit(t *testing.T) {
 	if _, err := c.Audio(t.Context(), 13, "example"); !errors.Is(err, ErrNoAudio) {
 		t.Fatal("平台无可用音源，应直接跳过")
 	}
+	resume := time.Now().Add(120 * time.Second).Unix()
 	for range 2 {
 		if _, err := c.Audio(t.Context(), 14, "example"); !errors.Is(err, ErrLimited) {
 			t.Fatal("上游限流时应停止请求")
 		}
 	}
-	if calls.Load() != 6 {
-		t.Fatal("限流后仍向上游发送请求")
+	if calls.Load() != 6 || c.resumeAt.Load() < resume {
+		t.Fatal("上游返回 -460 后应遵守 Retry-After，暂停请求")
 	}
 }
 

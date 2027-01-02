@@ -11,7 +11,7 @@
         @mouseleave="setHovered(false)"
       >
         <Transition name="music-panel">
-          <FeaturesPlayerMusicPanel v-show="musicPanelVisible" />
+          <FeaturesPlayerMusicPanel v-show="musicPanelVisible" :kugou-share="kugouShare" />
         </Transition>
 
         <div
@@ -23,6 +23,17 @@
           <i class="ri-headphone-line" :class="{ 'music-spin': state.playing }" />
         </div>
       </div>
+      <a
+        v-else-if="kugouShare && !state.loading"
+        class="float-button"
+        :href="kugouShare"
+        :title="$t('player.openKugou')"
+        :aria-label="$t('player.openKugou')"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <i class="ri-headphone-line" />
+      </a>
 
       <!-- 主题切换按钮 -->
       <button
@@ -110,7 +121,7 @@ const showMobileToc = ref(false);
 const isArticlePage = computed(() => route.name === 'posts-slug');
 const { toggleTheme, themeLabel } = useDarkMode();
 
-const { enabled, state, toggle, pause } = useGlobalMusic();
+const { enabled, kugouShare, state, toggle, pause } = useGlobalMusic();
 usePlaybackSlot(GLOBAL_PLAYBACK_SLOT, () => pause());
 
 const { panel: musicPanel, hasHover, setHovered } = useMusicPanel();

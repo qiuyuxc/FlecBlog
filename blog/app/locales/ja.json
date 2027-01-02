@@ -1168,6 +1168,7 @@
     "loginFailed": "ログインに失敗しました"
   },
   "player": {
+    "openKugou": "酷狗概念版で開く",
     "preview": "試聴",
     "musicLoadFailed": "音楽の読み込みに失敗しました",
     "nextTrack": "次の曲",
