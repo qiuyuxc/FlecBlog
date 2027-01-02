@@ -21,6 +21,7 @@ const showSidebar = computed(() => (route.meta.showSidebar as boolean | undefine
         </div>
         <Sidebar v-if="showSidebar" />
       </div>
+      <UiAdSlot position="footer" />
     </main>
     <Footer />
     <FloatButton />

@@ -96,6 +96,8 @@ onUnmounted(() => {
 
     <FeaturesArticleTags :article="article" />
 
+    <UiAdSlot position="article" />
+
     <FeaturesArticleNavigation :prev="article.prev" :next="article.next" />
 
     <LazyFeaturesCommentComments target-type="article" :target-key="article.id!" />

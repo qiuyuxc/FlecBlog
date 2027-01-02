@@ -332,12 +332,14 @@
           v-model="formData.content.music!.server"
           :placeholder="t('momentForm.musicPlatformPlaceholder')"
           style="flex: 1"
+          @change="resetMusicSource"
         >
           <el-option :label="t('momentForm.musicServerNetease')" value="netease" />
+          <el-option :label="t('music.kugou')" value="kugou" />
           <el-option :label="t('momentForm.musicServerTencent')" value="tencent" />
         </el-select>
         <el-button
-          v-if="formData.content.music!.server === 'netease'"
+          v-if="formData.content.music!.server !== 'tencent'"
           type="primary"
           @click="musicSearchDialogVisible = true"
         >
@@ -348,6 +350,7 @@
         v-model="formData.content.music!.type"
         :placeholder="t('momentForm.musicTypePlaceholder')"
         style="width: 100%; margin-bottom: 12px"
+        @change="resetMusicSource"
       >
         <el-option :label="t('momentForm.musicTypeSong')" value="song" />
         <el-option :label="t('momentForm.musicTypePlaylist')" value="playlist" />
@@ -357,8 +360,10 @@
       <div style="display: flex; gap: 8px; margin-bottom: 12px">
         <el-input
           v-model="formData.content.music!.id"
-          :placeholder="t('momentForm.musicIdPlaceholder')"
+          :placeholder="musicPlaceholder"
           style="flex: 1"
+          @input="clearMusicPreview"
+          @keyup.enter="handleParseMusic"
         />
         <el-button type="primary" :loading="fetchingMusic" @click="handleParseMusic">
           {{ fetchingMusic ? t('momentForm.parsing') : t('momentForm.parse') }}
@@ -368,30 +373,16 @@
       <!-- 音乐信息预览 -->
       <div v-if="musicInfo" class="music-info-preview">
         <img
-          v-if="musicInfo.pic"
-          :src="musicInfo.pic"
+          v-if="musicInfo.cover"
+          :src="musicInfo.cover"
           :alt="t('momentForm.musicCoverAlt')"
           class="music-preview-cover"
         />
         <div class="music-preview-info">
           <div class="music-preview-title">
-            {{ musicInfo.title }}
+            {{ musicInfo.name }}
             <el-tag size="small" style="margin-left: 8px">
-              {{
-                {
-                  netease: t('momentForm.serverNetease'),
-                  tencent: t('momentForm.serverTencent'),
-                }[musicInfo.server]
-              }}
-              ·
-              {{
-                {
-                  song: t('momentForm.musicTypeSong'),
-                  album: t('momentForm.musicTypeAlbum'),
-                  artist: t('momentForm.musicTypeArtist'),
-                  playlist: t('momentForm.musicTypePlaylist'),
-                }[musicInfo.type]
-              }}
+              {{ musicLabel(musicInfo) }}
             </el-tag>
           </div>
           <div class="music-preview-artist">{{ musicInfo.artist }}</div>
@@ -409,6 +400,7 @@
   <el-dialog
     v-model="musicSearchDialogVisible"
     :title="t('momentForm.musicSearchTitle')"
+    @close="clearMusicSearch"
     width="90%"
     style="max-width: 500px"
   >
@@ -416,6 +408,7 @@
       <div style="display: flex; gap: 8px; margin-bottom: 16px">
         <el-input
           v-model="musicSearchKeyword"
+          maxlength="64"
           :placeholder="t('momentForm.musicSearchPlaceholder')"
           @keyup.enter="handleSearchMusic"
           style="flex: 1"
@@ -428,20 +421,20 @@
       <!-- 搜索结果列表 -->
       <div v-if="musicSearchResults.length" class="music-search-results">
         <div
-          v-for="(item, index) in musicSearchResults"
-          :key="index"
+          v-for="item in musicSearchResults"
+          :key="item.id"
           class="music-search-item"
           @click="selectMusic(item)"
         >
           <img
-            v-if="item.pic"
-            :src="item.pic"
+            v-if="item.cover"
+            :src="item.cover"
             :alt="t('momentForm.coverAlt')"
             class="search-item-cover"
           />
           <div class="search-item-info">
-            <div class="search-item-title">{{ item.title }}</div>
-            <div class="search-item-artist">{{ item.author }}</div>
+            <div class="search-item-title">{{ item.name }}</div>
+            <div class="search-item-artist">{{ item.artist }}</div>
           </div>
           <el-button size="small" type="primary" text>{{ t('momentForm.select') }}</el-button>
         </div>
@@ -598,7 +591,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, watch } from 'vue';
+import { ref, reactive, computed, watch, onBeforeUnmount } from 'vue';
 import { ElMessage } from 'element-plus';
 import {
   Location,
@@ -611,11 +604,10 @@ import {
   Timer,
   Microphone,
 } from '@element-plus/icons-vue';
-import type { CreateMomentRequest, UpdateMomentRequest, Moment } from '@/types/moment';
-import { createMoment, updateMoment } from '@/api/moment';
+import type { CreateMomentRequest, UpdateMomentRequest, Moment, MomentMusic } from '@/types/moment';
+import { createMoment, updateMoment, resolveMomentMusic, searchMomentMusic } from '@/api/moment';
 import { fetchLinkInfo, parseVideo } from '@/api/tools';
 import { uploadFile } from '@/api/file';
-import { getSettingGroup } from '@/api/sysconfig';
 import { formatForBackend, parseBackendDate } from '@/utils/date';
 import { getTimezone } from '@/utils/timezone';
 import { t } from '@/utils/i18n';
@@ -655,31 +647,30 @@ const imageUrlInput = ref('');
 const videoUrlInput = ref('');
 const audioUrlInput = ref('');
 
-// 音乐信息
-interface MusicInfo {
-  title: string;
-  artist: string;
-  pic: string;
-  type: 'song' | 'album' | 'artist' | 'playlist'; // 音乐类型
-  server: 'netease' | 'tencent'; // 平台
-}
-const musicInfo = ref<MusicInfo | null>(null);
+// 选曲和预览只使用站内管理接口，保存后按动态 ID 访问音频。
 const fetchingMusic = ref(false);
-
-// 音乐搜索相关
-interface MusicSearchItem {
-  title: string;
-  author: string;
-  url: string;
-  pic: string;
-  lrc: string;
-}
 const musicSearchDialogVisible = ref(false);
 const musicSearchKeyword = ref('');
-const musicSearchResults = ref<MusicSearchItem[]>([]);
+const musicSearchResults = ref<MomentMusic[]>([]);
 const searchingMusic = ref(false);
 const hasSearched = ref(false);
-const metingApiUrl = ref('https://meting.flec.top/api');
+let previewRequest: AbortController | undefined;
+let searchRequest: AbortController | undefined;
+
+function musicLabel(music: MomentMusic) {
+  const servers = {
+    netease: t('momentForm.serverNetease'),
+    tencent: t('momentForm.serverTencent'),
+    kugou: t('music.kugou'),
+  };
+  const types = {
+    song: t('momentForm.musicTypeSong'),
+    album: t('momentForm.musicTypeAlbum'),
+    artist: t('momentForm.musicTypeArtist'),
+    playlist: t('momentForm.musicTypePlaylist'),
+  };
+  return `${servers[music.server] || music.server} · ${types[music.type] || music.type}`;
+}
 
 // 图片数据项
 interface ImageItem {
@@ -723,6 +714,13 @@ const formData = reactive<CreateMomentRequest>({
   is_publish: true,
 });
 const publishTime = ref<Date | null>(null);
+const musicInfo = computed(() => (formData.content.music?.name ? formData.content.music : null));
+const musicPlaceholder = computed(() => {
+  const music = formData.content.music;
+  if (music?.server === 'kugou' && music.type === 'song') return t('momentForm.kugouHash');
+  if (music?.server === 'kugou' && music.type === 'playlist') return t('momentForm.kugouPlaylist');
+  return t('momentForm.musicIdPlaceholder');
+});
 
 // 计算属性
 const otherContentPreviews = computed(() => {
@@ -736,30 +734,13 @@ const otherContentPreviews = computed(() => {
     });
   }
   if (formData.content.music?.id) {
-    const MUSIC_LABELS = {
-      type: {
-        song: t('momentForm.musicTypeSong'),
-        album: t('momentForm.musicTypeAlbum'),
-        artist: t('momentForm.musicTypeArtist'),
-        playlist: t('momentForm.musicTypePlaylist'),
-      },
-      server: {
-        netease: t('momentForm.serverNetease'),
-        tencent: t('momentForm.serverTencent'),
-      },
-    };
-
     const music = formData.content.music;
-    const info = musicInfo.value;
-    const typeLabel = info?.type ? MUSIC_LABELS.type[info.type] : music.type;
-    const serverLabel = info?.server ? MUSIC_LABELS.server[info.server] : music.server;
-
     previews.push({
       type: 'music',
-      title: info?.title || t('momentForm.unknownSong'),
-      artist: info?.artist || `${music.server} - ${music.type}`,
-      cover: info?.pic || '',
-      musicType: info ? `${serverLabel} · ${typeLabel}` : `${music.server} - ${music.type}`,
+      title: music.name || t('momentForm.unknownSong'),
+      artist: music.artist || music.id,
+      cover: music.cover || '',
+      musicType: musicLabel(music),
     });
   }
   if (videoItem.value) {
@@ -820,13 +801,9 @@ const resetForm = () => {
   imageUrlInput.value = '';
   videoUrlInput.value = '';
   audioUrlInput.value = '';
-  musicInfo.value = null;
-
-  // 重置音乐搜索状态
+  clearMusicPreview();
+  clearMusicSearch();
   musicSearchDialogVisible.value = false;
-  musicSearchKeyword.value = '';
-  musicSearchResults.value = [];
-  hasSearched.value = false;
 
   // 关闭所有dialog
   linkDialogVisible.value = false;
@@ -862,115 +839,92 @@ const handleParseLink = async () => {
   }
 };
 
-// 音乐解析函数
-const handleParseMusic = async () => {
-  if (
-    !formData.content.music?.server ||
-    !formData.content.music?.type ||
-    !formData.content.music?.id
-  ) {
+function clearMusicPreview() {
+  previewRequest?.abort();
+  fetchingMusic.value = false;
+  const music = formData.content.music;
+  if (music) {
+    delete music.name;
+    delete music.artist;
+    delete music.cover;
+  }
+}
+
+function clearMusicSearch() {
+  searchRequest?.abort();
+  searchingMusic.value = false;
+  musicSearchKeyword.value = '';
+  musicSearchResults.value = [];
+  hasSearched.value = false;
+}
+
+function resetMusicSource() {
+  clearMusicPreview();
+  clearMusicSearch();
+  if (formData.content.music) formData.content.music.id = '';
+}
+
+async function handleParseMusic() {
+  const music = formData.content.music;
+  if (!music?.id?.trim()) {
     ElMessage.warning(t('momentForm.musicFieldsRequired'));
     return;
   }
-
+  if (fetchingMusic.value) return;
+  const controller = new AbortController();
+  previewRequest = controller;
   fetchingMusic.value = true;
   try {
-    const { server, type, id } = formData.content.music;
-    const apiUrl = `${metingApiUrl.value}?server=${server}&type=${type}&id=${id}`;
-
-    const response = await fetch(apiUrl);
-    const data = await response.json();
-
-    if (data && data.length > 0) {
-      const info = data[0];
-      musicInfo.value = {
-        title: info.name || info.title || t('momentForm.unknownSong'),
-        artist: info.artist || info.author || t('momentForm.unknownArtist'),
-        pic: info.pic || info.cover || '',
-        type: type as 'song' | 'album' | 'artist' | 'playlist',
-        server: server as 'netease' | 'tencent',
-      };
-    } else {
-      throw new Error('未获取到音乐信息');
+    const item = await resolveMomentMusic(music, controller.signal);
+    if (!controller.signal.aborted) formData.content.music = item;
+  } catch (error) {
+    if (!controller.signal.aborted) {
+      ElMessage.error((error as Error).message || t('momentForm.musicParseFailed'));
     }
-  } catch (_error) {
-    ElMessage.error(t('momentForm.musicParseFailed'));
-    musicInfo.value = null;
   } finally {
-    fetchingMusic.value = false;
+    if (previewRequest === controller) fetchingMusic.value = false;
   }
-};
+}
 
-/**
- * 从URL中提取音乐ID
- * @param url - 音乐URL
- * @returns 音乐ID
- */
-const extractMusicIdFromUrl = (url: string): string => {
-  // 匹配 id=数字 或 id=数字& 的模式
-  const match = url.match(/[?&]id=(\d+)/);
-  return match?.[1] ?? '';
-};
-
-/**
- * 搜索网易云音乐
- */
-const handleSearchMusic = async () => {
+async function handleSearchMusic() {
+  const provider = formData.content.music?.server;
+  if (!provider || provider === 'tencent') return;
   const keyword = musicSearchKeyword.value.trim();
   if (!keyword) {
     ElMessage.warning(t('momentForm.keywordRequired'));
     return;
   }
-
-  searchingMusic.value = true;
-  hasSearched.value = true;
-
-  try {
-    const apiUrl = `${metingApiUrl.value}?server=netease&type=search&id=${encodeURIComponent(keyword)}`;
-    const response = await fetch(apiUrl);
-    const data = await response.json();
-    musicSearchResults.value = Array.isArray(data) ? data : [];
-  } catch {
-    ElMessage.error(t('momentForm.searchFailed'));
-    musicSearchResults.value = [];
-  } finally {
-    searchingMusic.value = false;
-  }
-};
-
-/**
- * 选择搜索结果中的音乐
- * @param item - 搜索到的音乐项
- */
-const selectMusic = (item: MusicSearchItem) => {
-  const musicId = extractMusicIdFromUrl(item.url);
-  if (!musicId) {
-    ElMessage.error(t('momentForm.musicIdUnavailable'));
-    return;
-  }
-
-  // 回填到音乐Dialog
-  formData.content.music!.id = musicId;
-  formData.content.music!.server = 'netease';
-  formData.content.music!.type = 'song';
-
-  // 更新音乐信息预览
-  musicInfo.value = {
-    title: item.title,
-    artist: item.author,
-    pic: item.pic,
-    type: 'song',
-    server: 'netease',
-  };
-
-  // 关闭搜索Dialog
-  musicSearchDialogVisible.value = false;
-
-  // 清空搜索状态
-  musicSearchKeyword.value = '';
+  searchRequest?.abort();
+  const controller = new AbortController();
+  searchRequest = controller;
   musicSearchResults.value = [];
+  searchingMusic.value = true;
   hasSearched.value = false;
-};
+  try {
+    const items = await searchMomentMusic(provider, keyword, controller.signal);
+    if (!controller.signal.aborted) {
+      musicSearchResults.value = items;
+      hasSearched.value = true;
+    }
+  } catch (error) {
+    if (!controller.signal.aborted) {
+      ElMessage.error((error as Error).message || t('momentForm.searchFailed'));
+    }
+  } finally {
+    if (searchRequest === controller) searchingMusic.value = false;
+  }
+}
+
+function selectMusic(item: MomentMusic) {
+  clearMusicPreview();
+  formData.content.music = { ...item };
+  musicSearchDialogVisible.value = false;
+}
+
+onBeforeUnmount(() => {
+  previewRequest?.abort();
+  searchRequest?.abort();
+});
 
 // 本地上传图片
 const handleImageUpload = () => {
@@ -1159,7 +1113,7 @@ const removeContent = (type: string) => {
     },
     music: () => {
       formData.content.music = { server: 'netease', type: 'song', id: '' };
-      musicInfo.value = null;
+      clearMusicPreview();
     },
     video: () => {
       removeVideo();
@@ -1173,21 +1127,12 @@ const removeContent = (type: string) => {
 
 // 监听器
 watch(
-  () => props.editMoment,
-  async moment => {
+  [() => props.modelValue, () => props.editMoment],
+  ([opened, moment]) => {
     resetForm();
-
-    // 获取 Meting-API 配置
-    try {
-      const blogSettings = await getSettingGroup('blog');
-      const apiUrl = blogSettings['blog.meting_api'] || '';
-      if (apiUrl) metingApiUrl.value = apiUrl;
-    } catch {
-      // 使用默认值
-    }
-
-    if (moment) {
+    if (opened && moment) {
       Object.assign(formData.content, moment.content);
+      if (moment.content.music) formData.content.music = { ...moment.content.music };
       formData.is_publish = moment.is_publish;
       publishTime.value = parseBackendDate(moment.publish_time);
 
@@ -1297,12 +1242,16 @@ const handleSubmit = async () => {
     if (uploadedAudio?.trim()) {
       content.audio = { url: uploadedAudio.trim() };
     }
-    if (formData.content.music?.id?.trim()) {
-      content.music = {
-        server: formData.content.music.server,
-        type: formData.content.music.type,
-        id: formData.content.music.id.trim(),
-      };
+    const music = formData.content.music;
+    if (music?.id?.trim()) {
+      content.music = { server: music.server, type: music.type, id: music.id.trim() };
+      if (music.type === 'song' && music.name && music.server !== 'tencent') {
+        Object.assign(content.music, {
+          name: music.name,
+          artist: music.artist,
+          cover: music.cover,
+        });
+      }
     }
     if (formData.content.link?.url?.trim()) {
       content.link = { url: formData.content.link.url.trim() };

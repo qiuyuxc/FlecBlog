@@ -1,9 +1,12 @@
 package v1
 
 import (
+	"net/http"
+
 	"flec_blog/internal/dto"
 	"flec_blog/internal/model"
 	"flec_blog/internal/service"
+	"flec_blog/pkg/errcode"
 	"flec_blog/pkg/response"
 
 	"github.com/gin-gonic/gin"
@@ -30,6 +33,31 @@ func NewThemeHandler(themeService *service.ThemeService) *ThemeHandler {
 //	@Router			/themes [get]
 func (h *ThemeHandler) GetForWeb(ctx *gin.Context) {
 	result, err := h.themeService.GetThemeConfigForWeb()
+	if err != nil {
+		response.Error(ctx, err)
+		return
+	}
+	response.Success(ctx, result)
+}
+
+// SimulateDonation 意念赞助，返回本次送出的灵感点数。
+// @Summary 意念赞助（免费）
+// @Tags 主题
+// @Accept json
+// @Produce json
+// @Param request body dto.DonationSimulationRequest true "灵感点数，可选 1、6、18"
+// @Success 200 {object} response.Response{data=dto.DonationSimulation}
+// @Failure 404 {object} response.Response
+// @Router /donations/simulate [post]
+func (h *ThemeHandler) SimulateDonation(ctx *gin.Context) {
+	ctx.Header("Cache-Control", "no-store")
+	ctx.Request.Body = http.MaxBytesReader(ctx.Writer, ctx.Request.Body, 1024)
+	var request dto.DonationSimulationRequest
+	if err := ctx.ShouldBindJSON(&request); err != nil {
+		response.Error(ctx, errcode.InvalidParams)
+		return
+	}
+	result, err := h.themeService.SimulateDonation(request.Amount)
 	if err != nil {
 		response.Error(ctx, err)
 		return

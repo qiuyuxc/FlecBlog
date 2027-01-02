@@ -7,12 +7,15 @@
           <el-button
             type="primary"
             :loading="saving"
-            :disabled="loading || !canEditTheme || !themeConfig"
+            :disabled="formDisabled || !themeConfig"
             @click="handleSave"
           >
             {{ t('theme.saveConfig') }}
           </el-button>
-          <el-button :disabled="loading || !themeConfig" @click="() => loadThemeConfig()">
+          <el-button
+            :disabled="loading || saving || uploadingList || !themeConfig"
+            @click="() => loadThemeConfig()"
+          >
             {{ t('common.reset') }}
           </el-button>
         </div>
@@ -77,7 +80,7 @@
                   :placeholder="
                     fieldPlaceholder(field.placeholder) || t('theme.placeholder.select')
                   "
-                  :clearable="key !== 'music_chart' && key !== 'music_server'"
+                  :clearable="!key.startsWith('music_')"
                   filterable
                 >
                   <el-option
@@ -159,6 +162,7 @@
                   :default-item="buildDefaultItem(field['x-item-fields'])"
                   upload-type="theme_image"
                   :disabled="formDisabled"
+                  @uploading="uploadingList = $event"
                 />
 
                 <el-input
@@ -182,15 +186,13 @@
                   <MusicAccount
                     provider="netease"
                     :show-login="
-                      configValues.music_radio_enabled ||
+                      radioUses('netease') ||
                       !['tencent', 'kugou'].includes(configValues.music_server)
                     "
                   />
                   <MusicAccount
                     provider="kugou"
-                    :show-login="
-                      configValues.music_radio_enabled || configValues.music_server === 'kugou'
-                    "
+                    :show-login="radioUses('kugou') || configValues.music_server === 'kugou'"
                   />
                 </template>
               </el-form-item>
@@ -265,6 +267,7 @@ const activeTab = ref(
 );
 const loading = ref(false);
 const saving = ref(false);
+const uploadingList = ref(false);
 const themeConfig = ref<ThemeConfigResponse | null>(null);
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const configValues = ref<Record<string, any>>({});
@@ -285,12 +288,21 @@ const setImageUploaderRef = (key: string, el: unknown) => {
 };
 
 const canEditTheme = computed(() => isSuperAdmin());
-const formDisabled = computed(() => loading.value || saving.value || !canEditTheme.value);
+const formDisabled = computed(
+  () => loading.value || saving.value || uploadingList.value || !canEditTheme.value
+);
 
 const originalConfigValues = ref<Record<string, unknown>>({});
 
+function radioUses(provider: string) {
+  const { music_radio_enabled, music_radio_source } = configValues.value;
+  return music_radio_enabled && (music_radio_source === 'all' || music_radio_source === provider);
+}
+
 function showField(key: string) {
   const server = configValues.value.music_server;
+  if (key === 'music_radio_source') return configValues.value.music_radio_enabled;
+  if (key === 'ad_slots') return configValues.value.ads_enabled;
   if (key === 'music_id') return server !== 'netease_top' && server !== 'kugou';
   if (key === 'music_chart') return server === 'netease_top';
   if (key === 'music_kugou_id' || key === 'music_kugou_share') return server === 'kugou';
@@ -636,6 +648,23 @@ onMounted(() => {
 
     :deep(.el-form-item__label) {
       font-size: 13px;
+    }
+
+    :deep(.json-list-editor .editor-item:not(.add-row)) {
+      flex-wrap: wrap;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--el-border-color-lighter);
+
+      > .el-input,
+      > .el-select {
+        flex: 1 0 100%;
+        min-width: 0;
+      }
+
+      > .el-button:last-child {
+        order: -1;
+        margin-right: auto;
+      }
     }
 
     .theme-tabs {

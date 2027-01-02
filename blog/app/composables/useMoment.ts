@@ -21,14 +21,14 @@ export function useMomentList(
 }
 
 /**
- * 音乐播放器状态管理（通过 Meting API 加载音频信息）
+ * 动态音乐播放器状态管理
  * @param music - 音乐数据 { server, type, id }，支持 ref / computed / getter
  * @returns tracks - 音轨列表
  * @returns loading / error - 加载状态
  * @returns load - 加载音乐
  * @returns fetchLyrics(lrc) - 解析歌词
  */
-export function useMusic(music: MaybeRefOrGetter<MusicSource>) {
+export function useMusic(music: MaybeRefOrGetter<MusicSource>, momentId: number) {
   const { fetchTracks, fetchLyrics } = useMeting();
 
   const tracks = ref<AudioTrack[]>([]);
@@ -38,8 +38,8 @@ export function useMusic(music: MaybeRefOrGetter<MusicSource>) {
   const load = async () => {
     loading.value = true;
     try {
-      tracks.value = await fetchTracks(toValue(music));
-      error.value = false;
+      tracks.value = await fetchTracks(toValue(music), momentId);
+      error.value = tracks.value.length === 0;
     } catch {
       error.value = true;
     } finally {

@@ -46,6 +46,7 @@ useSeoMeta({
 
 <template>
   <div>
+    <UiAdSlot position="home" />
     <!-- 瀑布流布局 -->
     <div
       v-if="homeLayout === 'waterfall'"

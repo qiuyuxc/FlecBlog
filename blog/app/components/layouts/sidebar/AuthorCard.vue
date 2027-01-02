@@ -52,7 +52,7 @@ const contacts = computed(() => {
         :aria-label="$t('nav.visitContact', { name: contact.name })"
         rel="noopener noreferrer"
       >
-        <i :class="contact.icon" aria-hidden="true" />
+        <UiThemeIcon :icon="contact.icon" />
       </a>
     </div>
   </div>

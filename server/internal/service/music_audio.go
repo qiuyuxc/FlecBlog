@@ -227,7 +227,7 @@ func (s *MusicService) ServeAudio(w http.ResponseWriter, r *http.Request, key st
 	return s.serveSongAudio(w, r, key, song)
 }
 
-// 歌单与点歌共用播放限制、实时授权检查、试听裁剪和 Range 处理。
+// 歌单、动态与点歌共用播放限制、实时授权检查、试听裁剪和 Range 处理。
 func (s *MusicService) serveSongAudio(w http.ResponseWriter, r *http.Request, key string, song musicapi.Song) error {
 	ctx := r.Context()
 	var account musicAccount

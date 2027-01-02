@@ -8,6 +8,7 @@ const isArticlePage = computed(() => route.meta.typeHeader === 'post');
 <template>
   <aside id="sidebar">
     <LayoutsSidebarAuthorCard />
+    <UiAdSlot position="sidebar" />
     <FeaturesMomentWidget v-if="route.path === '/'" />
     <LayoutsSidebarAnnouncementCard v-else />
     <div class="sticky-sidebar">

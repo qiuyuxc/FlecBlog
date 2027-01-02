@@ -48,7 +48,7 @@ func TestRadioSearchAndPlaybackCredentials(t *testing.T) {
 		if track.Provider != provider || track.Artist != "Artist" || track.Album != "Album" || track.Duration != 123 {
 			t.Fatal("曲目信息或时长单位不正确")
 		}
-		ref, err := svc.radioSong(track.Key, track.Token)
+		ref, err := svc.radioSong(provider, track.Key, track.Token)
 		if err != nil || ref.AccountProvider() != provider {
 			t.Fatal("曲目凭证未能还原正确的平台", err)
 		}
@@ -63,13 +63,16 @@ func TestRadioSearchAndPlaybackCredentials(t *testing.T) {
 	if err != nil || bytes.Contains(data, []byte(hash)) {
 		t.Fatal("搜索响应泄露了上游曲目标识")
 	}
+	if _, err := svc.radioSong("kugou", netease.Key, netease.Token); !errors.Is(err, errcode.NotFound) {
+		t.Fatal("仅开放酷狗时，已签发的网易云凭证应停用")
+	}
 	for _, token := range []string{"", netease.Token, kugou.Token + "x"} {
-		if _, err := svc.radioSong(kugou.Key, token); !errors.Is(err, musicapi.ErrNoAudio) {
+		if _, err := svc.radioSong("all", kugou.Key, token); !errors.Is(err, musicapi.ErrNoAudio) {
 			t.Fatal("应拒绝空、错配或修改过的曲目凭证")
 		}
 	}
 	svc.radioCodec.MaxAge(-1)
-	if _, err := svc.radioSong(kugou.Key, kugou.Token); !errors.Is(err, musicapi.ErrNoAudio) {
+	if _, err := svc.radioSong("all", kugou.Key, kugou.Token); !errors.Is(err, musicapi.ErrNoAudio) {
 		t.Fatal("过期凭证应失效")
 	}
 }
@@ -102,7 +105,10 @@ func TestRadioSearchValidationAndMeting(t *testing.T) {
 	if err != nil || bytes.Contains(data, []byte("audio.example.org")) {
 		t.Fatal("搜索结果应隐藏临时音源地址")
 	}
-	song, err := svc.radioSong(tracks[0].Key, tracks[0].Token)
+	if _, err := svc.radioSong("netease", tracks[0].Key, tracks[0].Token); !errors.Is(err, errcode.NotFound) {
+		t.Fatal("即使是匿名试听，电台也应限制平台")
+	}
+	song, err := svc.radioSong("kugou", tracks[0].Key, tracks[0].Token)
 	if err != nil || song.URL != source || song.AccountProvider() != "" {
 		t.Fatal("Meting 试听应使用匿名音源", err)
 	}

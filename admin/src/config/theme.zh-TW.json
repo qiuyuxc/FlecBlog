@@ -119,8 +119,8 @@
         },
         {
           "key": "icon",
-          "type": "text",
-          "placeholder": "圖示類名"
+          "type": "upload",
+          "placeholder": "圖示類名或圖片"
         },
         {
           "key": "url",
@@ -141,8 +141,8 @@
         },
         {
           "key": "icon",
-          "type": "text",
-          "placeholder": "圖示類名",
+          "type": "upload",
+          "placeholder": "圖示類名或圖片",
           "width": 2
         },
         {
@@ -178,8 +178,28 @@
     "music_radio_enabled": {
       "type": "boolean",
       "title": "電台點歌",
-      "description": "訪客可在 /radio 點播網易雲和酷狗歌曲。",
+      "description": "開啟後顯示 /radio 點歌頁。",
       "default": false
+    },
+    "music_radio_source": {
+      "type": "string",
+      "title": "電台音源",
+      "description": "僅用於點歌，獨立於懸浮播放器。",
+      "enum": [
+        {
+          "label": "網易雲音樂和酷狗概念版",
+          "value": "all"
+        },
+        {
+          "label": "僅網易雲音樂",
+          "value": "netease"
+        },
+        {
+          "label": "僅酷狗概念版",
+          "value": "kugou"
+        }
+      ],
+      "default": "all"
     },
     "music_server": {
       "type": "string",
@@ -268,18 +288,86 @@
     "donation_methods": {
       "type": "array",
       "title": "讚賞方式",
+      "description": "可填二維碼或連結。兩項都填時，掃碼頁也會顯示連結。",
       "default": [],
-      "max": 3,
       "x-item-fields": [
         {
           "key": "name",
           "type": "text",
-          "placeholder": "讚賞方式"
+          "placeholder": "方式名稱"
+        },
+        {
+          "key": "icon",
+          "type": "upload",
+          "placeholder": "圖示類名或圖片"
         },
         {
           "key": "qrcode",
           "type": "upload",
-          "placeholder": "讚賞二維碼"
+          "placeholder": "收款二維碼"
+        },
+        {
+          "key": "url",
+          "type": "text",
+          "placeholder": "跳轉連結"
+        }
+      ]
+    },
+    "donation_demo_enabled": {
+      "type": "boolean",
+      "title": "意念贊助",
+      "description": "讓讀者用「靈感」免費贊助，可單獨開啟。",
+      "default": false
+    },
+    "ads_enabled": {
+      "type": "boolean",
+      "title": "顯示廣告",
+      "default": false
+    },
+    "ad_slots": {
+      "type": "array",
+      "title": "廣告位",
+      "description": "可放圖片或文字，連結選填。",
+      "default": [],
+      "x-item-fields": [
+        {
+          "key": "position",
+          "type": "select",
+          "placeholder": "顯示位置",
+          "default": "home",
+          "options": [
+            {
+              "label": "首頁列表上方",
+              "value": "home"
+            },
+            {
+              "label": "側欄",
+              "value": "sidebar"
+            },
+            {
+              "label": "文章末尾",
+              "value": "article"
+            },
+            {
+              "label": "頁腳上方",
+              "value": "footer"
+            }
+          ]
+        },
+        {
+          "key": "title",
+          "type": "text",
+          "placeholder": "廣告文字或圖片說明"
+        },
+        {
+          "key": "image",
+          "type": "upload",
+          "placeholder": "廣告圖片"
+        },
+        {
+          "key": "url",
+          "type": "text",
+          "placeholder": "跳轉連結"
         }
       ]
     },

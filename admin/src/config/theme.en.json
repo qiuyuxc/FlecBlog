@@ -87,7 +87,7 @@
       "default": [],
       "x-item-fields": [
         { "key": "name", "type": "text", "placeholder": "Platform Name" },
-        { "key": "icon", "type": "text", "placeholder": "Icon Class" },
+        { "key": "icon", "type": "upload", "placeholder": "Icon class or image" },
         { "key": "url",  "type": "text", "placeholder": "Link URL" }
       ]
     },
@@ -97,7 +97,7 @@
       "default": [],
       "x-item-fields": [
         { "key": "name", "type": "text", "placeholder": "Platform Name" },
-        { "key": "icon", "type": "text", "placeholder": "Icon Class", "width": 2 },
+        { "key": "icon", "type": "upload", "placeholder": "Icon class or image", "width": 2 },
         { "key": "url",  "type": "text", "placeholder": "Link URL", "width": 2 },
         { "key": "position", "type": "select", "placeholder": "Position", "options": [{ "label": "Left", "value": "left" }, { "label": "Right", "value": "right" }] }
       ]
@@ -112,8 +112,28 @@
     "music_radio_enabled": {
       "type": "boolean",
       "title": "Song requests",
-      "description": "Let visitors request NetEase and KuGou songs at /radio.",
+      "description": "Show the request page at /radio.",
       "default": false
+    },
+    "music_radio_source": {
+      "type": "string",
+      "title": "Radio sources",
+      "description": "Applies only to song requests.",
+      "enum": [
+        {
+          "label": "NetEase and KuGou Concept",
+          "value": "all"
+        },
+        {
+          "label": "NetEase only",
+          "value": "netease"
+        },
+        {
+          "label": "KuGou Concept only",
+          "value": "kugou"
+        }
+      ],
+      "default": "all"
     },
     "music_server": {
       "type": "string",
@@ -178,18 +198,86 @@
     "donation_methods": {
       "type": "array",
       "title": "Donation Methods",
+      "description": "Add a QR code or a link. If you add both, the link appears below the code.",
       "default": [],
-      "max": 3,
       "x-item-fields": [
         {
           "key": "name",
           "type": "text",
-          "placeholder": "Donation Method"
+          "placeholder": "Method name"
+        },
+        {
+          "key": "icon",
+          "type": "upload",
+          "placeholder": "Icon class or image"
         },
         {
           "key": "qrcode",
           "type": "upload",
-          "placeholder": "Donation QR Code"
+          "placeholder": "Payment QR code"
+        },
+        {
+          "key": "url",
+          "type": "text",
+          "placeholder": "Destination URL"
+        }
+      ]
+    },
+    "donation_demo_enabled": {
+      "type": "boolean",
+      "title": "Support in Spirit",
+      "description": "Let readers send Inspiration for free. You can enable this option on its own.",
+      "default": false
+    },
+    "ads_enabled": {
+      "type": "boolean",
+      "title": "Show ads",
+      "default": false
+    },
+    "ad_slots": {
+      "type": "array",
+      "title": "Ad placements",
+      "description": "Use an image or text, with an optional link.",
+      "default": [],
+      "x-item-fields": [
+        {
+          "key": "position",
+          "type": "select",
+          "placeholder": "Placement",
+          "default": "home",
+          "options": [
+            {
+              "label": "Above home feed",
+              "value": "home"
+            },
+            {
+              "label": "Sidebar",
+              "value": "sidebar"
+            },
+            {
+              "label": "End of post",
+              "value": "article"
+            },
+            {
+              "label": "Above footer",
+              "value": "footer"
+            }
+          ]
+        },
+        {
+          "key": "title",
+          "type": "text",
+          "placeholder": "Ad text or image description"
+        },
+        {
+          "key": "image",
+          "type": "upload",
+          "placeholder": "Ad image"
+        },
+        {
+          "key": "url",
+          "type": "text",
+          "placeholder": "Destination URL"
         }
       ]
     },

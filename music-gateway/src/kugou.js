@@ -13,6 +13,9 @@ const detail = require('kugoumusicapi/module/user_detail');
 const membership = require('kugoumusicapi/module/user_vip_detail');
 const playlistTracks = require('kugoumusicapi/module/playlist_track_all');
 const search = require('kugoumusicapi/module/search');
+const audio = require('kugoumusicapi/module/audio');
+const albumSongs = require('kugoumusicapi/module/album_songs');
+const artistSongs = require('kugoumusicapi/module/artist_audios');
 const findLyric = require('kugoumusicapi/module/search_lyric');
 const downloadLyric = require('kugoumusicapi/module/lyric');
 const songURL = require('kugoumusicapi/module/song_url');
@@ -141,6 +144,41 @@ function kugouRoutes(request = createRequest) {
         };
       });
       return { status: 1, data: { count: data.count, begin_idx: data.begin_idx, songs } };
+    }),
+
+    '/kugou/audio': route({ hash: isHash }, async ({ hash }) => {
+      const { data } = await call(audio, { hash, cookie: publicDevice });
+      const song = data?.find(item => item.hash?.toLowerCase() === hash.toLowerCase());
+      if (!song || Number(song.is_publish) === 0) return { status: 1, data: [] };
+      return { status: 1, data: [{ hash: song.hash, audio_name: song.audio_name }] };
+    }),
+
+    '/kugou/album/songs': route({
+      id: isID, page: value => Number.isInteger(value) && value > 0 && value <= 334,
+      pagesize: value => value === 30,
+    }, async params => {
+      const { data } = await call(albumSongs, { ...params, cookie: publicDevice });
+      if (!Array.isArray(data?.songs)) throw new GatewayError(502);
+      const songs = data.songs.slice(0, 30).map(({ audio_info, base, album_info, trans_param }) => {
+        if (!audio_info?.hash || Number(base?.is_publish) === 0) return {};
+        return {
+          audio_info: { hash: audio_info.hash },
+          base: { audio_name: base?.audio_name, author_name: base?.author_name },
+          album_info: { cover: album_info?.cover || trans_param?.union_cover },
+        };
+      });
+      return { status: 1, data: { total: data.total, songs } };
+    }),
+
+    '/kugou/artist/audios': route({
+      id: isID, sort: value => value === 'hot', pagesize: value => value === 30,
+    }, async params => {
+      const { data } = await call(artistSongs, { ...params, cookie: publicDevice });
+      if (!Array.isArray(data)) throw new GatewayError(502);
+      const songs = data.slice(0, 30).map(({ hash, audio_name, author_name, trans_param }) => ({
+        hash, audio_name, author_name, trans_param: { union_cover: trans_param?.union_cover },
+      }));
+      return { status: 1, data: songs };
     }),
 
     '/kugou/search': route({

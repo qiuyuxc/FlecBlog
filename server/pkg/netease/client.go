@@ -166,6 +166,40 @@ func (t track) song() Song {
 	return Song{ID: t.ID, Name: t.Name, Artist: strings.Join(artists, " / "), Album: t.Al.Name, Cover: t.Al.PicURL, Duration: t.Dt / 1000}
 }
 
+// Tracks 读取动态中的单曲、专辑或歌手热门歌曲，按曲目 ID 一一匹配播放权限。
+func (c *Client) Tracks(ctx context.Context, kind, id string) ([]Song, error) {
+	var result struct{ Songs, HotSongs []track }
+	path, param := "", "id"
+	switch kind {
+	case "song":
+		path, param = "/song/detail", "ids"
+	case "album":
+		path = "/album"
+	case "artist":
+		path = "/artists"
+	default:
+		return nil, ErrNoAudio
+	}
+	if err := c.post(ctx, path, map[string]string{param: id}, &result); err != nil {
+		return nil, err
+	}
+	items := result.Songs
+	if kind == "artist" {
+		items = result.HotSongs
+	}
+	songs := make([]Song, 0, len(items))
+	for _, item := range items {
+		if item.ID <= 0 || (kind == "song" && strconv.FormatInt(item.ID, 10) != id) {
+			continue
+		}
+		songs = append(songs, item.song())
+	}
+	if len(songs) == 0 {
+		return nil, ErrNoAudio
+	}
+	return songs, nil
+}
+
 // Search 仅搜索公开单曲，授权留到播放时按曲目校验。
 func (c *Client) Search(ctx context.Context, keyword string) ([]Song, error) {
 	var response struct{ Result struct{ Songs []track } }

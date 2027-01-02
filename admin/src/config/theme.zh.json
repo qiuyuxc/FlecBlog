@@ -87,7 +87,7 @@
       "default": [],
       "x-item-fields": [
         { "key": "name", "type": "text", "placeholder": "平台名称" },
-        { "key": "icon", "type": "text", "placeholder": "图标类名" },
+        { "key": "icon", "type": "upload", "placeholder": "图标类名或图片" },
         { "key": "url",  "type": "text", "placeholder": "链接地址" }
       ]
     },
@@ -97,7 +97,7 @@
       "default": [],
       "x-item-fields": [
         { "key": "name", "type": "text", "placeholder": "平台名称" },
-        { "key": "icon", "type": "text", "placeholder": "图标类名", "width": 2 },
+        { "key": "icon", "type": "upload", "placeholder": "图标类名或图片", "width": 2 },
         { "key": "url",  "type": "text", "placeholder": "链接地址", "width": 2 },
         { "key": "position", "type": "select", "placeholder": "位置", "options": [{ "label": "左", "value": "left" }, { "label": "右", "value": "right" }] }
       ]
@@ -112,8 +112,28 @@
     "music_radio_enabled": {
       "type": "boolean",
       "title": "电台点歌",
-      "description": "访客可在 /radio 点播网易云和酷狗歌曲。",
+      "description": "开启后显示 /radio 点歌页。",
       "default": false
+    },
+    "music_radio_source": {
+      "type": "string",
+      "title": "电台音源",
+      "description": "仅用于点歌，独立于悬浮播放器。",
+      "enum": [
+        {
+          "label": "网易云音乐和酷狗概念版",
+          "value": "all"
+        },
+        {
+          "label": "仅网易云音乐",
+          "value": "netease"
+        },
+        {
+          "label": "仅酷狗概念版",
+          "value": "kugou"
+        }
+      ],
+      "default": "all"
     },
     "music_server": {
       "type": "string",
@@ -178,18 +198,86 @@
     "donation_methods": {
       "type": "array",
       "title": "赞赏方式",
+      "description": "可填二维码或链接。两项都填时，扫码页也会显示链接。",
       "default": [],
-      "max": 3,
       "x-item-fields": [
         {
           "key": "name",
           "type": "text",
-          "placeholder": "赞赏方式"
+          "placeholder": "方式名称"
+        },
+        {
+          "key": "icon",
+          "type": "upload",
+          "placeholder": "图标类名或图片"
         },
         {
           "key": "qrcode",
           "type": "upload",
-          "placeholder": "赞赏二维码"
+          "placeholder": "收款二维码"
+        },
+        {
+          "key": "url",
+          "type": "text",
+          "placeholder": "跳转链接"
+        }
+      ]
+    },
+    "donation_demo_enabled": {
+      "type": "boolean",
+      "title": "意念赞助",
+      "description": "让读者用「灵感」免费赞助，可单独开启。",
+      "default": false
+    },
+    "ads_enabled": {
+      "type": "boolean",
+      "title": "显示广告",
+      "default": false
+    },
+    "ad_slots": {
+      "type": "array",
+      "title": "广告位",
+      "description": "可放图片或文字，链接选填。",
+      "default": [],
+      "x-item-fields": [
+        {
+          "key": "position",
+          "type": "select",
+          "placeholder": "展示位置",
+          "default": "home",
+          "options": [
+            {
+              "label": "首页列表上方",
+              "value": "home"
+            },
+            {
+              "label": "侧栏",
+              "value": "sidebar"
+            },
+            {
+              "label": "文章末尾",
+              "value": "article"
+            },
+            {
+              "label": "页脚上方",
+              "value": "footer"
+            }
+          ]
+        },
+        {
+          "key": "title",
+          "type": "text",
+          "placeholder": "广告文字或图片说明"
+        },
+        {
+          "key": "image",
+          "type": "upload",
+          "placeholder": "广告图片"
+        },
+        {
+          "key": "url",
+          "type": "text",
+          "placeholder": "跳转链接"
         }
       ]
     },

@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 const { getMenus } = useTheme();
-const footerMenus = getMenus('footer');
+const footerMenus = computed(() => getMenus('footer'));
 const { data: friendGroups, refresh, status } = await useFriends();
 
 // 刷新友链（包装成无参，供模板 @click 调用，避免把事件对象传进 refresh）
@@ -29,8 +29,22 @@ const randomFriends = computed(() => {
 <template>
   <div v-if="footerMenus.length > 0" class="footer-group">
     <div v-for="menu in footerMenus" :key="menu.id" class="group-item">
-      <div class="item-title" role="heading" aria-level="2">{{ menu.title }}</div>
-      <nav class="item-content" :aria-label="$t('nav.menuSection', { title: menu.title })">
+      <div class="item-title" role="heading" aria-level="2">
+        <a
+          v-if="themeLink(menu.url)"
+          :href="menu.url"
+          :target="isExternalLink(menu.url) ? '_blank' : undefined"
+          :rel="isExternalLink(menu.url) ? 'noopener noreferrer' : undefined"
+        >
+          <UiThemeIcon :icon="menu.icon" />{{ menu.title }}
+        </a>
+        <template v-else><UiThemeIcon :icon="menu.icon" />{{ menu.title }}</template>
+      </div>
+      <nav
+        v-if="menu.children?.length"
+        class="item-content"
+        :aria-label="$t('nav.menuSection', { title: menu.title })"
+      >
         <a
           v-for="child in menu.children"
           :key="child.id"
@@ -40,7 +54,8 @@ const randomFriends = computed(() => {
           :rel="isExternalLink(child.url) ? 'noopener noreferrer' : undefined"
           :aria-label="child.title"
         >
-          {{ child.title }}
+          <UiThemeIcon :icon="child.icon" />
+          <span>{{ child.title }}</span>
         </a>
       </nav>
     </div>
@@ -99,6 +114,7 @@ const randomFriends = computed(() => {
   .group-item {
     display: flex;
     flex-direction: column;
+    min-width: 0;
     gap: 16px;
 
     .item-title {
@@ -107,9 +123,23 @@ const randomFriends = computed(() => {
       margin-top: 0;
       margin-bottom: 0;
       width: fit-content;
+      max-width: calc(100% - 8px);
+      overflow-wrap: anywhere;
       display: flex;
       align-items: center;
       gap: 8px;
+
+      a {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: inherit;
+        min-width: 0;
+
+        &:hover {
+          color: var(--flec-footer-font-hover);
+        }
+      }
     }
 
     .friend-title {
@@ -145,15 +175,26 @@ const randomFriends = computed(() => {
 
       .content_link {
         color: var(--flec-footer-font);
-        line-height: 0.6rem;
+        line-height: 1.2;
         margin-right: auto;
         overflow: hidden;
         white-space: nowrap;
         text-overflow: ellipsis;
-        max-width: 100px;
+        max-width: min(100%, 12rem);
         cursor: pointer;
-        padding: 8px;
+        padding: 5px 8px;
         border-radius: 12px;
+
+        &:has(.theme-icon) {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+        }
+
+        span {
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
 
         &:hover {
           color: var(--flec-footer-font-hover);
@@ -176,14 +217,14 @@ const randomFriends = computed(() => {
 @media screen and (max-width: 768px) {
   .footer-group {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     padding: 0 12px;
   }
 }
 
 @media screen and (max-width: 400px) {
   .footer-group {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 </style>

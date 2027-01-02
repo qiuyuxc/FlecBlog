@@ -26,7 +26,7 @@ const contactsRight = computed(() => {
         target="_blank"
         rel="noopener noreferrer"
       >
-        <i :class="contact.icon" aria-hidden="true" />
+        <UiThemeIcon :icon="contact.icon" />
       </a>
     </div>
     <button
@@ -468,7 +468,7 @@ const contactsRight = computed(() => {
         target="_blank"
         rel="noopener noreferrer"
       >
-        <i :class="contact.icon" aria-hidden="true" />
+        <UiThemeIcon :icon="contact.icon" />
       </a>
     </div>
   </div>
@@ -497,7 +497,7 @@ const contactsRight = computed(() => {
       background: var(--flec-footer-icon-bg-hover);
       transform: scale(1.1);
 
-      i {
+      .theme-icon {
         color: var(--flec-footer-icon-hover);
       }
     }
@@ -511,7 +511,7 @@ const contactsRight = computed(() => {
       color: inherit;
     }
 
-    i {
+    .theme-icon {
       font-size: 1.4rem;
       pointer-events: none;
     }

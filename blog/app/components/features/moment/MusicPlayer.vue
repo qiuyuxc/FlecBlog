@@ -1,11 +1,9 @@
 <script lang="ts" setup>
 import type { MusicSource, AudioTrack, LyricLine } from '~~/types';
 
-/** 动态播放器实例序号，用于生成唯一发声权标识 */
-let playerSeq = 0;
-
 const props = defineProps<{
   music: MusicSource;
+  momentId: number;
 }>();
 
 const {
@@ -14,7 +12,7 @@ const {
   error: loadError,
   load,
   fetchLyrics,
-} = useMusic(() => props.music);
+} = useMusic(() => props.music, props.momentId);
 
 // 播放器状态
 const audioRef = ref<HTMLAudioElement | null>(null);
@@ -34,17 +32,26 @@ const hasPlaylist = computed(() => audioList.value.length > 1);
 const progress = computed(() => (duration.value ? (currentTime.value / duration.value) * 100 : 0));
 
 // 发声权
-const slotId = `moment-music-${++playerSeq}`;
+const slotId = `moment-music-${props.momentId}`;
 const { claim, release } = usePlaybackSlot(slotId, () => audioRef.value?.pause());
 
 // 播放/暂停切换
+const play = () => {
+  const track = currentTrack.value;
+  audioRef.value?.play().catch((error: DOMException) => {
+    if (
+      currentTrack.value === track &&
+      error.name !== 'AbortError' &&
+      error.name !== 'NotAllowedError'
+    ) {
+      handleAudioError();
+    }
+  });
+};
+
 const togglePlay = () => {
-  if (!audioRef.value || !currentTrack.value?.url) return;
-  if (isPlaying.value) {
-    audioRef.value.pause();
-  } else {
-    audioRef.value.play().catch(() => (loadError.value = true));
-  }
+  if (isPlaying.value) audioRef.value?.pause();
+  else play();
 };
 
 // 播放指定歌曲
@@ -53,10 +60,8 @@ const playTrack = async (index: number) => {
   currentIndex.value = index;
   showPlaylist.value = false;
 
-  const track = audioList.value[index];
-  lyrics.value = track?.lrc ? await fetchLyrics(track.lrc) : [];
-  currentLyricIndex.value = -1;
-  nextTick(() => audioRef.value?.play().catch(() => {}));
+  await nextTick();
+  play();
 };
 
 // 进度条点击跳转
@@ -88,8 +93,16 @@ const onTimeUpdate = () => {
   }
 };
 
-const onLoadedMetadata = () => {
-  if (audioRef.value) duration.value = audioRef.value.duration;
+const onLoadedMetadata = async () => {
+  const track = currentTrack.value;
+  if (audioRef.value && Number.isFinite(audioRef.value.duration))
+    duration.value = audioRef.value.duration;
+  if (!track?.lrc) return;
+  const lines = await fetchLyrics(track.lrc);
+  if (currentTrack.value === track) {
+    lyrics.value = lines;
+    updateCurrentLyric(currentTime.value);
+  }
 };
 
 /** 开始播放并取得发声权 */
@@ -109,7 +122,7 @@ const onEnded = () => {
   if (hasPlaylist.value) {
     playTrack((currentIndex.value + 1) % audioList.value.length);
   } else {
-    isPlaying.value = false;
+    onAudioPause();
     currentTime.value = 0;
   }
 };
@@ -117,15 +130,24 @@ const onEnded = () => {
 // 处理音频加载错误
 const handleAudioError = () => {
   loadError.value = true;
-  isPlaying.value = false;
+  onAudioPause();
 };
 
-// 初始化：拉音乐列表 + 解析第一首歌词
-onMounted(async () => {
-  await load();
-  const first = audioList.value[0];
-  if (first?.lrc) lyrics.value = await fetchLyrics(first.lrc);
+const retry = () => {
+  currentIndex.value = 0;
+  showPlaylist.value = false;
+  return load();
+};
+
+watch(currentTrack, () => {
+  duration.value = 0;
+  currentTime.value = 0;
+  lyrics.value = [];
+  currentLyricIndex.value = -1;
 });
+
+onMounted(load);
+onBeforeUnmount(() => audioRef.value?.pause());
 </script>
 
 <template>
@@ -138,13 +160,14 @@ onMounted(async () => {
     <div v-else-if="loadError || !currentTrack" class="player-status">
       <i class="ri-error-warning-line" />
       <span>{{ $t('player.musicLoadFailed') }}</span>
+      <button type="button" class="ctrl-btn" @click="retry">{{ $t('auth.retry') }}</button>
     </div>
 
     <template v-else>
       <audio
         ref="audioRef"
         :src="currentTrack.url"
-        preload="metadata"
+        :preload="currentTrack.managed ? 'none' : 'metadata'"
         @timeupdate="onTimeUpdate"
         @loadedmetadata="onLoadedMetadata"
         @play="onAudioPlay"
@@ -161,13 +184,20 @@ onMounted(async () => {
               <i class="ri-music-2-fill" />
             </div>
           </div>
-          <button class="play-btn" @click="togglePlay">
+          <button
+            class="play-btn"
+            :aria-label="$t(isPlaying ? 'common.pause' : 'common.play')"
+            @click="togglePlay"
+          >
             <i :class="isPlaying ? 'ri-pause-fill' : 'ri-play-fill'" />
           </button>
         </div>
 
         <div class="player-right">
           <div class="player-info">
+            <span v-if="currentTrack.managed && duration > 0 && duration <= 30.1" class="preview">{{
+              $t('player.preview')
+            }}</span>
             <span class="track-name">{{ currentTrack.name }}</span>
             <span class="separator"> - </span>
             <span class="track-artist">{{ currentTrack.artist }}</span>
@@ -239,6 +269,11 @@ onMounted(async () => {
 
   i {
     font-size: 1.2rem;
+  }
+
+  .ctrl-btn {
+    width: auto;
+    color: var(--flec-btn);
   }
 }
 
@@ -329,6 +364,13 @@ onMounted(async () => {
   align-items: baseline;
   margin-bottom: 6px;
   overflow: hidden;
+
+  .preview {
+    flex-shrink: 0;
+    margin-right: 6px;
+    font-size: 0.75rem;
+    color: var(--flec-btn);
+  }
 
   .track-name {
     font-size: 0.9rem;

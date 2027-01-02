@@ -1021,7 +1021,9 @@
     "musicIdPlaceholder": "音乐ID",
     "serverNetease": "网易云",
     "serverTencent": "QQ音乐",
-    "musicSearchTitle": "搜索网易云音乐",
+    "kugouHash": "歌曲 Hash，可通过搜索选择",
+    "kugouPlaylist": "歌单 ID 或分享链接",
+    "musicSearchTitle": "搜索歌曲",
     "musicSearchPlaceholder": "输入歌曲名、歌手名搜索",
     "searching": "搜索中...",
     "coverAlt": "封面",
@@ -1082,6 +1084,7 @@
     "kugouRevoked": "本站已撤销酷狗概念版授权。如需退出该设备，可在酷狗 App 中管理登录设备。"
   },
   "theme": {
+    "invalidLink": "请填写站内路径或 HTTP(S) 链接",
     "clearSection": "移除整组",
     "title": "主题配置",
     "saveConfig": "保存配置",

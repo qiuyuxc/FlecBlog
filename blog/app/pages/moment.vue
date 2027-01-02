@@ -151,7 +151,11 @@ onUnmounted(() => zoom?.detach());
 
           <!-- 音乐内容 -->
           <div v-if="moment.content.music" class="moment-music">
-            <FeaturesMomentMusicPlayer :music="moment.content.music" />
+            <FeaturesMomentMusicPlayer
+              :key="`${moment.content.music.server}:${moment.content.music.type}:${moment.content.music.id}`"
+              :moment-id="moment.id"
+              :music="moment.content.music"
+            />
           </div>
 
           <!-- 链接内容 -->

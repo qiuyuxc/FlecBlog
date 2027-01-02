@@ -97,6 +97,20 @@
     "totalArticles": "{n} articles in total",
     "updatedAt": "Updated"
   },
+  "donation": {
+    "link": "Open donation link",
+    "scan": "Scan to donate",
+    "qrError": "Could not load the QR code.",
+    "demo": "Support in Spirit",
+    "free": "Free",
+    "amount": "How much Inspiration would you like to send?",
+    "inspiration": "{amount} Inspiration",
+    "charge": "Inspiration is a free virtual currency.",
+    "confirm": "Pay {amount} Inspiration",
+    "success": "You sent {amount} Inspiration.",
+    "thanks": "Thank you for your support!",
+    "failed": "Support in Spirit is unavailable. Please try again later."
+  },
   "auth": {
     "atLeastOneMethod": "Keep at least one sign-in method",
     "backToLogin": "Back to log in",
@@ -183,6 +197,8 @@
     "toggleReplies": "Expand/collapse comments"
   },
   "common": {
+    "ad": "Ad",
+    "close": "Close",
     "addressCopied": "The {name} address has been copied to the clipboard",
     "admin": "Administrator",
     "author": "Author",
@@ -1171,7 +1187,7 @@
   },
   "radio": {
     "title": "Song requests",
-    "description": "Search NetEase and KuGou for songs and build your own queue.",
+    "description": "Search by song or artist and build your own queue.",
     "placeholder": "Search by song or artist",
     "clear": "Clear search",
     "all": "All",

@@ -692,6 +692,25 @@ definitions:
     required:
     - password
     type: object
+  dto.DonationSimulation:
+    properties:
+      amount:
+        description: 送出的灵感点数
+        type: integer
+      charged:
+        description: 实付金额恒为 0
+        type: integer
+      simulated:
+        type: boolean
+    type: object
+  dto.DonationSimulationRequest:
+    properties:
+      amount:
+        description: 赠送的灵感点数
+        type: integer
+    required:
+    - amount
+    type: object
   dto.FeedbackForWebResponse:
     properties:
       admin_reply:
@@ -962,7 +981,7 @@ definitions:
       music:
         allOf:
         - $ref: '#/definitions/dto.MomentMusic'
-        description: 音乐（基于MetingJS）
+        description: 音乐
       tags:
         description: 标签
         type: string
@@ -996,14 +1015,20 @@ definitions:
     type: object
   dto.MomentMusic:
     properties:
+      artist:
+        type: string
+      cover:
+        type: string
       id:
-        description: 音乐ID
+        description: 酷狗单曲使用标准音质 hash
+        type: string
+      name:
         type: string
       server:
-        description: 音乐平台：netease, tencent
+        description: netease, kugou, tencent
         type: string
       type:
-        description: 类型：song, playlist, album, artist
+        description: song, playlist, album, artist
         type: string
     type: object
   dto.MomentVideo:
@@ -1764,7 +1789,7 @@ definitions:
       time.Time:
         type: string
     type: object
-  v1.RadioSearchRequest:
+  v1.MusicSearchRequest:
     properties:
       keyword:
         maxLength: 64
@@ -3697,6 +3722,60 @@ paths:
       security:
       - BearerAuth: []
       summary: 更新动态
+      tags:
+      - 动态管理
+  /admin/moments/music/resolve:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 平台、类型和 ID
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.MomentMusic'
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.MomentMusic'
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 解析动态音乐
+      tags:
+      - 动态管理
+  /admin/moments/music/search:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 平台和关键词
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/v1.MusicSearchRequest'
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/dto.MomentMusic'
+                  type: array
+              type: object
+      security:
+      - BearerAuth: []
+      summary: 搜索动态音乐
       tags:
       - 动态管理
   /admin/music/kugou:
@@ -6852,6 +6931,36 @@ paths:
       summary: 修改评论
       tags:
       - 评论
+  /donations/simulate:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 灵感点数，可选 1、6、18
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.DonationSimulationRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/dto.DonationSimulation'
+              type: object
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: 意念赞助（免费）
+      tags:
+      - 主题
   /friends:
     get:
       description: 按类型获取友链列表
@@ -7051,6 +7160,75 @@ paths:
       summary: 读取 LRC 歌词
       tags:
       - 音乐播放器
+  /music/moments/{id}/audio/{key}:
+    get:
+      parameters:
+      - description: 动态 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 站内曲目标识
+        in: path
+        name: key
+        required: true
+        type: string
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "206":
+          description: Partial Content
+          schema:
+            type: file
+      summary: 播放动态音乐
+      tags:
+      - 音乐播放器
+  /music/moments/{id}/lyrics/{key}:
+    get:
+      parameters:
+      - description: 动态 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 站内曲目标识
+        in: path
+        name: key
+        required: true
+        type: string
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: string
+      summary: 动态音乐歌词
+      tags:
+      - 音乐播放器
+  /music/moments/{id}/playlist:
+    get:
+      parameters:
+      - description: 动态 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/service.MusicTrack'
+                  type: array
+              type: object
+      summary: 动态音乐列表
+      tags:
+      - 音乐播放器
   /music/playlist:
     get:
       responses:
@@ -7124,7 +7302,7 @@ paths:
         name: request
         required: true
         schema:
-          $ref: '#/definitions/v1.RadioSearchRequest'
+          $ref: '#/definitions/v1.MusicSearchRequest'
       responses:
         "200":
           description: OK

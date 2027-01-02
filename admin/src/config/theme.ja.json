@@ -119,8 +119,8 @@
         },
         {
           "key": "icon",
-          "type": "text",
-          "placeholder": "图标类名"
+          "type": "upload",
+          "placeholder": "アイコンクラスまたは画像"
         },
         {
           "key": "url",
@@ -141,8 +141,8 @@
         },
         {
           "key": "icon",
-          "type": "text",
-          "placeholder": "图标类名",
+          "type": "upload",
+          "placeholder": "アイコンクラスまたは画像",
           "width": 2
         },
         {
@@ -178,8 +178,28 @@
     "music_radio_enabled": {
       "type": "boolean",
       "title": "リクエストラジオ",
-      "description": "/radio で網易雲音楽と酷狗の曲をリクエストできます。",
+      "description": "/radio で曲のリクエストを受け付けます。",
       "default": false
+    },
+    "music_radio_source": {
+      "type": "string",
+      "title": "ラジオの音源",
+      "description": "リクエストで利用できるサービスを選択します。",
+      "enum": [
+        {
+          "label": "網易雲音楽と酷狗コンセプト版",
+          "value": "all"
+        },
+        {
+          "label": "網易雲音楽のみ",
+          "value": "netease"
+        },
+        {
+          "label": "酷狗コンセプト版のみ",
+          "value": "kugou"
+        }
+      ],
+      "default": "all"
     },
     "music_server": {
       "type": "string",
@@ -268,18 +288,86 @@
     "donation_methods": {
       "type": "array",
       "title": "サポート方法",
+      "description": "QR コードかリンクを指定します。両方ある場合、コードの下にリンクを表示します。",
       "default": [],
-      "max": 3,
       "x-item-fields": [
         {
           "key": "name",
           "type": "text",
-          "placeholder": "サポート方法"
+          "placeholder": "表示名"
+        },
+        {
+          "key": "icon",
+          "type": "upload",
+          "placeholder": "アイコンクラスまたは画像"
         },
         {
           "key": "qrcode",
           "type": "upload",
-          "placeholder": "赞赏二维码"
+          "placeholder": "支払い用 QR コード"
+        },
+        {
+          "key": "url",
+          "type": "text",
+          "placeholder": "リンク先"
+        }
+      ]
+    },
+    "donation_demo_enabled": {
+      "type": "boolean",
+      "title": "気持ちで応援",
+      "description": "読者が「ひらめき」を無料で贈れます。単独でも利用できます。",
+      "default": false
+    },
+    "ads_enabled": {
+      "type": "boolean",
+      "title": "広告を表示",
+      "default": false
+    },
+    "ad_slots": {
+      "type": "array",
+      "title": "広告枠",
+      "description": "画像またはテキストを指定します。リンクは任意です。",
+      "default": [],
+      "x-item-fields": [
+        {
+          "key": "position",
+          "type": "select",
+          "placeholder": "表示場所",
+          "default": "home",
+          "options": [
+            {
+              "label": "ホーム一覧の上",
+              "value": "home"
+            },
+            {
+              "label": "サイドバー",
+              "value": "sidebar"
+            },
+            {
+              "label": "記事の下",
+              "value": "article"
+            },
+            {
+              "label": "フッターの上",
+              "value": "footer"
+            }
+          ]
+        },
+        {
+          "key": "title",
+          "type": "text",
+          "placeholder": "広告文または画像説明"
+        },
+        {
+          "key": "image",
+          "type": "upload",
+          "placeholder": "広告画像"
+        },
+        {
+          "key": "url",
+          "type": "text",
+          "placeholder": "リンク先"
         }
       ]
     },

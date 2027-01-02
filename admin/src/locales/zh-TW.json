@@ -1021,7 +1021,9 @@
     "musicIdPlaceholder": "音樂ID",
     "serverNetease": "網易雲",
     "serverTencent": "QQ音樂",
-    "musicSearchTitle": "搜尋網易雲音樂",
+    "kugouHash": "歌曲 Hash，可透過搜尋選擇",
+    "kugouPlaylist": "歌單 ID 或分享連結",
+    "musicSearchTitle": "搜尋歌曲",
     "musicSearchPlaceholder": "輸入歌曲名、歌手名搜尋",
     "searching": "搜尋中...",
     "coverAlt": "封面",
@@ -1082,6 +1084,7 @@
     "kugouRevoked": "本站已撤銷酷狗概念版授權。如需登出該裝置，可在酷狗 App 中管理登入裝置。"
   },
   "theme": {
+    "invalidLink": "請填寫站內路徑或 HTTP(S) 連結",
     "clearSection": "移除整組",
     "title": "主題配置",
     "saveConfig": "儲存配置",

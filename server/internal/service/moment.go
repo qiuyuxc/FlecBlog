@@ -10,6 +10,7 @@ import (
 	"flec_blog/internal/model"
 	"flec_blog/internal/repository"
 	"flec_blog/pkg/errcode"
+	"flec_blog/pkg/kugou"
 	"flec_blog/pkg/utils"
 	"flec_blog/pkg/videoparser"
 
@@ -87,6 +88,10 @@ func (s *MomentService) ListForWeb(ctx context.Context, req *dto.ListMomentsForW
 		var content dto.MomentContent
 		if moment.Content != "" {
 			_ = json.Unmarshal([]byte(moment.Content), &content)
+		}
+		if music := content.Music; music != nil && music.Server == "kugou" && kugou.IsCollectionID(music.ID) {
+			// 自建歌单标识包含账号信息，访客通过动态 ID 读取曲目。
+			music.ID = hashToken("moment:" + music.ID)[:32]
 		}
 
 		momentResp := dto.MomentForWebResponse{
@@ -188,6 +193,9 @@ func (s *MomentService) Get(ctx context.Context, id uint) (*dto.MomentListRespon
 
 // Create 创建动态
 func (s *MomentService) Create(ctx context.Context, req *dto.CreateMomentRequest) (*dto.MomentListResponse, error) {
+	if err := normalizeMomentMusic(ctx, req.Content.Music); err != nil {
+		return nil, err
+	}
 	// 如果有视频且未提供platform和video_id，自动识别
 	if req.Content.Video != nil && req.Content.Video.URL != "" {
 		// 只在前端没有提供解析结果时才进行解析（避免重复处理）
@@ -234,6 +242,9 @@ func (s *MomentService) Update(ctx context.Context, id uint, req *dto.UpdateMome
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, errcode.MomentNotFound
 		}
+		return nil, err
+	}
+	if err := normalizeMomentMusic(ctx, req.Content.Music); err != nil {
 		return nil, err
 	}
 

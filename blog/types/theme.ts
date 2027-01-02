@@ -22,6 +22,13 @@ export interface ThemeConfigResponse {
   pages?: Record<string, ThemePageItem>;
 }
 
+export interface DonationMethod {
+  name: string;
+  icon?: string;
+  qrcode?: string;
+  url?: string;
+}
+
 /** 版权协议标识 */
 export type LicenseKey =
   'cc-by' | 'cc-by-sa' | 'cc-by-nd' | 'cc-by-nc' | 'cc-by-nc-sa' | 'cc-by-nc-nd' | 'cc0';

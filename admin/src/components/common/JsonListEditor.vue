@@ -173,6 +173,7 @@ const props = withDefaults(defineProps<JsonListEditorProps>(), {
 const emit = defineEmits<{
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   'update:modelValue': [value: any[]];
+  uploading: [value: boolean];
 }>();
 
 // 内部值（深拷贝避免直接修改 prop）
@@ -242,24 +243,19 @@ const handleUpload = async (opts: UploadRequestOptions, index: number, field: Fi
   }
   const refKey = `${index}-${field.key}`;
   uploadingKey.value = refKey;
-
-  const blobUrl = URL.createObjectURL(file);
-  if (internalValue.value[index]) {
-    internalValue.value[index][field.key] = blobUrl;
-    emitUpdate();
-  }
+  emit('uploading', true);
 
   try {
     const result = await uploadFile(file, props.uploadType);
     if (internalValue.value[index]) {
       internalValue.value[index][field.key] = result.file_url;
-      URL.revokeObjectURL(blobUrl);
       emitUpdate();
     }
   } catch (e) {
     ElMessage.error((e as Error)?.message || t('jsonListEditor.uploadFailed'));
   } finally {
     uploadingKey.value = null;
+    emit('uploading', false);
   }
 };
 </script>

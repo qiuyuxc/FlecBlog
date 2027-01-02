@@ -16,6 +16,7 @@ import (
 
 const (
 	radioEnabledKey = "music_radio_enabled"
+	radioSourceKey  = "music_radio_source"
 	radioPageSize   = 20
 )
 
@@ -33,32 +34,45 @@ type radioSearchPage struct {
 	until  time.Time
 }
 
-// RequireRadio 每次请求都读开关，关闭后已签发的曲目凭证和缓存同样停止生效。
-func (s *MusicService) RequireRadio(ctx context.Context) error {
-	var enabled bool
-	if err := s.db.WithContext(ctx).Raw(`SELECT EXISTS (SELECT 1 FROM theme_configs WHERE key = ? AND value = 'true')`, radioEnabledKey).Scan(&enabled).Error; err != nil {
-		return err
+func validRadioSource(value string) bool {
+	return value == "all" || value == "netease" || value == "kugou"
+}
+
+// RadioSource 在同一查询中读取电台开关和平台。旧站点仅设置过开关，默认允许两个平台。
+func (s *MusicService) RadioSource(ctx context.Context) (string, error) {
+	var source string
+	err := s.db.WithContext(ctx).Raw(`SELECT COALESCE((SELECT value FROM theme_configs WHERE key = ?), 'all')
+		FROM theme_configs WHERE key = ? AND value = 'true'`, radioSourceKey, radioEnabledKey).Scan(&source).Error
+	if err != nil {
+		return "", err
 	}
-	if !enabled {
-		return errcode.NotFound
+	if !validRadioSource(source) {
+		return "", errcode.NotFound
 	}
-	return nil
+	return source, nil
+}
+
+func (s *MusicService) searchSource(provider, keyword string) (musicSource, error) {
+	if provider != "netease" && provider != "kugou" {
+		return musicSource{}, errcode.InvalidParams
+	}
+	if strings.TrimSpace(keyword) == "" || utf8.RuneCountInString(keyword) > 64 || strings.IndexFunc(keyword, unicode.IsControl) >= 0 {
+		return musicSource{}, errcode.InvalidParams
+	}
+	source := musicSource{server: provider, id: strings.TrimSpace(keyword)}
+	if (provider == "netease" && s.netease == nil) || (provider == "kugou" && s.kugou == nil) {
+		source.meting = s.settings.MetingAPI()
+	}
+	return source, nil
 }
 
 // RadioSearch 只查询公开曲库，两个平台各自使用自己的搜索和播放权限。
 func (s *MusicService) RadioSearch(ctx context.Context, provider, keyword string) ([]RadioTrack, error) {
-	if provider != "netease" && provider != "kugou" {
-		return nil, errcode.InvalidParams
+	source, err := s.searchSource(provider, keyword)
+	if err != nil {
+		return nil, err
 	}
-	if strings.TrimSpace(keyword) == "" || utf8.RuneCountInString(keyword) > 64 || strings.IndexFunc(keyword, unicode.IsControl) >= 0 {
-		return nil, errcode.InvalidParams
-	}
-	keyword = strings.TrimSpace(keyword)
-	source := musicSource{server: provider, id: keyword}
-	if (provider == "netease" && s.netease == nil) || (provider == "kugou" && s.kugou == nil) {
-		source.meting = s.settings.MetingAPI()
-	}
-	cacheKey := hashToken(provider + "\x00" + source.meting + "\x00" + keyword)
+	cacheKey := hashToken(provider + "\x00" + source.meting + "\x00" + source.id)
 	value, err, _ := s.requests.Do("radio-search:"+cacheKey, func() (any, error) {
 		s.mu.Lock()
 		page, found := s.radioSearches[cacheKey]
@@ -66,16 +80,7 @@ func (s *MusicService) RadioSearch(ctx context.Context, provider, keyword string
 		if found && time.Now().Before(page.until) {
 			return page.tracks, nil
 		}
-		var songs []musicapi.Song
-		var err error
-		switch {
-		case source.meting != "":
-			songs, err = s.metingTracks(ctx, source, "search")
-		case provider == "netease":
-			songs, err = s.netease.Search(ctx, keyword)
-		default:
-			songs, err = s.kugou.Search(ctx, keyword)
-		}
+		songs, err := s.searchSongs(ctx, source)
 		if err != nil {
 			return nil, err
 		}
@@ -103,21 +108,38 @@ func (s *MusicService) RadioSearch(ctx context.Context, provider, keyword string
 	return value.([]RadioTrack), nil
 }
 
+func (s *MusicService) searchSongs(ctx context.Context, source musicSource) ([]musicapi.Song, error) {
+	if source.meting != "" {
+		return s.metingTracks(ctx, source, "search")
+	}
+	if source.server == "netease" {
+		return s.netease.Search(ctx, source.id)
+	}
+	return s.kugou.Search(ctx, source.id)
+}
+
+func radioTrackKey(provider string, song musicapi.Song) string {
+	identity := song.URL
+	if song.ID > 0 {
+		identity = strconv.FormatInt(song.ID, 10)
+	} else if song.KugouHash != "" {
+		identity = song.KugouHash
+	}
+	if identity == "" {
+		return ""
+	}
+	return hashToken("radio:" + provider + ":" + identity)[:32]
+}
+
 func (s *MusicService) radioTracks(provider string, songs []musicapi.Song) ([]RadioTrack, error) {
 	tracks := make([]RadioTrack, 0, min(len(songs), radioPageSize))
 	seen := make(map[string]bool)
 	for _, song := range songs {
-		identity := song.URL
-		if song.ID > 0 {
-			identity = strconv.FormatInt(song.ID, 10)
-		} else if song.KugouHash != "" {
-			identity = song.KugouHash
-		}
-		if identity == "" || seen[identity] || song.Name == "" {
+		key := radioTrackKey(provider, song)
+		if key == "" || seen[key] || song.Name == "" {
 			continue
 		}
-		seen[identity] = true
-		key := hashToken("radio:" + provider + ":" + identity)[:32]
+		seen[key] = true
 		// 只封装解析所需的公开数据。每次播放再读取对应平台的当前授权。
 		ref := musicapi.Song{ID: song.ID, KugouHash: song.KugouHash, URL: song.URL}
 		if song.KugouHash != "" {
@@ -131,12 +153,7 @@ func (s *MusicService) radioTracks(provider string, songs []musicapi.Song) ([]Ra
 		if err != nil {
 			continue
 		}
-		track := MusicTrack{Key: key, Name: song.Name, Artist: song.Artist}
-		if u, err := utils.ValidateURL(song.Cover); err == nil && u.User == nil && u.RawQuery == "" {
-			u.Scheme = "https"
-			u.Fragment = ""
-			track.Cover = u.String()
-		}
+		track := MusicTrack{Key: key, Name: song.Name, Artist: song.Artist, Cover: musicCover(song.Cover)}
 		tracks = append(tracks, RadioTrack{MusicTrack: track, Provider: provider, Album: song.Album, Duration: song.Duration, Token: token})
 		if len(tracks) == radioPageSize {
 			break
@@ -148,24 +165,38 @@ func (s *MusicService) radioTracks(provider string, songs []musicapi.Song) ([]Ra
 	return tracks, nil
 }
 
-func (s *MusicService) radioSong(key, token string) (musicapi.Song, error) {
+func musicCover(raw string) string {
+	u, err := utils.ValidateURL(raw)
+	if err != nil || u.User != nil || u.RawQuery != "" {
+		return ""
+	}
+	u.Scheme = "https"
+	u.Fragment = ""
+	return u.String()
+}
+
+func (s *MusicService) radioSong(source, key, token string) (musicapi.Song, error) {
 	var song musicapi.Song
 	if len(key) != 32 || token == "" || s.radioCodec.Decode("radio:"+key, token, &song) != nil {
 		return musicapi.Song{}, musicapi.ErrNoAudio
 	}
+	// 凭证签发时的曲目标识已经包含平台，Meting 试听和旧版凭证也能按当前设置校验。
+	if source != "all" && radioTrackKey(source, song) != key {
+		return musicapi.Song{}, errcode.NotFound
+	}
 	return song, nil
 }
 
-func (s *MusicService) ServeRadioAudio(w http.ResponseWriter, r *http.Request, key, token string) error {
-	song, err := s.radioSong(key, token)
+func (s *MusicService) ServeRadioAudio(w http.ResponseWriter, r *http.Request, source, key, token string) error {
+	song, err := s.radioSong(source, key, token)
 	if err != nil {
 		return err
 	}
 	return s.serveSongAudio(w, r, "radio:"+key, song)
 }
 
-func (s *MusicService) RadioLyrics(ctx context.Context, key, token string) (string, error) {
-	song, err := s.radioSong(key, token)
+func (s *MusicService) RadioLyrics(ctx context.Context, source, key, token string) (string, error) {
+	song, err := s.radioSong(source, key, token)
 	if err != nil {
 		return "", err
 	}

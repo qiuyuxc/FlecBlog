@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 
 	"flec_blog/internal/dto"
@@ -56,6 +57,9 @@ func (s *ThemeService) GetThemeConfigForWeb() (*dto.ThemeConfigResponse, error) 
 		return nil, err
 	}
 	publicMusicConfig(config)
+	if config["ads_enabled"] != true {
+		delete(config, "ad_slots")
+	}
 
 	menus, err := s.loadMenus()
 	if err != nil {
@@ -79,12 +83,22 @@ func (s *ThemeService) UpdateConfig(ctx context.Context, req *dto.ConfigUpdateRe
 
 	items := make([]model.ThemeConfig, 0, len(data))
 	for key, value := range data {
-		if strings.HasPrefix(key, "music_") && role != model.RoleSuperAdmin {
+		if (strings.HasPrefix(key, "music_") || key == "donation_methods" || key == "donation_demo_enabled" ||
+			key == "ads_enabled" || key == "ad_slots") && role != model.RoleSuperAdmin {
 			return nil, errcode.PermissionDenied
 		}
-		if key == radioEnabledKey {
+		switch key {
+		case radioEnabledKey, "donation_demo_enabled", "ads_enabled":
 			if _, ok := value.(bool); !ok {
 				return nil, errcode.InvalidParams
+			}
+		case radioSourceKey:
+			if source, ok := value.(string); !ok || !validRadioSource(source) {
+				return nil, errcode.InvalidParams
+			}
+		case "donation_methods", "ad_slots":
+			if err := validateThemeLinks(value); err != nil {
+				return nil, err
 			}
 		}
 		if isReservedConfigKey(key) {
@@ -120,6 +134,49 @@ func (s *ThemeService) UpdateConfig(ctx context.Context, req *dto.ConfigUpdateRe
 	}
 
 	return json.Marshal(data)
+}
+
+func validateThemeLinks(value any) error {
+	if text, ok := value.(string); ok {
+		value = decodeConfigValue(text)
+	}
+	items, ok := value.([]any)
+	if !ok && value != nil && value != "" {
+		return errcode.InvalidParams
+	}
+	for _, entry := range items {
+		item, ok := entry.(map[string]any)
+		if !ok {
+			return errcode.InvalidParams
+		}
+		link, _ := item["url"].(string)
+		link = strings.TrimSpace(link)
+		if link == "" {
+			continue
+		}
+		u, err := url.Parse(link)
+		local := strings.HasPrefix(link, "/") && !strings.HasPrefix(link, "//")
+		if err != nil || strings.Contains(link, `\`) || u.User != nil ||
+			(!local && (u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https"))) {
+			return errcode.InvalidParams.WithKey("theme.invalidLink").WithMsg("请填写站内路径或 HTTP(S) 链接")
+		}
+	}
+	return nil
+}
+
+// SimulateDonation 每次确认意念赞助时检查站长开关和灵感点数。
+func (s *ThemeService) SimulateDonation(amount int) (*dto.DonationSimulation, error) {
+	setting, err := s.themeRepo.Get("donation_demo_enabled")
+	if errors.Is(err, gorm.ErrRecordNotFound) || (err == nil && setting.Value != "true") {
+		return nil, errcode.NotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	if amount != 1 && amount != 6 && amount != 18 {
+		return nil, errcode.InvalidParams
+	}
+	return &dto.DonationSimulation{Simulated: true, Amount: amount, Charged: 0}, nil
 }
 
 // UpdateMenus 更新主题菜单

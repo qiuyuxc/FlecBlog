@@ -224,6 +224,7 @@ const MUSIC_LABELS = {
   },
   server: {
     netease: t('moment.musicServerNetease'),
+    kugou: t('music.kugou'),
     tencent: t('moment.musicServerTencent'),
   },
 };

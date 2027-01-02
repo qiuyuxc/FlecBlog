@@ -2,6 +2,16 @@ package dto
 
 import "encoding/json"
 
+type DonationSimulationRequest struct {
+	Amount int `json:"amount" binding:"required"` // 赠送的灵感点数
+}
+
+type DonationSimulation struct {
+	Simulated bool `json:"simulated"`
+	Amount    int  `json:"amount"`  // 送出的灵感点数
+	Charged   int  `json:"charged"` // 实付金额恒为 0
+}
+
 // MenuDataItem 主题菜单项
 type MenuDataItem struct {
 	ID        int            `json:"id"`

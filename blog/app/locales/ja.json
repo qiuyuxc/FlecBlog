@@ -97,6 +97,20 @@
     "totalArticles": "全 {n} 件の記事",
     "updatedAt": "更新日"
   },
+  "donation": {
+    "link": "サポートページを開く",
+    "scan": "QR コードでサポート",
+    "qrError": "QR コードを読み込めませんでした。",
+    "demo": "気持ちで応援",
+    "free": "無料",
+    "amount": "ひらめきをいくつ贈りますか？",
+    "inspiration": "{amount} ひらめき",
+    "charge": "ひらめきは無料で使える仮想通貨です。",
+    "confirm": "{amount} ひらめきで支払う",
+    "success": "{amount} ひらめきを贈りました。",
+    "thanks": "応援ありがとうございます！",
+    "failed": "現在「気持ちで応援」は利用できません。後ほど再度お試しください。"
+  },
   "auth": {
     "atLeastOneMethod": "ログイン方法は少なくとも 1 つ残す必要があります。解除できません",
     "backToLogin": "ログインに戻る",
@@ -183,6 +197,8 @@
     "toggleReplies": "返信を展開/折りたたむ"
   },
   "common": {
+    "ad": "広告",
+    "close": "閉じる",
     "addressCopied": "{name} のアドレスをクリップボードにコピーしました",
     "admin": "管理者",
     "author": "著者",
@@ -1171,7 +1187,7 @@
   },
   "radio": {
     "title": "リクエストラジオ",
-    "description": "網易雲音楽と酷狗から曲を検索し、自分だけの再生キューを作れます。",
+    "description": "曲名や歌手名で検索して、自分だけの再生キューを作れます。",
     "placeholder": "曲名またはアーティスト名を入力",
     "clear": "検索をクリア",
     "all": "すべて",

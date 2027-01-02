@@ -1021,7 +1021,9 @@
     "musicIdPlaceholder": "音楽 ID",
     "serverNetease": "NetEase Cloud",
     "serverTencent": "QQ ミュージック",
-    "musicSearchTitle": "NetEase Cloud Music を検索",
+    "kugouHash": "曲のハッシュまたは検索で選択",
+    "kugouPlaylist": "プレイリスト ID または共有リンク",
+    "musicSearchTitle": "曲を検索",
     "musicSearchPlaceholder": "曲名やアーティスト名を入力して検索",
     "searching": "検索中...",
     "coverAlt": "カバー",
@@ -1082,6 +1084,7 @@
     "kugouRevoked": "サイトの酷狗概念版との連携を解除しました。端末からログアウトするには、酷狗アプリのログイン端末を管理してください。"
   },
   "theme": {
+    "invalidLink": "サイト内のパスまたは HTTP(S) の URL を入力してください。",
     "clearSection": "セクションを削除",
     "title": "テーマ設定",
     "saveConfig": "設定を保存",

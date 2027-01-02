@@ -1,10 +1,24 @@
 <script lang="ts" setup>
+import type { DonationMethod } from '~~/types/theme';
+
 defineProps<{ article: { tags: Array<{ id: number; name: string; url: string }> } }>();
 const { themeConfig } = useTheme();
 const showModal = ref(false);
-const hasDonation = computed(
-  () => parseJSON<unknown[]>(themeConfig.value.donation_methods, []).length > 0
+const methods = computed(() => {
+  const items = parseJSON<DonationMethod[]>(themeConfig.value.donation_methods, []);
+  if (!Array.isArray(items)) return [];
+  return items.flatMap(item => {
+    const qrcode = themeImage(item?.qrcode);
+    const url = themeLink(item?.url);
+    if (!qrcode && !url) return [];
+    const name = item.name?.trim() || $t('article.reward');
+    return [{ name, icon: item.icon, qrcode, url }];
+  });
+});
+const demoEnabled = computed(
+  () => parseJSON<boolean>(themeConfig.value.donation_demo_enabled, false) === true
 );
+const hasDonation = computed(() => methods.value.length > 0 || demoEnabled.value);
 </script>
 
 <template>
@@ -12,11 +26,16 @@ const hasDonation = computed(
     <div v-if="article.tags?.length" class="tags">
       <a v-for="tag in article.tags" :key="tag.id" :href="tag.url">{{ tag.name }}</a>
     </div>
-    <button v-if="hasDonation" class="donate" @click="showModal = true">
+    <button v-if="hasDonation" type="button" class="donate" @click="showModal = true">
       <i class="ri-heart-line" />
       <span>{{ $t('article.reward') }}</span>
     </button>
-    <FeaturesModalsDonationModal v-model="showModal" />
+    <FeaturesModalsDonationModal
+      v-if="showModal"
+      v-model="showModal"
+      :methods="methods"
+      :demo-enabled="demoEnabled"
+    />
   </div>
 </template>
 

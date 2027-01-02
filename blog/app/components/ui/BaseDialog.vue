@@ -39,7 +39,12 @@ const handleConfirm = () => {
           <!-- 头部 -->
           <div v-if="title" class="dialog-header">
             <h3 class="dialog-title">{{ title }}</h3>
-            <button class="dialog-close" :disabled="loading" @click="handleClose">
+            <button
+              class="dialog-close"
+              :aria-label="$t('common.close')"
+              :disabled="loading"
+              @click="handleClose"
+            >
               <i class="ri-close-line" />
             </button>
           </div>

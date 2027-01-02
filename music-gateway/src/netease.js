@@ -6,10 +6,14 @@ const path = require('node:path');
 const QRCode = require('qrcode');
 const playlistTracks = require('NeteaseCloudMusicApi/module/playlist_track_all');
 const cloudSearch = require('NeteaseCloudMusicApi/module/cloudsearch');
+const songDetail = require('NeteaseCloudMusicApi/module/song_detail');
+const album = require('NeteaseCloudMusicApi/module/album');
+const artists = require('NeteaseCloudMusicApi/module/artists');
 const { GatewayError, isID, isKey, isKeyword, route } = require('./routes');
 
-function trackInfo({ id, name, ar, al, dt }) {
-  return { id, name, ar: ar?.map(artist => ({ name: artist.name })), al: { picUrl: al?.picUrl, name: al?.name }, dt };
+function trackInfo({ id, name, ar, al, dt, artists, album, duration }) {
+  const record = al || album;
+  return { id, name, ar: (ar || artists)?.map(artist => ({ name: artist.name })), al: { picUrl: record?.picUrl, name: record?.name }, dt: dt ?? duration };
 }
 
 function loadRequest() {
@@ -44,6 +48,15 @@ function neteaseRoutes(request = loadRequest()) {
       throw new GatewayError(limited ? 429 : 502, { code });
     }
     return result;
+  }
+
+  // 动态仅查询公开曲目信息，账号授权只在实际播放时使用。
+  function publicTracks(operation, field) {
+    return route(operation === songDetail ? { ids: isID } : { id: isID }, async params => {
+      const { body } = await operation(params, (uri, data) => post(uri, data));
+      if (!Array.isArray(body[field])) throw new GatewayError(502);
+      return { code: 200, [field]: body[field].map(trackInfo) };
+    });
   }
 
   return {
@@ -89,6 +102,10 @@ function neteaseRoutes(request = loadRequest()) {
       const { body } = await playlistTracks(params, (uri, data) => post(uri, data));
       return { code: 200, songs: body.songs.map(trackInfo) };
     }),
+
+    '/netease/song/detail': publicTracks(songDetail, 'songs'),
+    '/netease/album': publicTracks(album, 'songs'),
+    '/netease/artists': publicTracks(artists, 'hotSongs'),
 
     '/netease/cloudsearch': route({
       keywords: isKeyword, type: value => value === '1', limit: value => value === '20',

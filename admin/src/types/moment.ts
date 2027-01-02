@@ -1,3 +1,12 @@
+export interface MomentMusic {
+  server: 'netease' | 'kugou' | 'tencent';
+  type: 'song' | 'playlist' | 'album' | 'artist';
+  id: string;
+  name?: string;
+  artist?: string;
+  cover?: string;
+}
+
 // 动态内容类型
 export interface MomentContent {
   text?: string;
@@ -11,11 +20,7 @@ export interface MomentContent {
   audio?: {
     url: string;
   };
-  music?: {
-    server: string;
-    type: string;
-    id: string;
-  };
+  music?: MomentMusic;
   link?: {
     url: string;
     title?: string;

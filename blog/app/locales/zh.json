@@ -97,6 +97,20 @@
     "totalArticles": "共 {n} 篇文章",
     "updatedAt": "更新时间"
   },
+  "donation": {
+    "link": "打开赞赏链接",
+    "scan": "扫码赞赏",
+    "qrError": "二维码加载失败",
+    "demo": "意念赞助",
+    "free": "免费",
+    "amount": "想送出多少灵感？",
+    "inspiration": "{amount} 点灵感",
+    "charge": "只花灵感，全程免费",
+    "confirm": "支付 {amount} 点灵感",
+    "success": "已送出 {amount} 点灵感",
+    "thanks": "谢谢你的支持！",
+    "failed": "意念赞助暂时不可用，请稍后再试。"
+  },
   "auth": {
     "atLeastOneMethod": "至少保留一种登录方式，无法解绑",
     "backToLogin": "返回登录",
@@ -183,6 +197,8 @@
     "toggleReplies": "展开/折叠评论"
   },
   "common": {
+    "ad": "广告",
+    "close": "关闭",
     "addressCopied": "{name}地址已复制到剪贴板",
     "admin": "管理员",
     "author": "作者",
@@ -1171,7 +1187,7 @@
   },
   "radio": {
     "title": "电台点歌",
-    "description": "搜索网易云音乐和酷狗概念版的歌曲，创建自己的播放队列。",
+    "description": "搜索歌名或歌手，创建自己的播放队列。",
     "placeholder": "输入歌名或歌手",
     "clear": "清空搜索",
     "all": "全部",

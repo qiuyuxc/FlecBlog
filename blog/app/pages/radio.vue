@@ -32,19 +32,25 @@ const {
 } = useRadioPlayer();
 
 const { state: station } = useAudioEngine();
+const providers = computed<RadioProvider[]>(() => {
+  const source = themeConfig.value.music_radio_source;
+  return source === 'netease' || source === 'kugou' ? [source] : ['netease', 'kugou'];
+});
+const tabs = computed(() =>
+  providers.value.length > 1 ? (['all', ...providers.value] as const) : providers.value
+);
+const filter = ref<RadioProvider | 'all'>(tabs.value[0] ?? 'all');
+const selected = computed(() =>
+  providers.value.filter(p => filter.value === 'all' || filter.value === p)
+);
 const picks = computed<RadioTrack[]>(() => {
   const provider = themeConfig.value.music_server === 'kugou' ? 'kugou' : 'netease';
+  if (!selected.value.includes(provider)) return [];
   return station.value.tracks
     .slice(0, 12)
     .filter(track => track.managed)
     .map(track => ({ ...track, key: track.url, provider }));
 });
-const providers: RadioProvider[] = ['netease', 'kugou'];
-const tabs = ['all', ...providers] as const;
-const filter = ref<RadioProvider | 'all'>('all');
-const selected = computed(() =>
-  providers.filter(p => filter.value === 'all' || filter.value === p)
-);
 const showQueue = ref(false);
 const queued = computed(() => new Set(queue.value.map(track => track.key)));
 const input = ref('');
@@ -60,7 +66,7 @@ const pending = computed(() => selected.value.some(p => results.value[p]?.pendin
 const errors = computed(() => selected.value.map(p => results.value[p]?.error).filter(Boolean));
 const tracks = computed(() => {
   if (showQueue.value) return queue.value;
-  if (!query.value) return picks.value.filter(track => selected.value.includes(track.provider));
+  if (!query.value) return picks.value;
   // 按两个平台各自的搜索排名交替展示。
   const groups = selected.value.map(p => results.value[p]?.tracks ?? []);
   const items: RadioTrack[] = [];

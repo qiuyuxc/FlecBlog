@@ -56,10 +56,11 @@ export function useMeting() {
    * @param source - Meting 三元组 { server, type, id }
    * @throws 请求或解析失败时抛出
    */
-  const fetchTracks = async (source: MusicSource): Promise<AudioTrack[]> => {
-    if (source.managed) {
-      // 站内播放器的来源由服务端决定，切歌时才请求对应音源。
-      const base = new URL(`${siteAPI}/music/`, window.location.origin).href;
+  const fetchTracks = async (source: MusicSource, momentId?: number): Promise<AudioTrack[]> => {
+    if (source.managed || (momentId !== undefined && source.server !== 'tencent')) {
+      // 站内歌单和已发布动态均由服务端按当前配置查找，访客只指定动态 ID。
+      const path = momentId === undefined ? '' : `moments/${momentId}/`;
+      const base = new URL(`${siteAPI}/music/${path}`, window.location.origin).href;
       const res = await fetch(`${base}playlist`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       type Track = Pick<AudioTrack, 'name' | 'artist' | 'cover'> & { key: string };
@@ -74,7 +75,11 @@ export function useMeting() {
       }));
     }
     const { server, type, id } = source;
-    const res = await fetch(`${apiBase.value}?server=${server}&type=${type}&id=${id}`);
+    const endpoint = new URL(apiBase.value, window.location.origin);
+    endpoint.searchParams.set('server', server);
+    endpoint.searchParams.set('type', type);
+    endpoint.searchParams.set('id', id);
+    const res = await fetch(endpoint);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     const list = (Array.isArray(data) ? data : [data]) as MusicApiResponse[];

@@ -11,15 +11,17 @@ import (
 
 func (c *MusicController) RequireRadio(ctx *gin.Context) {
 	ctx.Header("Cache-Control", "private, no-store")
-	if err := c.Music.RequireRadio(ctx.Request.Context()); err != nil {
+	source, err := c.Music.RadioSource(ctx.Request.Context())
+	if err != nil {
 		response.Error(ctx, err)
 		ctx.Abort()
 		return
 	}
+	ctx.Set("radioSource", source)
 	ctx.Next()
 }
 
-type RadioSearchRequest struct {
+type MusicSearchRequest struct {
 	Provider string `json:"provider" binding:"required,oneof=netease kugou"`
 	Keyword  string `json:"keyword" binding:"required,max=64"`
 }
@@ -28,14 +30,18 @@ type RadioSearchRequest struct {
 // @Summary 电台点歌搜索
 // @Tags 音乐播放器
 // @Accept json
-// @Param request body RadioSearchRequest true "平台和关键词"
+// @Param request body MusicSearchRequest true "平台和关键词"
 // @Success 200 {object} response.Response{data=[]service.RadioTrack}
 // @Router /music/radio/search [post]
 func (c *MusicController) RadioSearch(ctx *gin.Context) {
 	ctx.Request.Body = http.MaxBytesReader(ctx.Writer, ctx.Request.Body, 4096)
-	var request RadioSearchRequest
+	var request MusicSearchRequest
 	if err := ctx.ShouldBindJSON(&request); err != nil {
 		response.Error(ctx, errcode.InvalidParams)
+		return
+	}
+	if source := ctx.GetString("radioSource"); source != "all" && source != request.Provider {
+		response.Error(ctx, errcode.NotFound)
 		return
 	}
 	tracks, err := c.Music.RadioSearch(ctx.Request.Context(), request.Provider, request.Keyword)
@@ -51,7 +57,7 @@ func (c *MusicController) RadioSearch(ctx *gin.Context) {
 // @Success 206 {file} binary
 // @Router /music/radio/audio/{key} [get]
 func (c *MusicController) RadioAudio(ctx *gin.Context) {
-	if err := c.Music.ServeRadioAudio(ctx.Writer, ctx.Request, ctx.Param("key"), ctx.Query("token")); err != nil {
+	if err := c.Music.ServeRadioAudio(ctx.Writer, ctx.Request, ctx.GetString("radioSource"), ctx.Param("key"), ctx.Query("token")); err != nil {
 		musicResponse(ctx, nil, err)
 	}
 }
@@ -64,7 +70,7 @@ func (c *MusicController) RadioAudio(ctx *gin.Context) {
 // @Success 200 {string} string
 // @Router /music/radio/lyrics/{key} [get]
 func (c *MusicController) RadioLyrics(ctx *gin.Context) {
-	lyrics, err := c.Music.RadioLyrics(ctx.Request.Context(), ctx.Param("key"), ctx.Query("token"))
+	lyrics, err := c.Music.RadioLyrics(ctx.Request.Context(), ctx.GetString("radioSource"), ctx.Param("key"), ctx.Query("token"))
 	if err != nil {
 		musicResponse(ctx, nil, err)
 		return

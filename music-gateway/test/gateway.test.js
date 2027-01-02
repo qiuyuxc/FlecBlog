@@ -246,6 +246,48 @@ test('电台只允许匿名单曲搜索，限制关键词、条数和响应字�
   assert(logs.every(line => !line.includes(keywords) && !line.includes(hash)));
 });
 
+test('动态按固定标识匿名读取单曲、专辑与歌手曲目，过滤无关字段和未发布曲目', async t => {
+  const hash = 'a'.repeat(32);
+  const song = { id: 42, name: 'Title', ar: [{ name: 'Artist' }], al: { name: 'Album' } };
+  const { post } = await start(t, {
+    neteaseRequest: async (uri, data, options) => {
+      assert(!options.cookie);
+      const tracks = [{ ...song, url: 'private' }];
+      if (uri === '/api/v3/song/detail') assert.deepEqual(JSON.parse(data.c), [{ id: 42 }]);
+      else assert(['/api/v1/artist/42', '/api/v1/album/42'].includes(uri));
+      const field = uri.includes('/artist/') ? 'hotSongs' : 'songs';
+      return { body: { code: 200, [field]: tracks } };
+    },
+    kugouRequest: async ({ url, cookie, data }) => {
+      assert(!cookie.token && !cookie.userid);
+      const track = { hash, audio_name: 'Title', author_name: 'Artist', url: 'private' };
+      if (url === '/v1/audio/audio') {
+        assert.equal(data.data[0].hash, hash);
+        return { body: { status: 1, data: [{ ...track, hash: 'b'.repeat(32) }, track] } };
+      }
+      if (url === '/v1/album_audio/lite') {
+        assert.equal(data.pagesize, 30);
+        const entry = { audio_info: { hash, private: true }, base: track, album_info: { cover: 'cover' } };
+        return { body: { status: 1, data: { total: 2, songs: [entry, { ...entry, base: { is_publish: 0 } }] } } };
+      }
+      assert.equal(url, '/kmr/v1/audio_group/author');
+      return { body: { status: 1, data: [track] } };
+    },
+  });
+  assert.deepEqual((await post('/netease/song/detail', { ids: '42' })).body.songs, [song]);
+  assert.deepEqual((await post('/netease/album', { id: '42' })).body.songs, [song]);
+  assert.deepEqual((await post('/netease/artists', { id: '42' })).body.hotSongs, [song]);
+  assert.deepEqual((await post('/kugou/audio', { hash })).body.data, [{ hash, audio_name: 'Title' }]);
+  const album = await post('/kugou/album/songs', { id: '42', page: 1, pagesize: 30 });
+  assert.deepEqual(album.body.data.songs, [{
+    audio_info: { hash }, base: { audio_name: 'Title', author_name: 'Artist' }, album_info: { cover: 'cover' },
+  }, {}]);
+  const artist = await post('/kugou/artist/audios', { id: '42', sort: 'hot', pagesize: 30 });
+  assert.deepEqual(artist.body.data, [{ hash, audio_name: 'Title', author_name: 'Artist', trans_param: {} }]);
+  await post('/kugou/audio', { hash, cookie: {} }, 400);
+  await post('/netease/song/detail', { ids: '42,43' }, 400);
+});
+
 test('验证要求和限流直接返回，错误响应仅包含业务状态', async t => {
   let calls = 0;
   mockTransport(t, async () => {

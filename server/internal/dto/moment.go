@@ -43,7 +43,7 @@ type MomentContent struct {
 	Location string         `json:"location,omitempty"` // 位置信息
 	Tags     string         `json:"tags,omitempty"`     // 标签
 	Link     *MomentLink    `json:"link,omitempty"`     // 外链
-	Music    *MomentMusic   `json:"music,omitempty"`    // 音乐（基于MetingJS）
+	Music    *MomentMusic   `json:"music,omitempty"`    // 音乐
 	Video    *MomentVideo   `json:"video,omitempty"`    // 视频（本地或在线）
 	Audio    *MomentAudio   `json:"audio,omitempty"`    // 音频（本地或在线）
 	Book     map[string]any `json:"book,omitempty"`     // 书籍
@@ -57,11 +57,14 @@ type MomentLink struct {
 	Favicon string `json:"favicon"`
 }
 
-// MomentMusic 音乐结构（基于 MetingJS）
+// MomentMusic 用平台、类型和 ID 定位音乐，搜索到的单曲可附带展示信息。
 type MomentMusic struct {
-	Server string `json:"server"` // 音乐平台：netease, tencent
-	Type   string `json:"type"`   // 类型：song, playlist, album, artist
-	ID     string `json:"id"`     // 音乐ID
+	Server string `json:"server"` // netease, kugou, tencent
+	Type   string `json:"type"`   // song, playlist, album, artist
+	ID     string `json:"id"`     // 酷狗单曲使用标准音质 hash
+	Name   string `json:"name,omitempty"`
+	Artist string `json:"artist,omitempty"`
+	Cover  string `json:"cover,omitempty"`
 }
 
 // MomentVideo 视频结构

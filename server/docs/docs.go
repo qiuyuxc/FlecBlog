@@ -2879,6 +2879,103 @@ const docTemplate = `{
                 }
             }
         },
+        "/admin/moments/music/resolve": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "动态管理"
+                ],
+                "summary": "解析动态音乐",
+                "parameters": [
+                    {
+                        "description": "平台、类型和 ID",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.MomentMusic"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.MomentMusic"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/moments/music/search": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "动态管理"
+                ],
+                "summary": "搜索动态音乐",
+                "parameters": [
+                    {
+                        "description": "平台和关键词",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/v1.MusicSearchRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/dto.MomentMusic"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/admin/moments/{id}": {
             "put": {
                 "security": [
@@ -8143,6 +8240,57 @@ const docTemplate = `{
                 }
             }
         },
+        "/donations/simulate": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "主题"
+                ],
+                "summary": "意念赞助（免费）",
+                "parameters": [
+                    {
+                        "description": "灵感点数，可选 1、6、18",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/dto.DonationSimulationRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/dto.DonationSimulation"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/friends": {
             "get": {
                 "description": "按类型获取友链列表",
@@ -8459,6 +8607,116 @@ const docTemplate = `{
                 }
             }
         },
+        "/music/moments/{id}/audio/{key}": {
+            "get": {
+                "tags": [
+                    "音乐播放器"
+                ],
+                "summary": "播放动态音乐",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "动态 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "站内曲目标识",
+                        "name": "key",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "206": {
+                        "description": "Partial Content",
+                        "schema": {
+                            "type": "file"
+                        }
+                    }
+                }
+            }
+        },
+        "/music/moments/{id}/lyrics/{key}": {
+            "get": {
+                "tags": [
+                    "音乐播放器"
+                ],
+                "summary": "动态音乐歌词",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "动态 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "站内曲目标识",
+                        "name": "key",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/music/moments/{id}/playlist": {
+            "get": {
+                "tags": [
+                    "音乐播放器"
+                ],
+                "summary": "动态音乐列表",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "动态 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/service.MusicTrack"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/music/playlist": {
             "get": {
                 "tags": [
@@ -8576,7 +8834,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/v1.RadioSearchRequest"
+                            "$ref": "#/definitions/v1.MusicSearchRequest"
                         }
                     }
                 ],
@@ -10521,6 +10779,34 @@ const docTemplate = `{
                 }
             }
         },
+        "dto.DonationSimulation": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "description": "送出的灵感点数",
+                    "type": "integer"
+                },
+                "charged": {
+                    "description": "实付金额恒为 0",
+                    "type": "integer"
+                },
+                "simulated": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "dto.DonationSimulationRequest": {
+            "type": "object",
+            "required": [
+                "amount"
+            ],
+            "properties": {
+                "amount": {
+                    "description": "赠送的灵感点数",
+                    "type": "integer"
+                }
+            }
+        },
         "dto.FeedbackForWebResponse": {
             "type": "object",
             "properties": {
@@ -10926,7 +11212,7 @@ const docTemplate = `{
                     "additionalProperties": {}
                 },
                 "music": {
-                    "description": "音乐（基于MetingJS）",
+                    "description": "音乐",
                     "allOf": [
                         {
                             "$ref": "#/definitions/dto.MomentMusic"
@@ -10985,16 +11271,25 @@ const docTemplate = `{
         "dto.MomentMusic": {
             "type": "object",
             "properties": {
+                "artist": {
+                    "type": "string"
+                },
+                "cover": {
+                    "type": "string"
+                },
                 "id": {
-                    "description": "音乐ID",
+                    "description": "酷狗单曲使用标准音质 hash",
+                    "type": "string"
+                },
+                "name": {
                     "type": "string"
                 },
                 "server": {
-                    "description": "音乐平台：netease, tencent",
+                    "description": "netease, kugou, tencent",
                     "type": "string"
                 },
                 "type": {
-                    "description": "类型：song, playlist, album, artist",
+                    "description": "song, playlist, album, artist",
                     "type": "string"
                 }
             }
@@ -12102,7 +12397,7 @@ const docTemplate = `{
                 }
             }
         },
-        "v1.RadioSearchRequest": {
+        "v1.MusicSearchRequest": {
             "type": "object",
             "required": [
                 "keyword",

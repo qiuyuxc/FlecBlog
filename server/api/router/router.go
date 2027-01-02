@@ -153,10 +153,14 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 		frontendAPI.GET("/sitemap", articleController.Sitemap)
 		frontendAPI.GET("/sitemap/collections", articleController.SitemapCollections)
 		frontendAPI.GET("/status", settingController.Status)
+		frontendAPI.POST("/donations/simulate", middleware.RateLimit(20, 1, "ip"), themeHandler.SimulateDonation)
 		player := frontendAPI.Group("/music", middleware.RateLimit(90, 1, "ip"))
 		player.GET("/playlist", music.Playlist)
 		player.GET("/audio/:key", music.Audio)
 		player.GET("/lyrics/:key", music.Lyrics)
+		player.GET("/moments/:id/playlist", music.MomentTracks)
+		player.GET("/moments/:id/audio/:key", music.MomentAudio)
+		player.GET("/moments/:id/lyrics/:key", music.MomentLyrics)
 		radio := player.Group("/radio", music.RequireRadio)
 		radio.POST("/search", middleware.RateLimit(20, 1, "ip"), middleware.RateLimit(120, 1, "global"), music.RadioSearch)
 		radio.GET("/audio/:key", music.RadioAudio)
@@ -446,8 +450,10 @@ func InitRouter(db *database.Database, conf *config.Config) (*gin.Engine, *sched
 		// ==================== 动态管理 ====================
 		momentManagement := adminAPI.Group("/moments")
 		{
-			momentManagement.GET("", momentController.List)          // 获取动态列表
-			momentManagement.POST("", momentController.Create)       // 创建动态
+			momentManagement.GET("", momentController.List)    // 获取动态列表
+			momentManagement.POST("", momentController.Create) // 创建动态
+			momentManagement.POST("/music/search", middleware.RateLimit(30, 1, "user"), music.SearchMomentMusic)
+			momentManagement.POST("/music/resolve", middleware.RateLimit(30, 1, "user"), music.ResolveMomentMusic)
 			momentManagement.PUT("/:id", momentController.Update)    // 更新动态
 			momentManagement.DELETE("/:id", momentController.Delete) // 删除动态
 		}

@@ -91,6 +91,7 @@ type MusicService struct {
 	playlist       *musicPlaylist
 	streams        map[string]musicStream
 	radioSearches  map[string]radioSearchPage
+	momentLists    map[string]*musicPlaylist
 }
 
 func NewMusicService(db *gorm.DB, settings *SettingService, cfg *config.Config) *MusicService {
@@ -111,6 +112,7 @@ func NewMusicService(db *gorm.DB, settings *SettingService, cfg *config.Config) 
 		codec:         auth.Codec(cfg.JWT.Secret, 0).MaxLength(32 << 10),
 		radioCodec:    auth.Codec(cfg.JWT.Secret, 6*time.Hour),
 		radioSearches: make(map[string]radioSearchPage),
+		momentLists:   make(map[string]*musicPlaylist),
 		media:         media,
 		// 音频下载可能随浏览器播放进度持续数分钟，复用相同的拨号和重定向检查。
 		streaming: &http.Client{Transport: media.Transport, CheckRedirect: media.CheckRedirect, Timeout: 15 * time.Minute},
@@ -198,37 +200,13 @@ func (s *MusicService) currentPlaylist(ctx context.Context) (*musicPlaylist, err
 		listKey = source.server + ":" + source.id
 	}
 	result, err, _ := s.requests.Do("playlist:"+listKey+":"+source.meting, func() (any, error) {
-		var songs []musicapi.Song
-		var err error
-		switch {
-		case source.server == "kugou" && kugou.IsCollectionID(source.id):
-			songs, err = s.kugou.Collection(ctx, source.id)
-		case source.meting == "":
-			songs, err = s.netease.Playlist(ctx, source.id)
-		default:
-			songs, err = s.metingTracks(ctx, source, "playlist")
-		}
+		songs, err := s.playlistSongs(ctx, source)
 		if err != nil {
 			return nil, err
 		}
-		list := &musicPlaylist{source: source, until: time.Now().Add(5 * time.Minute), songs: make(map[string]musicapi.Song)}
-		for index, song := range songs {
-			identity := strconv.FormatInt(song.ID, 10)
-			if song.KugouHash != "" {
-				identity = song.KugouHash
-			} else if song.ID == 0 {
-				// Meting 的临时链接会轮换，同名曲目的不同版本也应有独立的缓存。
-				identity = source.meting + "\x00" + strconv.Itoa(index) + "\x00" + song.Name + "\x00" + song.Artist
-			}
-			key := hashToken(listKey + "\x00" + identity)[:32]
-			if _, ok := list.songs[key]; ok {
-				continue
-			}
-			list.songs[key] = song
-			list.tracks = append(list.tracks, MusicTrack{Key: key, Name: song.Name, Artist: song.Artist, Cover: song.Cover})
-		}
-		if len(list.tracks) == 0 {
-			return nil, musicapi.ErrNoAudio
+		list, err := buildMusicPlaylist(source, listKey, songs)
+		if err != nil {
+			return nil, err
 		}
 		s.mu.Lock()
 		s.playlist = list
@@ -239,6 +217,39 @@ func (s *MusicService) currentPlaylist(ctx context.Context) (*musicPlaylist, err
 		return nil, err
 	}
 	return result.(*musicPlaylist), nil
+}
+
+func (s *MusicService) playlistSongs(ctx context.Context, source musicSource) ([]musicapi.Song, error) {
+	if source.server == "kugou" && kugou.IsCollectionID(source.id) {
+		return s.kugou.Collection(ctx, source.id)
+	}
+	if source.meting != "" {
+		return s.metingTracks(ctx, source, "playlist")
+	}
+	return s.netease.Playlist(ctx, source.id)
+}
+
+func buildMusicPlaylist(source musicSource, listKey string, songs []musicapi.Song) (*musicPlaylist, error) {
+	list := &musicPlaylist{source: source, until: time.Now().Add(5 * time.Minute), songs: make(map[string]musicapi.Song)}
+	for index, song := range songs {
+		identity := strconv.FormatInt(song.ID, 10)
+		if song.KugouHash != "" {
+			identity = song.KugouHash
+		} else if song.ID == 0 {
+			// Meting 的临时链接会轮换，同名曲目的不同版本也应有独立的缓存。
+			identity = source.meting + "\x00" + strconv.Itoa(index) + "\x00" + song.Name + "\x00" + song.Artist
+		}
+		key := hashToken(listKey + "\x00" + identity)[:32]
+		if _, ok := list.songs[key]; ok {
+			continue
+		}
+		list.songs[key] = song
+		list.tracks = append(list.tracks, MusicTrack{Key: key, Name: song.Name, Artist: song.Artist, Cover: song.Cover})
+	}
+	if len(list.tracks) == 0 {
+		return nil, musicapi.ErrNoAudio
+	}
+	return list, nil
 }
 
 func (s *MusicService) Playlist(ctx context.Context) ([]MusicTrack, error) {
@@ -289,7 +300,10 @@ func (s *MusicService) metingTracks(ctx context.Context, source musicSource, kin
 		return nil, musicapi.ErrUnavailable
 	}
 	// 与旧播放器一致，兼容只返回单个曲目对象的 Meting 服务。
-	type entry struct{ Name, Title, Artist, Author, Pic, Cover, URL, LRC, Hash string }
+	type entry struct {
+		Name, Title, Artist, Author, Pic, Cover, URL, LRC, Hash string
+		ID                                                      json.RawMessage
+	}
 	var entries []entry
 	raw = bytes.TrimSpace(raw)
 	if len(raw) > 0 && raw[0] == '{' {
@@ -316,6 +330,9 @@ func (s *MusicService) metingTracks(ctx context.Context, source musicSource, kin
 			item.Pic = item.Cover
 		}
 		song := musicapi.Song{Name: item.Name, Artist: item.Artist, Cover: item.Pic, URL: item.URL, Lyric: item.LRC}
+		if kind == "search" {
+			song.MetingID = metingSelectionID(source.server, item.ID, item.Hash, item.URL)
+		}
 		if source.server == "kugou" && s.kugou != nil {
 			song.KugouHash = kugou.SongHash(item.Hash, item.URL)
 		}

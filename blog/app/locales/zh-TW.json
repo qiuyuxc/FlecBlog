@@ -97,6 +97,20 @@
     "totalArticles": "共 {n} 篇文章",
     "updatedAt": "更新時間"
   },
+  "donation": {
+    "link": "開啟讚賞連結",
+    "scan": "掃碼讚賞",
+    "qrError": "二維碼載入失敗",
+    "demo": "意念贊助",
+    "free": "免費",
+    "amount": "想送出多少靈感？",
+    "inspiration": "{amount} 點靈感",
+    "charge": "只花靈感，全程免費",
+    "confirm": "支付 {amount} 點靈感",
+    "success": "已送出 {amount} 點靈感",
+    "thanks": "謝謝你的支持！",
+    "failed": "意念贊助暫時無法使用，請稍後再試。"
+  },
   "auth": {
     "atLeastOneMethod": "至少保留一種登入方式，無法解綁",
     "backToLogin": "返回登入",
@@ -183,6 +197,8 @@
     "toggleReplies": "展開/摺疊評論"
   },
   "common": {
+    "ad": "廣告",
+    "close": "關閉",
     "addressCopied": "{name}地址已複製到剪貼簿",
     "admin": "管理員",
     "author": "作者",
@@ -1171,7 +1187,7 @@
   },
   "radio": {
     "title": "電台點歌",
-    "description": "搜尋網易雲音樂和酷狗概念版的歌曲，建立自己的播放佇列。",
+    "description": "搜尋歌名或歌手，建立自己的播放佇列。",
     "placeholder": "輸入歌名或歌手",
     "clear": "清除搜尋",
     "all": "全部",

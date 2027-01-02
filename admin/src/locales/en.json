@@ -1021,7 +1021,9 @@
     "musicIdPlaceholder": "Music ID",
     "serverNetease": "NetEase",
     "serverTencent": "QQ Music",
-    "musicSearchTitle": "Search NetEase Cloud Music",
+    "kugouHash": "Song hash or select via search",
+    "kugouPlaylist": "Playlist ID or share link",
+    "musicSearchTitle": "Search for songs",
     "musicSearchPlaceholder": "Search by song or artist",
     "searching": "Searching...",
     "coverAlt": "Cover",
@@ -1082,6 +1084,7 @@
     "kugouRevoked": "KuGou Concept access revoked on this site. You can also sign out of this device in the KuGou app."
   },
   "theme": {
+    "invalidLink": "Enter a site path or an HTTP(S) URL.",
     "clearSection": "Clear section",
     "title": "Theme Settings",
     "saveConfig": "Save Settings",

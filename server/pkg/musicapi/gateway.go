@@ -31,6 +31,7 @@ type Profile struct {
 type Song struct {
 	ID        int64
 	KugouHash string
+	MetingID  string `json:"-"` // 仅供编辑器选曲，匿名 Meting 结果不携带账号播放权限
 	Name      string
 	Artist    string
 	Album     string
