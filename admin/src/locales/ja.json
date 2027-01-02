@@ -1055,7 +1055,7 @@
     "loadFailed": "読み込みに失敗しました"
   },
   "music": {
-    "invalidKugouID": "酷狗の公開プレイリスト ID を数字で入力してください。",
+    "invalidKugouID": "酷狗の公開プレイリストの共有リンク、数字 ID、または collection_ で始まる自作プレイリスト ID を入力してください。",
     "invalidKugouShare": "酷狗概念版の共有リンク（https://t1.kugou.com/…）を貼り付けてください。",
     "netease": "NetEase Cloud Music",
     "kugou": "酷狗概念版",
@@ -1063,9 +1063,9 @@
     "login": "QR コードで {app} にログイン",
     "revoke": "連携を解除",
     "retry": "再試行",
-    "configure": "サーバーで NETEASE_API_URL を設定するとログインできます。現在は各曲最大 30 秒の試聴が可能です。",
-    "configureKugou": "サーバーで KUGOU_API_URL を設定し、KuGouMusicApi を platform=lite で起動するとログインできます。現在は各曲最大 30 秒の試聴が可能です。",
-    "kugouPlatform": "KuGouMusicApi の platform を lite に設定し、再起動してからもう一度スキャンしてください。",
+    "configure": "サーバーで MUSIC_GATEWAY_URL または NETEASE_API_URL を設定するとログインできます。現在は各曲最大 30 秒の試聴が可能です。",
+    "configureKugou": "サーバーで MUSIC_GATEWAY_URL を設定すると酷狗概念版にログインできます。単独のサービスには KUGOU_API_URL を使用します。現在は各曲最大 30 秒の試聴が可能です。",
+    "kugouPlatform": "Flec 音楽ゲートウェイを使用するか、単独の酷狗サービスで platform=lite を設定してください。再起動後にもう一度スキャンしてください。",
     "preview": "未連携のため、訪問者は各曲最大 30 秒まで試聴できます。",
     "vip": "{name} · VIP。訪問者は {app} の許可範囲内で選択したプレイリストを再生できます。",
     "standard": "{name} · 一般会員。訪問者は各曲最大 30 秒まで試聴できます。",

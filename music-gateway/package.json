@@ -1,0 +1,18 @@
+{
+  "name": "flec-music-gateway",
+  "private": true,
+  "type": "commonjs",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "NeteaseCloudMusicApi": "4.34.1",
+    "axios": "1.23.0",
+    "kugoumusicapi": "https://codeload.github.com/MakcRe/KuGouMusicApi/tar.gz/12f29340af26e7073c72385dc76f50b60df33b24",
+    "qrcode": "1.5.4"
+  }
+}

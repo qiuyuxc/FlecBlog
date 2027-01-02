@@ -1055,7 +1055,7 @@
     "loadFailed": "加载失败"
   },
   "music": {
-    "invalidKugouID": "请填写酷狗公开歌单的数字 ID",
+    "invalidKugouID": "请填写酷狗公开歌单的分享链接、数字 ID 或以 collection_ 开头的自建歌单 ID",
     "invalidKugouShare": "请粘贴酷狗概念版的分享短链接，例如 https://t1.kugou.com/…",
     "netease": "网易云音乐",
     "kugou": "酷狗概念版",
@@ -1063,9 +1063,9 @@
     "login": "扫码登录{app}",
     "revoke": "撤销授权",
     "retry": "重试",
-    "configure": "在服务端配置 NETEASE_API_URL 后即可扫码登录。当前最多试听 30 秒。",
-    "configureKugou": "在服务端配置 KUGOU_API_URL，使用概念版模式（platform=lite）后即可扫码登录。当前最多试听 30 秒。",
-    "kugouPlatform": "请将 KuGouMusicApi 的 platform 设置为 lite，重启后重新扫码。",
+    "configure": "在服务端配置 MUSIC_GATEWAY_URL 或 NETEASE_API_URL 后即可扫码登录。当前每首最多试听 30 秒。",
+    "configureKugou": "在服务端配置 MUSIC_GATEWAY_URL 即可扫码登录酷狗概念版。独立服务可使用 KUGOU_API_URL。当前每首最多试听 30 秒。",
+    "kugouPlatform": "请使用 Flec 音乐网关，或将独立酷狗服务的 platform 设为 lite，重启后重新扫码。",
     "preview": "未授权，访客每首最多试听 30 秒。",
     "vip": "{name} · VIP，访客可按{app}授权范围播放所选歌单。",
     "standard": "{name} · 普通账号，访客每首最多试听 30 秒。",

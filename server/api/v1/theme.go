@@ -81,7 +81,7 @@ func (h *ThemeHandler) UpdateConfig(ctx *gin.Context) {
 	}
 
 	user := ctx.MustGet("user").(*model.User)
-	result, err := h.themeService.UpdateConfig(&req, user.Role)
+	result, err := h.themeService.UpdateConfig(ctx.Request.Context(), &req, user.Role)
 	if err != nil {
 		response.Error(ctx, err)
 		return

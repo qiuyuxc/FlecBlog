@@ -4,13 +4,69 @@ import (
 	"bytes"
 	"crypto/rand"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"flec_blog/config"
 	"flec_blog/pkg/musicapi"
 )
+
+func TestMusicGatewayScopesTokenAndLegacyOverrides(t *testing.T) {
+	token := rand.Text()
+	gateway := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer "+token {
+			t.Error("聚合网关缺少访问令牌")
+		}
+		switch r.URL.Path {
+		case "/music/netease/lyric":
+			io.WriteString(w, `{"code":200,"lrc":{"lyric":"gateway"}}`)
+		case "/music/kugou/user/detail":
+			io.WriteString(w, `{"status":1,"data":{"nickname":"Owner"}}`)
+		case "/music/kugou/user/vip/detail":
+			io.WriteString(w, `{"status":1,"data":{"is_vip":"0","vip_type":""}}`)
+		default:
+			t.Error("意外的聚合网关路径", r.URL.Path)
+		}
+	}))
+	defer gateway.Close()
+	legacy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "" || r.URL.Path != "/lyric" {
+			t.Error("独立服务应使用原有路径且不接收聚合网关令牌")
+		}
+		io.WriteString(w, `{"code":200,"lrc":{"lyric":"legacy"}}`)
+	}))
+	defer legacy.Close()
+	t.Setenv("MUSIC_GATEWAY_URL", gateway.URL+"/music/")
+	t.Setenv("MUSIC_GATEWAY_TOKEN", token)
+	t.Setenv("NETEASE_API_URL", "")
+	t.Setenv("KUGOU_API_URL", "")
+	t.Setenv("JWT_SECRET", rand.Text())
+	t.Setenv("DB_PASSWORD", rand.Text())
+	cfg, err := config.LoadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := NewMusicService(nil, nil, cfg)
+	if lyric, err := svc.netease.Lyrics(t.Context(), 1); err != nil || lyric != "gateway" {
+		t.Fatal("聚合网关网易云查询失败", err)
+	}
+	profile, err := svc.kugou.Profile(t.Context(), `{"userid":"123","token":"`+rand.Text()+`"}`)
+	if err != nil || profile.UserID != 123 || profile.VIPType != 0 {
+		t.Fatal("聚合网关酷狗会员查询失败", err)
+	}
+	cfg.NeteaseAPIURL = legacy.URL
+	override := NewMusicService(nil, nil, cfg)
+	if lyric, err := override.netease.Lyrics(t.Context(), 1); err != nil || lyric != "legacy" {
+		t.Fatal("独立服务覆盖失败", err)
+	}
+	if svc.Authorizations["netease"].endpoint == override.Authorizations["netease"].endpoint ||
+		svc.Authorizations["kugou"].endpoint != override.Authorizations["kugou"].endpoint {
+		t.Fatal("仅覆盖的平台应切换授权地址")
+	}
+}
 
 func TestMusicAuthorizationPreservesAndScopesExistingGrant(t *testing.T) {
 	const endpoint = "https://music.example.org"
@@ -67,6 +123,74 @@ func TestKugouOnlyPublishesSelectedPlaylistAndShare(t *testing.T) {
 		if values["music_kugou_share"] != nil || values["music_id"] != "" {
 			t.Fatal("应隐藏无效链接和此前填写的其他平台歌单号")
 		}
+	}
+}
+
+func TestKugouPlaylistInput(t *testing.T) {
+	const id = "collection_3_123_7_0"
+	for input, want := range map[string]string{
+		"": "", " 9167490 ": "9167490", id: id,
+		"复制歌单 https://activity.kugou.com/share/index.html?specialid=-2147483648&global_specialid=" + id + " 来自酷狗": id,
+		"https://www.kugou.com/yy/special/single/9167490.html":                                                    "9167490",
+		"https://activity.kugou.com/share/?global_collection_id=" + id:                                            id,
+	} {
+		if got, err := normalizeKugouPlaylistID(t.Context(), input); err != nil || got != want {
+			t.Errorf("无法识别歌单 %q，结果 %q，错误 %v", input, got, err)
+		}
+	}
+	for _, invalid := range []string{"-2147483648", id + "_1", "collection_3_1_1_" + strings.Repeat("1", 20),
+		"https://activity.kugou.com.example.org/?global_specialid=" + id, "https://www.kugou.com/song/?id=12"} {
+		if _, err := normalizeKugouPlaylistID(t.Context(), invalid); err == nil {
+			t.Errorf("不应将 %q 识别为歌单", invalid)
+		}
+	}
+	values := map[string]any{"music_server": "kugou", "music_kugou_id": id}
+	publicMusicConfig(values)
+	key, _ := values["music_id"].(string)
+	if key == "" || strings.Contains(key, id) || values["music_kugou_id"] != nil {
+		t.Fatal("自建歌单只应向前台提供缓存键")
+	}
+}
+
+func TestKugouCollectionPreviewRequiresExactTrack(t *testing.T) {
+	const hash = "0123456789abcdef0123456789abcdef"
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		if q.Get("type") != "search" || q.Get("server") != "kugou" || q.Get("id") != "Title" ||
+			r.Header.Get("Cookie") != "" || r.Header.Get("Authorization") != "" {
+			t.Error("公开试听应仅按曲名查询")
+		}
+		io.WriteString(w, `[{"name":"Title","hash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","url":"wrong"},`+
+			`{"name":"Title","url":"https://example.org/?type=url&server=kugou&id=`+hash+`","lrc":"[00:01]text"}]`)
+	}))
+	defer api.Close()
+	cfg := &config.Config{MusicGatewayURL: api.URL, MusicGatewayToken: rand.Text(), Basic: config.BasicConfig{MetingAPI: api.URL}}
+	settings := NewSettingService(nil)
+	settings.SetConfig(cfg)
+	svc := NewMusicService(nil, settings, cfg)
+	svc.media = api.Client()
+	song := musicapi.Song{Name: "Title", KugouHash: hash}
+	audio, err := svc.resolveAudio(t.Context(), song, musicAccount{})
+	if err != nil || !audio.Preview || !strings.HasSuffix(audio.URL, hash) {
+		t.Fatal("应使用完全匹配的公开试听", err)
+	}
+	song.KugouHash = strings.Repeat("b", 32)
+	if _, err := svc.resolveAudio(t.Context(), song, musicAccount{}); !errors.Is(err, musicapi.ErrNoAudio) {
+		t.Fatal("同名曲目的其他版本不能替代原音源", err)
+	}
+}
+
+func TestKugouCDNUsesReturnedScheme(t *testing.T) {
+	const hash = "0123456789abcdef0123456789abcdef"
+	const url = "http://webfs.kugou.com/audio.mp3"
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, `{"status":1,"priv_status":1,"url":["`+url+`"]}`)
+	}))
+	defer api.Close()
+	svc := NewMusicService(nil, nil, &config.Config{KugouAPIURL: api.URL})
+	audio, err := svc.resolveAudio(t.Context(), musicapi.Song{KugouHash: hash}, musicAccount{revision: "active", cookie: "{}"})
+	if err != nil || audio.Preview || audio.URL != url {
+		t.Fatal("需保留酷狗返回的 CDN 协议", err)
 	}
 }
 

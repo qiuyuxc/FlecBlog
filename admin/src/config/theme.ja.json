@@ -228,9 +228,9 @@
     },
     "music_kugou_id": {
       "type": "string",
-      "title": "酷狗の公開プレイリスト ID",
-      "description": "公開プレイリストの数字 ID（specialid）を入力します。管理者の会員特典に応じて再生し、未連携または一般会員の場合は各曲最大 30 秒の試聴となります。",
-      "placeholder": "共有リンクのみ使う場合は空欄",
+      "title": "酷狗の公開プレイリスト",
+      "description": "公開プレイリストの共有リンクか数字 ID（specialid）を入力します。自作プレイリストには collection_ で始まる ID と音楽ゲートウェイが必要です。外部リンクのみの場合は空欄にします。",
+      "placeholder": "共有リンク、数字 ID または collection_…",
       "default": ""
     },
     "music_kugou_share": {

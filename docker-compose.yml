@@ -32,6 +32,8 @@ services:
       PANEL_URL: ${PANEL_URL:-}
       PANEL_API_KEY: ${PANEL_API_KEY:-}
       PANEL_ENABLED: ${PANEL_ENABLED:-}
+      MUSIC_GATEWAY_URL: ${MUSIC_GATEWAY_URL:-}
+      MUSIC_GATEWAY_TOKEN: ${MUSIC_GATEWAY_TOKEN:-}
       NETEASE_API_URL: ${NETEASE_API_URL:-}
       KUGOU_API_URL: ${KUGOU_API_URL:-}
     ports:
@@ -40,9 +42,19 @@ services:
       - /srv/flecblog:/app/data
     networks:
       - flec-network
+      - music-network
     depends_on:
       postgres:
         condition: service_healthy
+
+  music-gateway:
+    profiles: [music]
+    image: ghcr.io/qiuyuxc/flec-music-gateway:${FLECBLOG_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      MUSIC_GATEWAY_TOKEN: ${MUSIC_GATEWAY_TOKEN:-}
+    networks:
+      - music-network
 
   blog:
     image: ghcr.io/qiuyuxc/flec-blog:${FLECBLOG_VERSION:-latest}
@@ -72,6 +84,8 @@ services:
 
 networks:
   flec-network:
+    driver: bridge
+  music-network:
     driver: bridge
 
 volumes:

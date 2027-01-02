@@ -1,4 +1,4 @@
-// Package netease 对接站长自建的 NeteaseCloudMusicApi。
+// Package netease 对接 Flec 音乐网关和独立的 NeteaseCloudMusicApi。
 package netease
 
 import (
@@ -33,7 +33,11 @@ type Client struct {
 }
 
 func New(endpoint string) *Client {
-	gateway := musicapi.NewGateway(endpoint)
+	return NewWithToken(endpoint, "")
+}
+
+func NewWithToken(endpoint, token string) *Client {
+	gateway := musicapi.NewGatewayWithToken(endpoint, token)
 	if gateway == nil {
 		return nil
 	}

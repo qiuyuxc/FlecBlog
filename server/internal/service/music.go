@@ -35,7 +35,6 @@ var musicCharts = map[string]string{
 }
 
 var playlistNumber = regexp.MustCompile(`^[1-9][0-9]{0,18}$`)
-var kugouShareLink = regexp.MustCompile(`^https://t[0-9]+\.kugou\.com/[a-zA-Z0-9_-]{1,128}/?$`)
 
 func playlistID(server, chart, id string) string {
 	switch server {
@@ -60,6 +59,10 @@ func publicMusicConfig(values map[string]any) {
 		values["music_server"] = "netease"
 	case "kugou":
 		id, _ := values["music_kugou_id"].(string)
+		if kugou.IsCollectionID(id) {
+			// 自建歌单标识含创建者账号，前台只需要一个能区分歌单的缓存键。
+			id = hashToken("kugou:" + id)[:32]
+		}
 		values["music_id"] = id
 	}
 	share, _ := values["music_kugou_share"].(string)
@@ -89,11 +92,20 @@ type MusicService struct {
 }
 
 func NewMusicService(db *gorm.DB, settings *SettingService, cfg *config.Config) *MusicService {
+	// 旧地址继续绑定原授权。聚合网关的访问令牌仅随对应的内网请求发送。
+	endpoint := func(provider, override string) (string, string) {
+		if override != "" || cfg.MusicGatewayURL == "" {
+			return override, ""
+		}
+		return cfg.MusicGatewayURL + "/" + provider, cfg.MusicGatewayToken
+	}
+	neteaseURL, neteaseToken := endpoint("netease", cfg.NeteaseAPIURL)
+	kugouURL, kugouToken := endpoint("kugou", cfg.KugouAPIURL)
 	media := utils.NewSafeHTTPClient(30 * time.Second)
 	s := &MusicService{
 		db: db, settings: settings,
-		netease: netease.New(cfg.NeteaseAPIURL),
-		kugou:   kugou.New(cfg.KugouAPIURL),
+		netease: netease.NewWithToken(neteaseURL, neteaseToken),
+		kugou:   kugou.NewWithToken(kugouURL, kugouToken),
 		codec:   auth.Codec(cfg.JWT.Secret, 0).MaxLength(32 << 10),
 		media:   media,
 		// 音频下载可能随浏览器播放进度持续数分钟，复用相同的拨号和重定向检查。
@@ -102,8 +114,8 @@ func NewMusicService(db *gorm.DB, settings *SettingService, cfg *config.Config) 
 		streams:   make(map[string]musicStream),
 	}
 	s.Authorizations = map[string]*MusicAuthorization{
-		"netease": {music: s, provider: "netease", endpoint: cfg.NeteaseAPIURL},
-		"kugou":   {music: s, provider: "kugou", endpoint: cfg.KugouAPIURL},
+		"netease": {music: s, provider: "netease", endpoint: neteaseURL},
+		"kugou":   {music: s, provider: "kugou", endpoint: kugouURL},
 	}
 	if s.netease != nil {
 		s.Authorizations["netease"].client = s.netease
@@ -150,11 +162,14 @@ func (s *MusicService) source(ctx context.Context) (musicSource, error) {
 	if config["music_server"] == "kugou" {
 		source.server = "kugou"
 		source.id = config["music_kugou_id"]
+		if !validKugouPlaylistID(source.id) {
+			return musicSource{}, musicapi.ErrNoAudio
+		}
 	} else {
 		source.id = playlistID(config["music_server"], config["music_chart"], config["music_id"])
-	}
-	if !playlistNumber.MatchString(source.id) {
-		return musicSource{}, musicapi.ErrNoAudio
+		if !playlistNumber.MatchString(source.id) {
+			return musicSource{}, musicapi.ErrNoAudio
+		}
 	}
 	if source.server == "kugou" || s.netease == nil {
 		source.meting = s.settings.MetingAPI()
@@ -181,10 +196,13 @@ func (s *MusicService) currentPlaylist(ctx context.Context) (*musicPlaylist, err
 	result, err, _ := s.requests.Do("playlist:"+listKey+":"+source.meting, func() (any, error) {
 		var songs []musicapi.Song
 		var err error
-		if source.meting == "" {
+		switch {
+		case source.server == "kugou" && kugou.IsCollectionID(source.id):
+			songs, err = s.kugou.Collection(ctx, source.id)
+		case source.meting == "":
 			songs, err = s.netease.Playlist(ctx, source.id)
-		} else {
-			songs, err = s.metingPlaylist(ctx, source)
+		default:
+			songs, err = s.metingTracks(ctx, source, "playlist")
 		}
 		if err != nil {
 			return nil, err
@@ -243,14 +261,14 @@ func (s *MusicService) findSong(ctx context.Context, key string) (musicapi.Song,
 	return song, nil
 }
 
-func (s *MusicService) metingPlaylist(ctx context.Context, source musicSource) ([]musicapi.Song, error) {
+func (s *MusicService) metingTracks(ctx context.Context, source musicSource, kind string) ([]musicapi.Song, error) {
 	u, err := utils.ValidateURL(source.meting)
 	if err != nil {
 		return nil, musicapi.ErrUnavailable
 	}
 	query := u.Query()
 	query.Set("server", source.server)
-	query.Set("type", "playlist")
+	query.Set("type", kind)
 	query.Set("id", source.id)
 	u.RawQuery = query.Encode()
 	res, err := utils.SafeGet(ctx, u.String(), s.media)
@@ -309,6 +327,9 @@ func (s *MusicService) Lyrics(ctx context.Context, key string) (string, error) {
 	}
 	if song.ID != 0 {
 		return s.netease.Lyrics(ctx, song.ID)
+	}
+	if song.KugouHash != "" && song.URL == "" {
+		return s.kugou.Lyrics(ctx, song.KugouHash)
 	}
 	if !strings.HasPrefix(song.Lyric, "http") {
 		return song.Lyric, nil

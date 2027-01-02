@@ -138,9 +138,9 @@
     },
     "music_kugou_id": {
       "type": "string",
-      "title": "酷狗公开歌单 ID",
-      "description": "填写公开歌单的数字 ID（specialid）。站长授权后按会员权益播放，未授权或无会员权益时每首最多试听 30 秒。",
-      "placeholder": "只使用分享链接时留空",
+      "title": "酷狗公开歌单",
+      "description": "粘贴公开歌单的分享链接，或填写数字 ID（specialid）、自建歌单 ID（collection_ 开头）。自建歌单需启用音乐网关。只提供跳转链接时留空。",
+      "placeholder": "歌单分享链接、数字 ID 或 collection_…",
       "default": ""
     },
     "music_kugou_share": {

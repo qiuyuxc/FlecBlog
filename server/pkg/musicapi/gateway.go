@@ -56,6 +56,7 @@ type Audio struct {
 
 type Gateway struct {
 	endpoint string
+	token    string
 	http     *http.Client
 }
 
@@ -89,9 +90,17 @@ func NewGateway(endpoint string) *Gateway {
 	}
 	return &Gateway{endpoint: strings.TrimRight(endpoint, "/"), http: &http.Client{
 		Transport:     transport,
-		Timeout:       10 * time.Second,
+		Timeout:       15 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}}
+}
+
+func NewGatewayWithToken(endpoint, token string) *Gateway {
+	gateway := NewGateway(endpoint)
+	if gateway != nil {
+		gateway.token = token
+	}
+	return gateway
 }
 
 type Response struct {
@@ -100,7 +109,7 @@ type Response struct {
 	Body       []byte
 }
 
-// Post 将所有凭据限制在 JSON 正文。两个网关均可能只按 URL 缓存 POST 响应。
+// Post 仅在 JSON 正文发送音乐账号凭据。时间戳隔离旧服务按 URL 缓存的响应。
 func (g *Gateway) Post(ctx context.Context, path string, body any) (Response, error) {
 	endpoint := g.endpoint + path + "?timestamp=" + strconv.FormatInt(time.Now().UnixNano(), 10)
 	data, err := json.Marshal(body)
@@ -112,6 +121,9 @@ func (g *Gateway) Post(ctx context.Context, path string, body any) (Response, er
 		return Response{}, ErrUnavailable
 	}
 	req.Header.Set("Content-Type", "application/json")
+	if g.token != "" {
+		req.Header.Set("Authorization", "Bearer "+g.token)
+	}
 	res, err := g.http.Do(req)
 	if err != nil {
 		return Response{}, ErrUnavailable

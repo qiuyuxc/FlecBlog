@@ -23,6 +23,7 @@ jobs:
       server: ${{ steps.filter.outputs.server }}
       admin: ${{ steps.filter.outputs.admin }}
       blog: ${{ steps.filter.outputs.blog }}
+      music: ${{ steps.filter.outputs.music }}
     steps:
       - uses: actions/checkout@v4
       - uses: dorny/paths-filter@v3
@@ -35,6 +36,26 @@ jobs:
               - 'admin/**'
             blog:
               - 'blog/**'
+            music:
+              - 'music-gateway/**'
+
+  music-gateway-check:
+    needs: changes
+    if: ${{ needs.changes.outputs.music == 'true' }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: music-gateway
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: music-gateway/package-lock.json
+      - run: npm ci --omit=dev --ignore-scripts
+      - run: npm test
+
   # 服务端代码检查
   server-check:
     needs: changes
@@ -55,6 +76,9 @@ jobs:
 
       - name: 下载依赖
         run: go mod download
+
+      - name: 测试音乐客户端及服务
+        run: go test ./pkg/kugou ./pkg/netease ./internal/service
 
       - name: 编译检查
         id: build

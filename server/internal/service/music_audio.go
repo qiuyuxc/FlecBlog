@@ -64,6 +64,8 @@ func (s *MusicService) resolveAudio(ctx context.Context, song musicapi.Song, acc
 		audio, err = s.netease.Audio(ctx, song.ID, account.cookie)
 	case provider == "kugou" && account.revision != "":
 		audio, err = s.kugou.Audio(ctx, song.KugouHash, account.cookie)
+	case provider == "kugou" && song.URL == "":
+		return s.kugouPreview(ctx, song)
 	default:
 		return musicapi.Audio{URL: song.URL, Preview: true}, nil
 	}
@@ -76,13 +78,16 @@ func (s *MusicService) resolveAudio(ctx context.Context, song musicapi.Song, acc
 	}
 	host := strings.ToLower(u.Hostname())
 	if provider == "kugou" {
+		// 部分酷狗音频 CDN 只为上游返回的原协议提供服务。
 		if !strings.HasSuffix(host, ".kugou.com") {
 			return musicapi.Audio{}, musicapi.ErrNoAudio
 		}
-	} else if !strings.HasSuffix(host, ".music.126.net") && !strings.HasSuffix(host, ".music.163.com") {
-		return musicapi.Audio{}, musicapi.ErrNoAudio
+	} else {
+		if !strings.HasSuffix(host, ".music.126.net") && !strings.HasSuffix(host, ".music.163.com") {
+			return musicapi.Audio{}, musicapi.ErrNoAudio
+		}
+		u.Scheme = "https"
 	}
-	u.Scheme = "https"
 	audio.URL = u.String()
 	return audio, nil
 }

@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -70,7 +71,7 @@ func (s *ThemeService) GetThemeConfigForWeb() (*dto.ThemeConfigResponse, error) 
 }
 
 // UpdateConfig 更新主题配置
-func (s *ThemeService) UpdateConfig(req *dto.ConfigUpdateRequest, role model.UserRole) (json.RawMessage, error) {
+func (s *ThemeService) UpdateConfig(ctx context.Context, req *dto.ConfigUpdateRequest, role model.UserRole) (json.RawMessage, error) {
 	var data map[string]interface{}
 	if err := json.Unmarshal(req.Config, &data); err != nil {
 		return nil, fmt.Errorf("config 不是合法 JSON: %w", err)
@@ -88,8 +89,12 @@ func (s *ThemeService) UpdateConfig(req *dto.ConfigUpdateRequest, role model.Use
 		if err != nil {
 			return nil, err
 		}
-		if key == "music_kugou_id" && encoded != "" && !playlistNumber.MatchString(encoded) {
-			return nil, errcode.InvalidParams.WithKey("music.invalidKugouID").WithMsg("请填写酷狗公开歌单的数字 ID")
+		if key == "music_kugou_id" {
+			encoded, err = normalizeKugouPlaylistID(ctx, encoded)
+			if err != nil {
+				return nil, err
+			}
+			data[key] = encoded
 		}
 		if key == "music_kugou_share" && encoded != "" && !kugouShareLink.MatchString(encoded) {
 			return nil, errcode.InvalidParams.WithKey("music.invalidKugouShare").WithMsg("请填写酷狗概念版的分享短链接")
@@ -109,7 +114,7 @@ func (s *ThemeService) UpdateConfig(req *dto.ConfigUpdateRequest, role model.Use
 		return nil, err
 	}
 
-	return req.Config, nil
+	return json.Marshal(data)
 }
 
 // UpdateMenus 更新主题菜单

@@ -9,16 +9,18 @@ import (
 
 // Config 应用配置
 type Config struct {
-	Server        ServerConfig
-	Database      DatabaseConfig
-	JWT           JWTConfig
-	Basic         BasicConfig
-	Notification  NotificationConfig
-	Upload        UploadConfig
-	AI            AIConfig
-	OAuth         OAuthConfig
-	NeteaseAPIURL string // 站长自建的网易云音乐服务，仅由部署环境指定
-	KugouAPIURL   string // 站长自建的酷狗概念版服务
+	Server            ServerConfig
+	Database          DatabaseConfig
+	JWT               JWTConfig
+	Basic             BasicConfig
+	Notification      NotificationConfig
+	Upload            UploadConfig
+	AI                AIConfig
+	OAuth             OAuthConfig
+	MusicGatewayURL   string // Flec 音乐网关，仅由部署环境指定
+	MusicGatewayToken string
+	NeteaseAPIURL     string // 独立服务地址优先于聚合网关
+	KugouAPIURL       string
 }
 
 // ServerConfig 服务器配置
@@ -152,8 +154,10 @@ type OAuthProviderConfig struct {
 // LoadConfig 从环境变量加载配置
 func LoadConfig() (*Config, error) {
 	config := &Config{
-		NeteaseAPIURL: strings.TrimRight(strings.TrimSpace(os.Getenv("NETEASE_API_URL")), "/"),
-		KugouAPIURL:   strings.TrimRight(strings.TrimSpace(os.Getenv("KUGOU_API_URL")), "/"),
+		MusicGatewayURL:   strings.TrimRight(strings.TrimSpace(os.Getenv("MUSIC_GATEWAY_URL")), "/"),
+		MusicGatewayToken: strings.TrimSpace(os.Getenv("MUSIC_GATEWAY_TOKEN")),
+		NeteaseAPIURL:     strings.TrimRight(strings.TrimSpace(os.Getenv("NETEASE_API_URL")), "/"),
+		KugouAPIURL:       strings.TrimRight(strings.TrimSpace(os.Getenv("KUGOU_API_URL")), "/"),
 		Server: ServerConfig{
 			Port:         getEnvAsInt("SERVER_PORT", 8080),
 			AllowOrigins: getEnvAsSlice("SERVER_ALLOW_ORIGINS", []string{"*"}),

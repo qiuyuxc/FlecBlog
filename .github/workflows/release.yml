@@ -50,7 +50,7 @@ jobs:
 
     strategy:
       matrix:
-        target: [admin, blog, server]
+        target: [admin, blog, server, music-gateway]
         include:
           - target: admin
             image_name: flec-admin
@@ -64,6 +64,10 @@ jobs:
             image_name: flec-server
             context: ./server
             output_dir: ""
+          - target: music-gateway
+            image_name: flec-music-gateway
+            context: ./music-gateway
+            output_dir: ""
 
     steps:
       - uses: actions/checkout@v6
@@ -76,8 +80,15 @@ jobs:
           cache: "npm"
           cache-dependency-path: ${{ matrix.context }}/package-lock.json
 
+      - name: 测试音乐网关
+        if: matrix.target == 'music-gateway'
+        working-directory: music-gateway
+        run: |
+          npm ci --omit=dev --ignore-scripts
+          npm test
+
       - name: 构建前端项目
-        if: matrix.target != 'server'
+        if: matrix.output_dir != ''
         working-directory: ${{ matrix.context }}
         env:
           FLECBLOG_VERSION: ${{ env.APP_VERSION }}
@@ -86,7 +97,7 @@ jobs:
           npm run build
 
       - name: 打包前端静态产物
-        if: matrix.target != 'server'
+        if: matrix.output_dir != ''
         run: |
           PKG_DIR="${{ matrix.target }}-pkg"
           mkdir -p "$PKG_DIR"
@@ -94,7 +105,7 @@ jobs:
           tar -czf "${{ matrix.image_name }}.tar.gz" -C "$PKG_DIR" .
 
       - name: 上传前端构建产物
-        if: matrix.target != 'server'
+        if: matrix.output_dir != ''
         uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.target }}-frontend-dist
@@ -230,6 +241,7 @@ jobs:
           - 管理端 \`${REGISTRY}/flec-admin:${VERSION}\`
           - 博客端 \`${REGISTRY}/flec-blog:${VERSION}\`
           - 服务端 \`${REGISTRY}/flec-server:${VERSION}\`
+          - 音乐网关 \`${REGISTRY}/flec-music-gateway:${VERSION}\`
           EOF
 
       - name: 创建 GitHub Release

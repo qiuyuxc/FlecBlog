@@ -19,11 +19,11 @@ export interface MusicQR {
 }
 
 export function getMusicStatus(provider: MusicProvider): Promise<MusicStatus> {
-  return request.get(endpoint(provider), { timeout: 25000 });
+  return request.get(endpoint(provider), { timeout: 35000 });
 }
 
 export function createMusicQR(provider: MusicProvider): Promise<MusicQR> {
-  return request.post(`${endpoint(provider)}/qr`, {}, { timeout: 25000 });
+  return request.post(`${endpoint(provider)}/qr`, {}, { timeout: 35000 });
 }
 
 export function checkMusicQR(
@@ -32,8 +32,8 @@ export function checkMusicQR(
 ): Promise<{
   state: 'waiting' | 'scanned' | 'connected' | 'expired';
 }> {
-  // 扫码确认时服务端会继续校验账号和会员状态，每次上游请求最多 10 秒。
-  return request.post(`${endpoint(provider)}/qr/check`, { id }, { timeout: 45000 });
+  // 酷狗确认扫码后还要初始化设备、查询用户和会员，每次网关请求最多 15 秒。
+  return request.post(`${endpoint(provider)}/qr/check`, { id }, { timeout: 65000 });
 }
 
 export function revokeMusic(

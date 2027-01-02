@@ -138,9 +138,9 @@
     },
     "music_kugou_id": {
       "type": "string",
-      "title": "Public KuGou playlist ID",
-      "description": "Enter the numeric playlist ID (specialid). The site account’s membership determines playback rights. Without an active membership, visitors can preview up to 30 seconds per track.",
-      "placeholder": "Leave blank to use only a share link",
+      "title": "Public KuGou playlist",
+      "description": "Paste a public playlist link or enter its numeric ID (specialid). User-created playlists use a collection_ ID and require a music gateway. Leave blank to show only a link to KuGou.",
+      "placeholder": "Playlist link, numeric ID or collection_…",
       "default": ""
     },
     "music_kugou_share": {

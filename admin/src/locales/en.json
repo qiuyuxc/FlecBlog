@@ -1055,7 +1055,7 @@
     "loadFailed": "Failed to load"
   },
   "music": {
-    "invalidKugouID": "Enter a numeric ID for a public KuGou playlist.",
+    "invalidKugouID": "Enter a public KuGou playlist link, a numeric ID or a user-created playlist ID starting with collection_.",
     "invalidKugouShare": "Paste a KuGou Concept share link such as https://t1.kugou.com/…",
     "netease": "NetEase Cloud Music",
     "kugou": "KuGou Concept",
@@ -1063,9 +1063,9 @@
     "login": "Scan to sign in to {app}",
     "revoke": "Revoke access",
     "retry": "Retry",
-    "configure": "Set NETEASE_API_URL on the server to sign in. Previews are limited to 30 seconds.",
-    "configureKugou": "Set KUGOU_API_URL on the server and run KuGouMusicApi with platform=lite to sign in. Previews are limited to 30 seconds.",
-    "kugouPlatform": "Set platform=lite in KuGouMusicApi, restart it and scan a new code.",
+    "configure": "Set MUSIC_GATEWAY_URL or NETEASE_API_URL on the server to sign in. Previews are limited to 30 seconds per track.",
+    "configureKugou": "Set MUSIC_GATEWAY_URL on the server to sign in to KuGou Concept, or use KUGOU_API_URL for a standalone service. Previews are limited to 30 seconds per track.",
+    "kugouPlatform": "Use the Flec music gateway or set platform=lite on your standalone KuGou service. Restart the service and scan a new code.",
     "preview": "Visitors can preview up to 30 seconds of each track.",
     "vip": "{name} · VIP. Visitors can play the selected playlist within the rights granted by {app}.",
     "standard": "{name} · Standard account. Visitors can preview up to 30 seconds per track.",

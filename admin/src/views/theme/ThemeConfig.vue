@@ -432,12 +432,8 @@ const handleSave = async () => {
     ElMessage.warning(t('music.invalidKugouShare'));
     return;
   }
-  const playlist = String(configValues.value.music_kugou_id ?? '').trim();
-  if (playlist && !/^[1-9]\d{0,18}$/.test(playlist)) {
-    ElMessage.warning(t('music.invalidKugouID'));
-    return;
-  }
-  configValues.value.music_kugou_id = playlist;
+  // 歌单输入框也接受分享文案，服务端解析短链接后返回规范的歌单 ID。
+  configValues.value.music_kugou_id = String(configValues.value.music_kugou_id ?? '').trim();
   configValues.value.music_kugou_share = link ? `https://${link[1]}` : '';
 
   saving.value = true;

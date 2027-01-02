@@ -93,6 +93,8 @@ const INSTALL_SCRIPT =
   '      PANEL_URL: ${PANEL_URL:-}\n' +
   '      PANEL_API_KEY: ${PANEL_API_KEY:-}\n' +
   '      PANEL_ENABLED: ${PANEL_ENABLED:-}\n' +
+  '      MUSIC_GATEWAY_URL: ${MUSIC_GATEWAY_URL:-}\n' +
+  '      MUSIC_GATEWAY_TOKEN: ${MUSIC_GATEWAY_TOKEN:-}\n' +
   '      NETEASE_API_URL: ${NETEASE_API_URL:-}\n' +
   '      KUGOU_API_URL: ${KUGOU_API_URL:-}\n' +
   '    ports:\n' +
@@ -101,9 +103,19 @@ const INSTALL_SCRIPT =
   '      - ./data:/app/data\n' +
   '    networks:\n' +
   '      - flec-network\n' +
+  '      - music-network\n' +
   '    depends_on:\n' +
   '      postgres:\n' +
   '        condition: service_healthy\n' +
+  '\n' +
+  '  music-gateway:\n' +
+  '    profiles: [music]\n' +
+  '    image: ghcr.io/qiuyuxc/flec-music-gateway:${FLECBLOG_VERSION:-latest}\n' +
+  '    restart: unless-stopped\n' +
+  '    environment:\n' +
+  '      MUSIC_GATEWAY_TOKEN: ${MUSIC_GATEWAY_TOKEN:-}\n' +
+  '    networks:\n' +
+  '      - music-network\n' +
   '\n' +
   '  blog:\n' +
   '    image: ghcr.io/qiuyuxc/flec-blog:${FLECBLOG_VERSION:-latest}\n' +
@@ -134,6 +146,8 @@ const INSTALL_SCRIPT =
   'networks:\n' +
   '  flec-network:\n' +
   '    driver: bridge\n' +
+  '  music-network:\n' +
+  '    driver: bridge\n' +
   '\n' +
   'volumes:\n' +
   '  postgres_data:\n' +
@@ -144,8 +158,10 @@ const INSTALL_SCRIPT =
   '# JWT 密钥\nJWT_SECRET=your_jwt_secret_key\n' +
   '# API 对外访问地址\nAPI_URL=http://localhost:8080/api/v1\n' +
   '# 可选的自建 Panel，留空时通过 GitHub Releases 检查版本\nPANEL_URL=\nPANEL_API_KEY=\n' +
-  '# 全局播放器可选的自建 NeteaseCloudMusicApi 服务\nNETEASE_API_URL=\n' +
-  '# 全局播放器可选的自建 KuGouMusicApi 服务（platform=lite）\nKUGOU_API_URL=\n' +
+  '# 取消下方两行注释即可启用 Flec 音乐网关\n' +
+  '# COMPOSE_PROFILES=music\n# MUSIC_GATEWAY_URL=http://music-gateway:3300\n' +
+  '# 可选的网关访问令牌\nMUSIC_GATEWAY_TOKEN=\n' +
+  '# 独立服务地址优先于聚合网关\nNETEASE_API_URL=\nKUGOU_API_URL=\n' +
   '# 后端服务端口\nSERVER_PORT=8080\n' +
   '# 博客端端口\nBLOG_PORT=3000\n' +
   '# 管理端端口\nADMIN_PORT=4000\n' +
