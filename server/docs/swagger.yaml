@@ -1740,10 +1740,43 @@ definitions:
       name:
         type: string
     type: object
+  service.RadioTrack:
+    properties:
+      album:
+        type: string
+      artist:
+        type: string
+      cover:
+        type: string
+      duration:
+        type: integer
+      key:
+        type: string
+      name:
+        type: string
+      provider:
+        type: string
+      token:
+        type: string
+    type: object
   utils.JSONTime:
     properties:
       time.Time:
         type: string
+    type: object
+  v1.RadioSearchRequest:
+    properties:
+      keyword:
+        maxLength: 64
+        type: string
+      provider:
+        enum:
+        - netease
+        - kugou
+        type: string
+    required:
+    - keyword
+    - provider
     type: object
   v1.musicQRRequest:
     properties:
@@ -7033,6 +7066,78 @@ paths:
                   type: array
               type: object
       summary: 读取站内播放器歌单
+      tags:
+      - 音乐播放器
+  /music/radio/audio/{key}:
+    get:
+      parameters:
+      - description: 站内曲目标识
+        in: path
+        name: key
+        required: true
+        type: string
+      - description: 曲目凭证
+        in: query
+        name: token
+        required: true
+        type: string
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "206":
+          description: Partial Content
+          schema:
+            type: file
+      summary: 播放点歌曲目
+      tags:
+      - 音乐播放器
+  /music/radio/lyrics/{key}:
+    get:
+      parameters:
+      - description: 站内曲目标识
+        in: path
+        name: key
+        required: true
+        type: string
+      - description: 曲目凭证
+        in: query
+        name: token
+        required: true
+        type: string
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: string
+      summary: 读取点歌歌词
+      tags:
+      - 音乐播放器
+  /music/radio/search:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 平台和关键词
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/v1.RadioSearchRequest'
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/service.RadioTrack'
+                  type: array
+              type: object
+      summary: 电台点歌搜索
       tags:
       - 音乐播放器
   /rss.xml:

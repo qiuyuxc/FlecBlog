@@ -8490,6 +8490,121 @@ const docTemplate = `{
                 }
             }
         },
+        "/music/radio/audio/{key}": {
+            "get": {
+                "tags": [
+                    "音乐播放器"
+                ],
+                "summary": "播放点歌曲目",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "站内曲目标识",
+                        "name": "key",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "曲目凭证",
+                        "name": "token",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "206": {
+                        "description": "Partial Content",
+                        "schema": {
+                            "type": "file"
+                        }
+                    }
+                }
+            }
+        },
+        "/music/radio/lyrics/{key}": {
+            "get": {
+                "tags": [
+                    "音乐播放器"
+                ],
+                "summary": "读取点歌歌词",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "站内曲目标识",
+                        "name": "key",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "曲目凭证",
+                        "name": "token",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/music/radio/search": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "音乐播放器"
+                ],
+                "summary": "电台点歌搜索",
+                "parameters": [
+                    {
+                        "description": "平台和关键词",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/v1.RadioSearchRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/service.RadioTrack"
+                                            }
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/rss.xml": {
             "get": {
                 "description": "生成博客文章的RSS 2.0订阅源",
@@ -11950,11 +12065,60 @@ const docTemplate = `{
                 }
             }
         },
+        "service.RadioTrack": {
+            "type": "object",
+            "properties": {
+                "album": {
+                    "type": "string"
+                },
+                "artist": {
+                    "type": "string"
+                },
+                "cover": {
+                    "type": "string"
+                },
+                "duration": {
+                    "type": "integer"
+                },
+                "key": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "provider": {
+                    "type": "string"
+                },
+                "token": {
+                    "type": "string"
+                }
+            }
+        },
         "utils.JSONTime": {
             "type": "object",
             "properties": {
                 "time.Time": {
                     "type": "string"
+                }
+            }
+        },
+        "v1.RadioSearchRequest": {
+            "type": "object",
+            "required": [
+                "keyword",
+                "provider"
+            ],
+            "properties": {
+                "keyword": {
+                    "type": "string",
+                    "maxLength": 64
+                },
+                "provider": {
+                    "type": "string",
+                    "enum": [
+                        "netease",
+                        "kugou"
+                    ]
                 }
             }
         },

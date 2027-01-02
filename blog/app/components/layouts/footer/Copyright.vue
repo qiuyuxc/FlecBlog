@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 const { basicConfig } = useSysConfig();
-const { themeConfig } = useTheme();
+const { themeConfig, isHiddenLink } = useTheme();
 
 /**
  * 版权年份区间
@@ -21,7 +21,7 @@ const copyrightYear = computed(() => {
  */
 const footerLinks = computed(() => {
   return parseJSON<Array<{ name: string; url: string }>>(themeConfig.value.footer_links, []).filter(
-    item => item.name && item.url
+    item => item.name && item.url && !isHiddenLink(item.url)
   );
 });
 

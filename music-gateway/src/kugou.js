@@ -12,10 +12,11 @@ const register = require('kugoumusicapi/module/register_dev');
 const detail = require('kugoumusicapi/module/user_detail');
 const membership = require('kugoumusicapi/module/user_vip_detail');
 const playlistTracks = require('kugoumusicapi/module/playlist_track_all');
+const search = require('kugoumusicapi/module/search');
 const findLyric = require('kugoumusicapi/module/search_lyric');
 const downloadLyric = require('kugoumusicapi/module/lyric');
 const songURL = require('kugoumusicapi/module/song_url');
-const { GatewayError, isObject, isID, isKey, route } = require('./routes');
+const { GatewayError, isObject, isID, isKey, isKeyword, route } = require('./routes');
 
 if (!isLite || appid !== 3116) throw new Error('KuGou Concept is required');
 
@@ -140,6 +141,18 @@ function kugouRoutes(request = createRequest) {
         };
       });
       return { status: 1, data: { count: data.count, begin_idx: data.begin_idx, songs } };
+    }),
+
+    '/kugou/search': route({
+      keywords: isKeyword, type: value => value === 'song', pagesize: value => value === 20,
+    }, async params => {
+      const { data } = await call(search, { ...params, cookie: publicDevice });
+      if (!Array.isArray(data?.lists)) throw new GatewayError(502);
+      const lists = data.lists.slice(0, 20).map(track => ({
+        FileHash: track.FileHash, SongName: track.SongName, SingerName: track.SingerName,
+        AlbumName: track.AlbumName, Image: track.Image || track.AlbumImage, Duration: track.Duration,
+      }));
+      return { status: 1, data: { lists } };
     }),
 
     '/kugou/search/lyric': route({ hash: isHash }, async ({ hash }) => {

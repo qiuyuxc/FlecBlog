@@ -82,6 +82,11 @@ func (s *ThemeService) UpdateConfig(ctx context.Context, req *dto.ConfigUpdateRe
 		if strings.HasPrefix(key, "music_") && role != model.RoleSuperAdmin {
 			return nil, errcode.PermissionDenied
 		}
+		if key == radioEnabledKey {
+			if _, ok := value.(bool); !ok {
+				return nil, errcode.InvalidParams
+			}
+		}
 		if isReservedConfigKey(key) {
 			continue
 		}

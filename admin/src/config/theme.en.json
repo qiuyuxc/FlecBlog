@@ -18,6 +18,7 @@
     "/subscribe",
     "/statistics",
     "/status",
+    "/radio",
     "/ask",
     "/cookies",
     "/privacy",
@@ -108,6 +109,12 @@
       "min": 1,
       "max": 100
     },
+    "music_radio_enabled": {
+      "type": "boolean",
+      "title": "Song requests",
+      "description": "Let visitors request NetEase and KuGou songs at /radio.",
+      "default": false
+    },
     "music_server": {
       "type": "string",
       "title": "Music source",
@@ -139,14 +146,14 @@
     "music_kugou_id": {
       "type": "string",
       "title": "Public KuGou playlist",
-      "description": "Paste a public playlist link or enter its numeric ID (specialid). User-created playlists use a collection_ ID and require a music gateway. Leave blank to show only a link to KuGou.",
+      "description": "Custom playlists need a gateway. Leave blank for a link only.",
       "placeholder": "Playlist link, numeric ID or collection_…",
       "default": ""
     },
     "music_kugou_share": {
       "type": "string",
-      "title": "KuGou Concept share link",
-      "description": "Paste a song or playlist link from KuGou Concept. Visitors can open it in KuGou with their own membership.",
+      "title": "KuGou link",
+      "description": "Open a song or playlist in the KuGou app.",
       "placeholder": "https://t1.kugou.com/…",
       "default": ""
     },

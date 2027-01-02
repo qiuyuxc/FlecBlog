@@ -130,6 +130,8 @@
     "oldPassword": "舊密碼",
     "socialRegistration": "使用第三方帳號註冊",
     "otherMethods": "其他登入方式",
+    "feishuLogin": "使用飛書登入",
+    "feishuRegister": "使用飛書註冊",
     "password": "密碼",
     "qrExpired": "二維碼已過期",
     "qrFailed": "獲取二維碼失敗",
@@ -1166,6 +1168,29 @@
   "oauth": {
     "bindExisting": "此信箱已有帳號，請先登入，再到個人資料綁定第三方帳號",
     "loginFailed": "登入失敗"
+  },
+  "radio": {
+    "title": "電台點歌",
+    "description": "搜尋網易雲音樂和酷狗概念版的歌曲，建立自己的播放佇列。",
+    "placeholder": "輸入歌名或歌手",
+    "clear": "清除搜尋",
+    "all": "全部",
+    "netease": "網易雲音樂",
+    "kugou": "酷狗概念版",
+    "picks": "站長選曲",
+    "queue": "佇列",
+    "request": "點歌",
+    "enqueue": "將《{name}》加入佇列",
+    "remove": "從佇列移除《{name}》",
+    "emptyQueue": "點擊歌曲右側的加號，將想聽的歌加入佇列。",
+    "playing": "正在播放",
+    "idle": "想聽點什麼？",
+    "start": "選一首歌開始播放",
+    "seek": "播放進度",
+    "noResults": "找不到符合的歌曲，試試其他關鍵字。",
+    "unavailable": "{provider} 暫時無法搜尋，請稍後再試。",
+    "limited": "{provider} 請求過於頻繁，請稍後再試。",
+    "playFailed": "這首歌暫時無法播放，請重新搜尋或換一首。"
   },
   "player": {
     "openKugou": "在酷狗概念版開啟",

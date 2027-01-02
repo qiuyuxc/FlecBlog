@@ -127,11 +127,12 @@ type OAuthConfig struct {
 
 // FeishuConfig 飞书企业自建应用，只接受指定租户的成员。
 type FeishuConfig struct {
-	Enabled     bool
-	AppID       string
-	AppSecret   string
-	TenantKey   string
-	RedirectURL string
+	Enabled         bool
+	FrontendEnabled bool // 允许企业成员在博客登录、注册和绑定
+	AppID           string
+	AppSecret       string
+	TenantKey       string
+	RedirectURL     string
 }
 
 // OIDCConfig 通用 OIDC 提供商配置

@@ -168,7 +168,7 @@ func (s *UserService) socialUser(ctx context.Context, provider, providerID, emai
 	if err != nil {
 		return nil, err
 	}
-	if providers[provider+".enabled"] != "true" {
+	if providers[provider+".enabled"] != "true" || (provider == "feishu" && !admin && providers[keyFeishuFrontend] != "true") {
 		return nil, errcode.OAuthNotBound
 	}
 	user, err := s.repo.GetByOAuthID(provider, providerID)

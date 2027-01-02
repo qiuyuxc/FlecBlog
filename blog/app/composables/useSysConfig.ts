@@ -60,6 +60,8 @@ const defaultOauth: Record<string, string> = {
   worker_proxy: '',
   'gitee.enabled': 'false',
   'feishu.enabled': 'false',
+  'feishu.frontend_enabled': 'false',
+  'feishu.frontend_hint': '',
   'github.enabled': 'false',
   'github.client_id': '',
   'github.client_secret': '',

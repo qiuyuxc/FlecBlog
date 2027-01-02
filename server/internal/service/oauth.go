@@ -11,6 +11,11 @@ import (
 	"github.com/markbates/goth"
 )
 
+const (
+	keyFeishuFrontend     = "feishu.frontend_enabled"
+	KeyFeishuFrontendHint = "feishu.frontend_hint"
+)
+
 // 微信小程序的扫码流程与这些网页授权提供商使用不同的接口。
 func IsOAuthProvider(provider string) bool {
 	switch provider {
@@ -49,11 +54,12 @@ func loadOAuthConfig(values map[string]string) config.OAuthConfig {
 			RedirectURL:  values["oidc.redirect_url"],
 		},
 		Feishu: config.FeishuConfig{
-			Enabled:     values["feishu.enabled"] == "true",
-			AppID:       values["feishu.app_id"],
-			AppSecret:   values["feishu.app_secret"],
-			TenantKey:   values["feishu.tenant_key"],
-			RedirectURL: values["feishu.redirect_url"],
+			Enabled:         values["feishu.enabled"] == "true",
+			FrontendEnabled: values[keyFeishuFrontend] == "true",
+			AppID:           values["feishu.app_id"],
+			AppSecret:       values["feishu.app_secret"],
+			TenantKey:       values["feishu.tenant_key"],
+			RedirectURL:     values["feishu.redirect_url"],
 		},
 	}
 	for _, name := range strings.Split(allowed, ",") {
@@ -82,10 +88,18 @@ func validateOAuthUpdate(current, updates map[string]string) error {
 		updates[KeyOAuthAdminProviders] = strings.Join(names, ",")
 	}
 	for key, value := range updates {
-		if strings.HasPrefix(key, "feishu.") {
-			current[key] = strings.TrimSpace(value)
-			updates[key] = current[key]
+		if !strings.HasPrefix(key, "feishu.") {
+			continue
 		}
+		trimmed := strings.TrimSpace(value)
+		if key != KeyFeishuFrontendHint || trimmed == "" {
+			value = trimmed
+		}
+		current[key] = value
+		updates[key] = value
+	}
+	if value, ok := updates[keyFeishuFrontend]; ok && value != "true" && value != "false" {
+		return errcode.InvalidParams
 	}
 	if enabled, ok := current["feishu.enabled"]; !ok || enabled == "false" {
 		return nil
@@ -106,11 +120,14 @@ func (s *SettingService) OAuthSettings() (config.OAuthConfig, config.BasicConfig
 	return s.config.OAuth, s.config.Basic
 }
 
-// OAuthProvider 每次开始授权、回调及验证后台会话时都检查当前启用状态与后台名单。
+// OAuthProvider 在授权、回调和会话校验时按登录入口检查当前策略。
 func (s *SettingService) OAuthProvider(name string, admin bool) (goth.Provider, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	if !IsOAuthProvider(name) || (admin && !slices.Contains(s.config.OAuth.AdminProviders, name)) {
+		return nil, errcode.LoginTypeUnsupported
+	}
+	if !admin && name == "feishu" && !s.config.OAuth.Feishu.FrontendEnabled {
 		return nil, errcode.LoginTypeUnsupported
 	}
 	p, err := goth.GetProvider(name)

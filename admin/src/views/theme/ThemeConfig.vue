@@ -181,11 +181,16 @@
                 >
                   <MusicAccount
                     provider="netease"
-                    :show-login="!['tencent', 'kugou'].includes(configValues.music_server)"
+                    :show-login="
+                      configValues.music_radio_enabled ||
+                      !['tencent', 'kugou'].includes(configValues.music_server)
+                    "
                   />
                   <MusicAccount
                     provider="kugou"
-                    :show-login="configValues.music_server === 'kugou'"
+                    :show-login="
+                      configValues.music_radio_enabled || configValues.music_server === 'kugou'
+                    "
                   />
                 </template>
               </el-form-item>
@@ -630,7 +635,6 @@ onMounted(() => {
     }
 
     :deep(.el-form-item__label) {
-      width: 100px !important;
       font-size: 13px;
     }
 

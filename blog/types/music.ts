@@ -39,6 +39,17 @@ export interface AudioTrack {
   managed?: boolean;
 }
 
+export type RadioProvider = 'netease' | 'kugou';
+
+export interface RadioTrack extends AudioTrack {
+  key: string;
+  provider: RadioProvider;
+  album?: string;
+  duration?: number;
+}
+
+export type RadioResult = Omit<RadioTrack, 'url' | 'lrc' | 'managed'> & { token: string };
+
 /** 歌词行 */
 export interface LyricLine {
   time: number;

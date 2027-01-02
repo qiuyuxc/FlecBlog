@@ -38,6 +38,7 @@
     "/subscribe",
     "/statistics",
     "/status",
+    "/radio",
     "/ask",
     "/cookies",
     "/privacy",
@@ -174,6 +175,12 @@
       "min": 1,
       "max": 100
     },
+    "music_radio_enabled": {
+      "type": "boolean",
+      "title": "リクエストラジオ",
+      "description": "/radio で網易雲音楽と酷狗の曲をリクエストできます。",
+      "default": false
+    },
     "music_server": {
       "type": "string",
       "title": "音楽ソース",
@@ -229,14 +236,14 @@
     "music_kugou_id": {
       "type": "string",
       "title": "酷狗の公開プレイリスト",
-      "description": "公開プレイリストの共有リンクか数字 ID（specialid）を入力します。自作プレイリストには collection_ で始まる ID と音楽ゲートウェイが必要です。外部リンクのみの場合は空欄にします。",
+      "description": "自作リストにはゲートウェイが必要です。リンクのみの場合は空欄にします。",
       "placeholder": "共有リンク、数字 ID または collection_…",
       "default": ""
     },
     "music_kugou_share": {
       "type": "string",
-      "title": "酷狗概念版の共有リンク",
-      "description": "酷狗概念版の楽曲やプレイリストの共有リンクを貼り付けます。訪問者はリンク先で自分の会員特典を利用できます。",
+      "title": "酷狗リンク",
+      "description": "酷狗アプリで曲やプレイリストを開きます。",
       "placeholder": "https://t1.kugou.com/…",
       "default": ""
     },

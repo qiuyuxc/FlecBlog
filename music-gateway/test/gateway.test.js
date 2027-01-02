@@ -206,6 +206,46 @@ test('网易云只在确认后返回凭据，歌单与歌词匿名，音源走�
   assert(logs.every(line => !line.includes(cookie) && !line.includes(key)));
 });
 
+test('电台只允许匿名单曲搜索，限制关键词、条数和响应字段', async t => {
+  const keywords = '一首歌';
+  const hash = 'f'.repeat(32);
+  const song = { id: 123, name: 'Title', ar: [{ name: 'Artist' }], al: { name: 'Album', picUrl: 'cover' }, dt: 180000 };
+  const track = { FileHash: hash, SongName: 'Title', SingerName: 'Artist', AlbumName: 'Album', Image: 'cover', Duration: 180 };
+  let calls = 0;
+  const { post, logs } = await start(t, {
+    neteaseRequest: async (path, data, options) => {
+      calls++;
+      assert.equal(path, '/api/cloudsearch/pc');
+      assert.equal(data.s, keywords);
+      assert.equal(data.type, '1');
+      assert.equal(data.limit, '20');
+      assert(!options.cookie);
+      const rows = Array(22).fill({ ...song, url: 'private', ar: [{ name: 'Artist', id: 42 }] });
+      return { body: { code: 200, result: { songs: rows, extra: 'private' } } };
+    },
+    kugouRequest: async ({ url, params, cookie }) => {
+      calls++;
+      assert.equal(url, '/v2/search/song');
+      assert.equal(params.keyword, keywords);
+      assert.equal(params.pagesize, 20);
+      assert.equal(params.appid, 3116);
+      assert(!cookie.token && !cookie.userid);
+      const lists = Array(22).fill({ ...track, url: 'private', OwnerID: 42 });
+      return { body: { status: 1, data: { lists, extra: 'private' } } };
+    },
+  });
+  const netease = { keywords, type: '1', limit: '20' };
+  const kugou = { keywords, type: 'song', pagesize: 20 };
+  assert.deepEqual((await post('/netease/cloudsearch', netease)).body.result, { songs: Array(20).fill(song) });
+  assert.deepEqual((await post('/kugou/search', kugou)).body.data, { lists: Array(20).fill(track) });
+  for (const extra of [{ keywords: ' ' }, { keywords: '歌'.repeat(65) }, { keywords: 'a\nb' }, { type: 'album' }, { cookie: {} }]) {
+    await post('/netease/cloudsearch', { ...netease, ...extra }, 400);
+    await post('/kugou/search', { ...kugou, ...extra }, 400);
+  }
+  assert.equal(calls, 2);
+  assert(logs.every(line => !line.includes(keywords) && !line.includes(hash)));
+});
+
 test('验证要求和限流直接返回，错误响应仅包含业务状态', async t => {
   let calls = 0;
   mockTransport(t, async () => {

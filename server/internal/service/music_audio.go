@@ -220,12 +220,18 @@ var audioRange = regexp.MustCompile(`^bytes=(?:[0-9]+-[0-9]*|-[0-9]+)$`)
 
 // ServeAudio 只代理当前歌单和当前授权允许的音源，不把上游签名链接或 Cookie 交给播放器。
 func (s *MusicService) ServeAudio(w http.ResponseWriter, r *http.Request, key string) error {
-	ctx := r.Context()
-	song, err := s.findSong(ctx, key)
+	song, err := s.findSong(r.Context(), key)
 	if err != nil {
 		return err
 	}
+	return s.serveSongAudio(w, r, key, song)
+}
+
+// 歌单与点歌共用播放限制、实时授权检查、试听裁剪和 Range 处理。
+func (s *MusicService) serveSongAudio(w http.ResponseWriter, r *http.Request, key string, song musicapi.Song) error {
+	ctx := r.Context()
 	var account musicAccount
+	var err error
 	authorization := s.Authorizations[song.AccountProvider()]
 	if authorization != nil {
 		account, err = authorization.account(ctx)

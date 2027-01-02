@@ -130,6 +130,8 @@
     "oldPassword": "旧パスワード",
     "socialRegistration": "外部アカウントで登録",
     "otherMethods": "その他のログイン方法",
+    "feishuLogin": "Feishu でログイン",
+    "feishuRegister": "Feishu で登録",
     "password": "パスワード",
     "qrExpired": "QR コードの有効期限が切れました",
     "qrFailed": "QR コードの取得に失敗しました",
@@ -1166,6 +1168,29 @@
   "oauth": {
     "bindExisting": "このメールアドレスは登録済みです。ログイン後、プロフィールで外部アカウントを連携してください。",
     "loginFailed": "ログインに失敗しました"
+  },
+  "radio": {
+    "title": "リクエストラジオ",
+    "description": "網易雲音楽と酷狗から曲を検索し、自分だけの再生キューを作れます。",
+    "placeholder": "曲名またはアーティスト名を入力",
+    "clear": "検索をクリア",
+    "all": "すべて",
+    "netease": "網易雲音楽",
+    "kugou": "酷狗概念版",
+    "picks": "管理者のおすすめ",
+    "queue": "キュー",
+    "request": "再生",
+    "enqueue": "「{name}」をキューに追加",
+    "remove": "「{name}」をキューから削除",
+    "emptyQueue": "曲の横のプラスボタンで再生キューに追加できます。",
+    "playing": "再生中",
+    "idle": "何を聴きますか？",
+    "start": "曲を選んで再生を始めましょう",
+    "seek": "再生位置",
+    "noResults": "曲が見つかりません。別のキーワードをお試しください。",
+    "unavailable": "現在 {provider} で検索できません。しばらくしてからお試しください。",
+    "limited": "{provider} へのリクエストが多すぎます。しばらくしてからお試しください。",
+    "playFailed": "この曲は現在再生できません。もう一度検索するか、別の曲を選んでください。"
   },
   "player": {
     "openKugou": "酷狗概念版で開く",

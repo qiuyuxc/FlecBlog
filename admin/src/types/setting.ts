@@ -85,6 +85,8 @@ export interface AIForm {
 export interface OAuthForm {
   admin_providers: string;
   'feishu.enabled': string;
+  'feishu.frontend_enabled': string;
+  'feishu.frontend_hint': string;
   'feishu.app_id': string;
   'feishu.app_secret': string;
   'feishu.tenant_key': string;

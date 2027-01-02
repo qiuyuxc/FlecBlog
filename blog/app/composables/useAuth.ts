@@ -1,6 +1,7 @@
 import type { UserInfo } from '../../types/user';
 import type { RegisterParams } from '../../types/auth';
 import { ref, computed } from 'vue';
+import feishuLogo from '~/assets/feishu.ico';
 import {
   login,
   completeLogin,
@@ -67,7 +68,6 @@ export const logoutUser = (): void => {
 // ============ 认证流程 ============
 
 const socialProviders = [
-  { id: 'feishu', name: 'Feishu', icon: 'ri-building-2-fill' },
   { id: 'github', name: 'GitHub', icon: 'ri-github-fill' },
   { id: 'gitee', name: 'Gitee', icon: 'ri-gitee-fill' },
   { id: 'google', name: 'Google', icon: 'ri-google-fill' },
@@ -75,6 +75,7 @@ const socialProviders = [
   { id: 'microsoft', name: 'Microsoft', icon: 'ri-microsoft-fill' },
   { id: 'oidc', name: 'OIDC', icon: 'ri-door-open-fill' },
   { id: 'wechat', name: 'WeChat', icon: 'ri-wechat-fill' },
+  { id: 'feishu', name: 'Feishu', icon: 'ri-login-circle-line', logo: feishuLogo },
 ];
 
 /** 已启用的登录平台也可用于注册，具体由注册开关控制。 */
@@ -82,20 +83,35 @@ export function useRegistration() {
   const { basicConfig, oauthConfig } = useSysConfig();
   const providers = computed(() =>
     socialProviders
-      .filter(({ id }) => oauthConfig.value[`${id}.enabled`] === 'true')
+      .filter(({ id }) => {
+        const config = oauthConfig.value;
+        if (config[`${id}.enabled`] !== 'true') return false;
+        return id !== 'feishu' || config['feishu.frontend_enabled'] === 'true';
+      })
       .map(provider => ({
         ...provider,
         name: provider.id === 'feishu' ? $t('security.feishu') : provider.name,
-        logo: provider.id === 'oidc' ? oauthConfig.value['oidc.icon'] : undefined,
+        logo: provider.id === 'oidc' ? oauthConfig.value['oidc.icon'] : provider.logo,
       }))
   );
+  const feishuHint = computed(() => {
+    const hint = oauthConfig.value['feishu.frontend_hint'];
+    return hint?.trim() && providers.value.some(provider => provider.id === 'feishu') ? hint : '';
+  });
   const emailRegistration = computed(() => basicConfig.value.allow_email_registration !== 'false');
   const oauthRegistration = computed(
     () => basicConfig.value.allow_oauth_registration !== 'false' && providers.value.length > 0
   );
   const verifyEmail = computed(() => basicConfig.value.require_email_verification !== 'false');
   const registrationOpen = computed(() => emailRegistration.value || oauthRegistration.value);
-  return { providers, emailRegistration, oauthRegistration, verifyEmail, registrationOpen };
+  return {
+    providers,
+    feishuHint,
+    emailRegistration,
+    oauthRegistration,
+    verifyEmail,
+    registrationOpen,
+  };
 }
 
 /**

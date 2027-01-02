@@ -680,6 +680,7 @@ const readId = (config: Record<string, unknown>): string => {
  */
 export function useGlobalMusic() {
   const { themeConfig } = useTheme();
+  const route = useRoute();
   const engine = useAudioEngine();
 
   const source = computed<MusicSource>(() => {
@@ -711,7 +712,10 @@ export function useGlobalMusic() {
     const key = target.id ? `${target.server}:${target.managed}:${target.id}` : '';
     if (loadedSourceId === key) return;
     loadedSourceId = key;
-    await engine.load(target, { autoplay: DEFAULT_AUTOPLAY, order: DEFAULT_ORDER });
+    await engine.load(target, {
+      autoplay: DEFAULT_AUTOPLAY && route.name !== 'radio',
+      order: DEFAULT_ORDER,
+    });
     if (loadedSourceId === key && engine.state.value.failed) loadedSourceId = '';
   };
 

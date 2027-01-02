@@ -130,6 +130,8 @@
     "oldPassword": "Old password",
     "socialRegistration": "Sign up with a provider",
     "otherMethods": "Other sign-in methods",
+    "feishuLogin": "Sign in with Feishu",
+    "feishuRegister": "Sign up with Feishu",
     "password": "Password",
     "qrExpired": "QR code expired",
     "qrFailed": "Failed to get the QR code",
@@ -1166,6 +1168,29 @@
   "oauth": {
     "bindExisting": "This email is already registered. Sign in first, then link the provider in your profile.",
     "loginFailed": "Sign-in failed"
+  },
+  "radio": {
+    "title": "Song requests",
+    "description": "Search NetEase and KuGou for songs and build your own queue.",
+    "placeholder": "Search by song or artist",
+    "clear": "Clear search",
+    "all": "All",
+    "netease": "NetEase",
+    "kugou": "KuGou",
+    "picks": "Site picks",
+    "queue": "Queue",
+    "request": "Play",
+    "enqueue": "Add {name} to the queue",
+    "remove": "Remove {name} from the queue",
+    "emptyQueue": "Use the plus button next to a song to add it to your queue.",
+    "playing": "Now playing",
+    "idle": "What would you like to hear?",
+    "start": "Choose a song to start listening",
+    "seek": "Playback position",
+    "noResults": "No songs found. Try a different search.",
+    "unavailable": "Search on {provider} is temporarily unavailable. Try again later.",
+    "limited": "Too many requests to {provider}. Try again later.",
+    "playFailed": "This song is unavailable. Search again or try another song."
   },
   "player": {
     "openKugou": "Open in KuGou Concept",

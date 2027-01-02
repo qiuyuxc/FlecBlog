@@ -135,7 +135,7 @@
               <i class="ri-github-fill"></i>
             </template>
             <i v-if="row.gitee_id" class="ri-gitee-fill" title="Gitee" />
-            <i v-if="row.feishu_id" class="ri-building-2-fill" :title="t('security.feishu')" />
+            <i v-if="row.feishu_id" class="feishu-icon" :title="t('security.feishu')" />
             <i v-if="row.oidc_id" class="ri-door-open-fill" title="OIDC" />
 
             <template v-if="row.google_id">

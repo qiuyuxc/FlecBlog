@@ -38,6 +38,7 @@
     "/subscribe",
     "/statistics",
     "/status",
+    "/radio",
     "/ask",
     "/cookies",
     "/privacy",
@@ -174,6 +175,12 @@
       "min": 1,
       "max": 100
     },
+    "music_radio_enabled": {
+      "type": "boolean",
+      "title": "電台點歌",
+      "description": "訪客可在 /radio 點播網易雲和酷狗歌曲。",
+      "default": false
+    },
     "music_server": {
       "type": "string",
       "title": "音樂來源",
@@ -229,14 +236,14 @@
     "music_kugou_id": {
       "type": "string",
       "title": "酷狗公開歌單",
-      "description": "貼上公開歌單的分享連結，或填寫數字 ID（specialid）、自建歌單 ID（以 collection_ 開頭）。自建歌單需啟用音樂閘道。只提供跳轉連結時留空。",
-      "placeholder": "歌單分享連結、數字 ID 或 collection_…",
+      "description": "自建歌單需音樂閘道。僅跳轉時留空。",
+      "placeholder": "歌單連結、數字 ID 或 collection_…",
       "default": ""
     },
     "music_kugou_share": {
       "type": "string",
-      "title": "酷狗概念版分享連結",
-      "description": "貼上概念版的歌曲或歌單分享連結。訪客點擊後可在酷狗使用自己的會員權益。",
+      "title": "酷狗跳轉連結",
+      "description": "在酷狗 App 開啟歌曲或歌單。",
       "placeholder": "https://t1.kugou.com/…",
       "default": ""
     },

@@ -296,6 +296,38 @@ func (c *Client) Profile(ctx context.Context, credential string) (musicapi.Profi
 
 var songHash = regexp.MustCompile(`^[0-9a-fA-F]{32}$`)
 
+// Search 只读取公开搜索结果的标准音质标识。
+func (c *Client) Search(ctx context.Context, keyword string) ([]musicapi.Song, error) {
+	var response struct {
+		Data struct {
+			Lists []struct {
+				FileHash, SongName, SingerName, AlbumName string
+				Image, AlbumImage                         string
+				Duration                                  apiNumber
+			}
+		}
+	}
+	params := map[string]any{"keywords": keyword, "type": "song", "pagesize": 20}
+	if _, err := c.post(ctx, "/search", params, &response); err != nil {
+		return nil, err
+	}
+	songs := make([]musicapi.Song, 0, len(response.Data.Lists))
+	for _, item := range response.Data.Lists {
+		if !songHash.MatchString(item.FileHash) || item.SongName == "" {
+			continue
+		}
+		cover := item.Image
+		if cover == "" {
+			cover = item.AlbumImage
+		}
+		songs = append(songs, musicapi.Song{
+			KugouHash: strings.ToLower(item.FileHash), Name: item.SongName, Artist: item.SingerName,
+			Album: item.AlbumName, Cover: coverURL(cover), Duration: int(item.Duration),
+		})
+	}
+	return songs, nil
+}
+
 // SongHash 从 Meting 的曲目或播放链接中提取酷狗标识，保留旧的数字歌单 ID。
 func SongHash(hash, rawURL string) string {
 	if hash == "" {
@@ -377,15 +409,19 @@ func (item collectionSong) song() musicapi.Song {
 	if cover == "" {
 		cover = item.TransParam.UnionCover
 	}
-	if strings.HasPrefix(cover, "http://") {
-		cover = "https://" + strings.TrimPrefix(cover, "http://")
-	}
 	return musicapi.Song{
 		Name:      name,
 		Artist:    strings.Join(artists, "、"),
-		Cover:     strings.ReplaceAll(cover, "{size}", "400"),
+		Cover:     coverURL(cover),
 		KugouHash: strings.ToLower(item.Hash),
 	}
+}
+
+func coverURL(cover string) string {
+	if strings.HasPrefix(cover, "http://") {
+		cover = "https://" + strings.TrimPrefix(cover, "http://")
+	}
+	return strings.ReplaceAll(cover, "{size}", "400")
 }
 
 // Collection 按 global_specialid 匿名读取公开自建歌单，授权只参与逐曲播放。

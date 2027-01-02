@@ -5,7 +5,12 @@ const os = require('node:os');
 const path = require('node:path');
 const QRCode = require('qrcode');
 const playlistTracks = require('NeteaseCloudMusicApi/module/playlist_track_all');
-const { GatewayError, isID, isKey, route } = require('./routes');
+const cloudSearch = require('NeteaseCloudMusicApi/module/cloudsearch');
+const { GatewayError, isID, isKey, isKeyword, route } = require('./routes');
+
+function trackInfo({ id, name, ar, al, dt }) {
+  return { id, name, ar: ar?.map(artist => ({ name: artist.name })), al: { picUrl: al?.picUrl, name: al?.name }, dt };
+}
 
 function loadRequest() {
   // 协议库在加载时读取系统临时目录中的 anonymous_token。使用本进程独立的空文件。
@@ -82,10 +87,16 @@ function neteaseRoutes(request = loadRequest()) {
       offset: value => value === '0' || (isID(value) && Number(value) < 10000),
     }, async params => {
       const { body } = await playlistTracks(params, (uri, data) => post(uri, data));
-      const songs = body.songs.map(({ id, name, ar, al }) => ({
-        id, name, ar: ar?.map(artist => ({ name: artist.name })), al: { picUrl: al?.picUrl },
-      }));
-      return { code: 200, songs };
+      return { code: 200, songs: body.songs.map(trackInfo) };
+    }),
+
+    '/netease/cloudsearch': route({
+      keywords: isKeyword, type: value => value === '1', limit: value => value === '20',
+    }, async params => {
+      const { body } = await cloudSearch(params, (uri, data) => post(uri, data));
+      if (!body.result) throw new GatewayError(502);
+      const songs = (body.result.songs ?? []).slice(0, 20).map(trackInfo);
+      return { code: 200, result: { songs } };
     }),
 
     '/netease/lyric': route({ id: isID }, async ({ id }) => {

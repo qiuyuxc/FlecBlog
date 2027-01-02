@@ -1,6 +1,7 @@
 package service
 
 import (
+	"crypto/rand"
 	"slices"
 	"testing"
 	"time"
@@ -51,6 +52,51 @@ func TestAdminOAuthPolicy(t *testing.T) {
 	}
 	if validateOAuthUpdate(values, map[string]string{"feishu.enabled": "true"}) == nil {
 		t.Fatal("缺少租户和应用凭据时禁止启用飞书")
+	}
+}
+
+func TestFeishuFrontendRequiresOptIn(t *testing.T) {
+	values := map[string]string{
+		"feishu.enabled": "true", "feishu.app_id": "cli_test", "feishu.app_secret": rand.Text(),
+		"feishu.tenant_key": "tenant", "feishu.redirect_url": "https://example.org/auth/feishu/callback",
+	}
+	cfg := &config.Config{OAuth: loadOAuthConfig(values)}
+	auth.UpdateConfig(&cfg.OAuth)
+	t.Cleanup(func() { auth.UpdateConfig(&config.OAuthConfig{}) })
+	svc := &UserService{settings: &SettingService{config: cfg}}
+	user := &model.User{IsEnabled: true, Role: model.RoleAdmin, FeishuID: "member"}
+	blog := utils.LoginSource{Method: "feishu", Binding: svc.bindingHash(user, "feishu")}
+	admin := blog
+	admin.Admin = true
+	if svc.checkLoginSource(user, blog) != errcode.LoginTypeUnsupported || svc.checkLoginSource(user, admin) != nil {
+		t.Fatal("缺少前台开关时，飞书只应在后台名单内生效")
+	}
+	const hint = "  请使用企业账号\n登录飞书  "
+	updates := map[string]string{keyFeishuFrontend: "true", KeyFeishuFrontendHint: hint}
+	if err := validateOAuthUpdate(values, updates); err != nil {
+		t.Fatal(err)
+	}
+	if updates[KeyFeishuFrontendHint] != hint {
+		t.Fatal("应保留自定义登录提示中的空格和换行")
+	}
+	values[KeyOAuthAdminProviders] = ""
+	cfg.OAuth = loadOAuthConfig(values)
+	if svc.checkLoginSource(user, blog) != nil || svc.checkLoginSource(user, admin) != errcode.LoginTypeUnsupported {
+		t.Fatal("允许前台飞书登录不能替代后台名单")
+	}
+	updates = map[string]string{keyFeishuFrontend: "false", KeyFeishuFrontendHint: " \t\n"}
+	if err := validateOAuthUpdate(values, updates); err != nil {
+		t.Fatal(err)
+	}
+	if updates[KeyFeishuFrontendHint] != "" {
+		t.Fatal("纯空白登录提示应清空")
+	}
+	cfg.OAuth = loadOAuthConfig(values)
+	if svc.checkLoginSource(user, blog) != errcode.LoginTypeUnsupported {
+		t.Fatal("关闭前台开关后应拒绝旧飞书前台会话")
+	}
+	if err := validateOAuthUpdate(values, map[string]string{keyFeishuFrontend: "yes"}); err != errcode.InvalidParams {
+		t.Fatal("应拒绝无效的飞书前台开关值")
 	}
 }
 

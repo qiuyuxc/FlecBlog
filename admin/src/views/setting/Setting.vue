@@ -277,6 +277,8 @@ const aiForm = ref<AIForm>({
 const oauthDefaults: OAuthForm = {
   admin_providers: 'feishu',
   'feishu.enabled': 'false',
+  'feishu.frontend_enabled': 'false',
+  'feishu.frontend_hint': '',
   'feishu.app_id': '',
   'feishu.app_secret': '',
   'feishu.tenant_key': '',

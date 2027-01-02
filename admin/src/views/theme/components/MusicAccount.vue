@@ -30,12 +30,14 @@ const description = computed(() => {
   if (!account) return '';
   if (account.unavailable) return t('music.unavailable');
   if (!props.showLogin) return account.nickname;
-  if (!account.enabled)
-    return t(props.provider === 'kugou' ? 'music.configureKugou' : 'music.configure');
+  if (!account.enabled) {
+    return t('music.configure', {
+      endpoint: props.provider === 'kugou' ? 'KUGOU_API_URL' : 'NETEASE_API_URL',
+    });
+  }
   if (!account.connected) return t('music.preview');
   return t(account.vip ? 'music.vip' : 'music.standard', {
     name: account.nickname || title,
-    app,
   });
 });
 
@@ -149,8 +151,15 @@ onDeactivated(cancel);
     <el-button v-if="status?.connected" type="danger" plain :loading="busy" @click="revoke">
       {{ t('music.revoke') }}
     </el-button>
-    <el-button v-else-if="status?.enabled" type="primary" plain :loading="busy" @click="begin">
-      {{ loginLabel }}
+    <el-button
+      v-else-if="status?.enabled"
+      type="primary"
+      plain
+      :aria-label="loginLabel"
+      :loading="busy"
+      @click="begin"
+    >
+      {{ t('music.scanLogin') }}
     </el-button>
     <el-button v-else-if="error" @click="refresh">{{ t('music.retry') }}</el-button>
   </div>
@@ -178,7 +187,6 @@ onDeactivated(cancel);
 <style scoped lang="scss">
 .music-account {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   width: 100%;
@@ -187,6 +195,13 @@ onDeactivated(cancel);
   font-size: 13px;
   line-height: 1.65;
   color: var(--el-text-color-secondary);
+  > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .el-button {
+    flex-shrink: 0;
+  }
   strong {
     color: var(--el-text-color-primary);
   }

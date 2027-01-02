@@ -242,6 +242,14 @@ func (c *SettingController) GetPublicSettingGroup(ctx *gin.Context) {
 		response.Error(ctx, errcode.GetSettingFailed)
 		return
 	}
+	if group == model.SettingGroupOAuth {
+		ctx.Header("Cache-Control", "no-store")
+		// 旧版博客和小程序只读 feishu.enabled，公开值须反映博客实际可用性。
+		if _, err := c.settingService.OAuthProvider("feishu", false); err != nil {
+			settings["feishu.enabled"] = "false"
+			delete(settings, service.KeyFeishuFrontendHint)
+		}
+	}
 
 	response.Success(ctx, settings)
 }

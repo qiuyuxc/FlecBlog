@@ -18,6 +18,7 @@
     "/subscribe",
     "/statistics",
     "/status",
+    "/radio",
     "/ask",
     "/cookies",
     "/privacy",
@@ -108,6 +109,12 @@
       "min": 1,
       "max": 100
     },
+    "music_radio_enabled": {
+      "type": "boolean",
+      "title": "电台点歌",
+      "description": "访客可在 /radio 点播网易云和酷狗歌曲。",
+      "default": false
+    },
     "music_server": {
       "type": "string",
       "title": "音乐来源",
@@ -139,14 +146,14 @@
     "music_kugou_id": {
       "type": "string",
       "title": "酷狗公开歌单",
-      "description": "粘贴公开歌单的分享链接，或填写数字 ID（specialid）、自建歌单 ID（collection_ 开头）。自建歌单需启用音乐网关。只提供跳转链接时留空。",
-      "placeholder": "歌单分享链接、数字 ID 或 collection_…",
+      "description": "自建歌单需音乐网关。仅跳转时留空。",
+      "placeholder": "歌单链接、数字 ID 或 collection_…",
       "default": ""
     },
     "music_kugou_share": {
       "type": "string",
-      "title": "酷狗概念版分享链接",
-      "description": "粘贴概念版的歌曲或歌单分享链接。访客点击后在酷狗使用自己的会员权益。",
+      "title": "酷狗跳转链接",
+      "description": "在酷狗 App 打开歌曲或歌单。",
       "placeholder": "https://t1.kugou.com/…",
       "default": ""
     },

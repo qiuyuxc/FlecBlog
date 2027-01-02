@@ -130,6 +130,8 @@
     "oldPassword": "旧密码",
     "socialRegistration": "使用第三方账号注册",
     "otherMethods": "其他登录方式",
+    "feishuLogin": "使用飞书登录",
+    "feishuRegister": "使用飞书注册",
     "password": "密码",
     "qrExpired": "二维码已过期",
     "qrFailed": "获取二维码失败",
@@ -1166,6 +1168,29 @@
   "oauth": {
     "bindExisting": "该邮箱已有账号，请先登录，再到个人资料中绑定第三方账号",
     "loginFailed": "登录失败"
+  },
+  "radio": {
+    "title": "电台点歌",
+    "description": "搜索网易云音乐和酷狗概念版的歌曲，创建自己的播放队列。",
+    "placeholder": "输入歌名或歌手",
+    "clear": "清空搜索",
+    "all": "全部",
+    "netease": "网易云音乐",
+    "kugou": "酷狗概念版",
+    "picks": "站长选曲",
+    "queue": "队列",
+    "request": "点歌",
+    "enqueue": "将《{name}》加入队列",
+    "remove": "从队列中移除《{name}》",
+    "emptyQueue": "点击歌曲右侧的加号，把想听的歌排进队列。",
+    "playing": "正在播放",
+    "idle": "想听点什么？",
+    "start": "选择一首歌开始播放",
+    "seek": "播放进度",
+    "noResults": "没有找到匹配的歌曲，试试其他关键词。",
+    "unavailable": "{provider} 暂时无法搜索，请稍后重试。",
+    "limited": "{provider} 请求过于频繁，请稍后再试。",
+    "playFailed": "这首歌暂时无法播放，请重新搜索或换一首。"
   },
   "player": {
     "openKugou": "在酷狗概念版打开",

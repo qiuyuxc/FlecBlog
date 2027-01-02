@@ -38,6 +38,14 @@ html.dark {
   color-scheme: dark;
 }
 
+.feishu-icon {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.125em;
+  background: url('../img/feishu.ico') center / contain no-repeat;
+}
+
 /* 自定义滚动条样式 */
 ::-webkit-scrollbar {
   width: 6px;

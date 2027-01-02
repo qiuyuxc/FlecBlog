@@ -10,8 +10,14 @@ const emit = defineEmits<{
 
 const mode = ref<'login' | 'register' | 'forgot'>('login');
 
-const { providers, emailRegistration, oauthRegistration, verifyEmail, registrationOpen } =
-  useRegistration();
+const {
+  providers,
+  feishuHint,
+  emailRegistration,
+  oauthRegistration,
+  verifyEmail,
+  registrationOpen,
+} = useRegistration();
 const registrationCodeRequested = ref(false);
 const codeInput = useTemplateRef<HTMLInputElement>('codeInput');
 const showEmailForm = computed(() => mode.value !== 'register' || emailRegistration.value);
@@ -25,6 +31,16 @@ const showProviders = computed(() =>
     ? providers.value.length > 0
     : mode.value === 'register' && oauthRegistration.value
 );
+const providerRows = computed(() => {
+  const items = providers.value;
+  // 四个通用图标可以单独成行，其余组合尽量平分，避免末行只剩一个图标。
+  if (items.length === 5 && items[4]?.id === 'feishu') {
+    return [items.slice(0, 4), items.slice(4)];
+  }
+  if (items.length <= 5) return [items];
+  const columns = Math.ceil(items.length / 2);
+  return [items.slice(0, columns), items.slice(columns)];
+});
 const {
   loginUser,
   registerUser,
@@ -541,22 +557,30 @@ const handleSubmit = async () => {
                 mode === 'register' ? $t('auth.socialRegistration') : $t('auth.otherMethods')
               }}</span>
             </div>
-            <div class="social-buttons">
+            <div v-for="(row, index) in providerRows" :key="index" class="social-buttons">
               <button
-                v-for="provider in providers"
+                v-for="provider in row"
                 :key="provider.id"
                 class="social-btn"
                 :class="provider.id"
                 :title="provider.name"
-                :aria-label="provider.name"
+                :aria-describedby="
+                  provider.id === 'feishu' && feishuHint ? 'feishu-hint' : undefined
+                "
+                :aria-label="
+                  provider.id === 'feishu' && row.length === 1 ? undefined : provider.name
+                "
                 :disabled="oauthLoading !== null || loading || sendingCode"
                 @click="provider.id === 'wechat' ? showWechatQR() : handleOAuthClick(provider.id)"
               >
                 <i v-if="oauthLoading === provider.id" class="ri-loader-4-line spin" />
                 <UiProviderIcon v-else :icon="provider.icon" :logo="provider.logo" />
-                <span v-if="provider.id === 'feishu'">{{ provider.name }}</span>
+                <span v-if="provider.id === 'feishu' && row.length === 1">{{
+                  $t(mode === 'register' ? 'auth.feishuRegister' : 'auth.feishuLogin')
+                }}</span>
               </button>
             </div>
+            <p v-if="feishuHint" id="feishu-hint" class="feishu-hint">{{ feishuHint }}</p>
           </div>
 
           <!-- 底部链接 -->
@@ -675,6 +699,15 @@ const handleSubmit = async () => {
 .social-login {
   margin-top: 1rem;
 
+  .feishu-hint {
+    margin-top: 0.5rem;
+    text-align: center;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 0.8125rem;
+    color: var(--theme-meta-color);
+  }
+
   .divider {
     display: flex;
     align-items: center;
@@ -695,9 +728,9 @@ const handleSubmit = async () => {
   }
 
   .social-buttons {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     margin-top: 0.5rem;
     gap: 0.5rem;
 
@@ -705,7 +738,6 @@ const handleSubmit = async () => {
       display: flex;
       align-items: center;
       justify-content: center;
-      width: 2.625rem;
       height: 2.625rem;
       border-radius: 0.5rem;
       border: 1px solid var(--flec-border);
@@ -721,13 +753,14 @@ const handleSubmit = async () => {
         color: #c71d23;
       }
 
-      &.feishu {
-        color: #3370ff;
-        gap: 0.35rem;
-        width: auto;
-        padding-inline: 0.75rem;
+      &.feishu:only-child {
+        color: var(--font-color);
+        gap: 0.5rem;
+        font-size: 1.375rem;
+
         span {
-          font-size: 0.875rem;
+          font-size: 0.9375rem;
+          font-weight: 500;
         }
       }
 
@@ -1256,8 +1289,7 @@ const handleSubmit = async () => {
   }
 
   .social-login .social-buttons .social-btn {
-    width: 2.25rem;
-    height: 2.25rem;
+    height: 2.5rem;
     font-size: 1.25rem;
   }
 

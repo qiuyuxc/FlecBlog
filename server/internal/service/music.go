@@ -75,20 +75,22 @@ func publicMusicConfig(values map[string]any) {
 }
 
 type MusicService struct {
-	db        *gorm.DB
-	settings  *SettingService
-	netease   *netease.Client
-	kugou     *kugou.Client
-	codec     *securecookie.SecureCookie
-	media     *http.Client
-	streaming *http.Client
-	requests  singleflight.Group
-	playLimit *limiter.Limiter
+	db         *gorm.DB
+	settings   *SettingService
+	netease    *netease.Client
+	kugou      *kugou.Client
+	codec      *securecookie.SecureCookie
+	radioCodec *securecookie.SecureCookie
+	media      *http.Client
+	streaming  *http.Client
+	requests   singleflight.Group
+	playLimit  *limiter.Limiter
 
 	Authorizations map[string]*MusicAuthorization
 	mu             sync.Mutex
 	playlist       *musicPlaylist
 	streams        map[string]musicStream
+	radioSearches  map[string]radioSearchPage
 }
 
 func NewMusicService(db *gorm.DB, settings *SettingService, cfg *config.Config) *MusicService {
@@ -104,10 +106,12 @@ func NewMusicService(db *gorm.DB, settings *SettingService, cfg *config.Config) 
 	media := utils.NewSafeHTTPClient(30 * time.Second)
 	s := &MusicService{
 		db: db, settings: settings,
-		netease: netease.NewWithToken(neteaseURL, neteaseToken),
-		kugou:   kugou.NewWithToken(kugouURL, kugouToken),
-		codec:   auth.Codec(cfg.JWT.Secret, 0).MaxLength(32 << 10),
-		media:   media,
+		netease:       netease.NewWithToken(neteaseURL, neteaseToken),
+		kugou:         kugou.NewWithToken(kugouURL, kugouToken),
+		codec:         auth.Codec(cfg.JWT.Secret, 0).MaxLength(32 << 10),
+		radioCodec:    auth.Codec(cfg.JWT.Secret, 6*time.Hour),
+		radioSearches: make(map[string]radioSearchPage),
+		media:         media,
 		// 音频下载可能随浏览器播放进度持续数分钟，复用相同的拨号和重定向检查。
 		streaming: &http.Client{Transport: media.Transport, CheckRedirect: media.CheckRedirect, Timeout: 15 * time.Minute},
 		playLimit: limiter.New(memory.NewStore(), limiter.Rate{Period: time.Minute, Limit: 30}),
@@ -325,6 +329,10 @@ func (s *MusicService) Lyrics(ctx context.Context, key string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	return s.songLyrics(ctx, song)
+}
+
+func (s *MusicService) songLyrics(ctx context.Context, song musicapi.Song) (string, error) {
 	if song.ID != 0 {
 		return s.netease.Lyrics(ctx, song.ID)
 	}

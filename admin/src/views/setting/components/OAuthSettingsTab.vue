@@ -50,6 +50,35 @@
       />
       <div class="hint">{{ t('setting.oauth.feishuHint') }}</div>
     </el-form-item>
+    <el-form-item>
+      <template #label>
+        <span :class="{ 'field-modified': isFieldModified('feishu.frontend_enabled') }">{{
+          t('setting.oauth.feishuFrontend')
+        }}</span>
+      </template>
+      <el-switch
+        v-model="form['feishu.frontend_enabled']"
+        active-value="true"
+        inactive-value="false"
+        :disabled="loading || !feishuEnabled"
+        :aria-label="t('setting.oauth.feishuFrontend')"
+      />
+      <div class="hint">{{ t('setting.oauth.feishuFrontendHint') }}</div>
+    </el-form-item>
+    <el-form-item>
+      <template #label>
+        <span :class="{ 'field-modified': isFieldModified('feishu.frontend_hint') }">{{
+          t('setting.oauth.feishuLoginHint')
+        }}</span>
+      </template>
+      <el-input
+        v-model="form['feishu.frontend_hint']"
+        type="textarea"
+        :autosize="{ minRows: 2, maxRows: 4 }"
+        :disabled="loading"
+        :placeholder="t('setting.oauth.feishuLoginHintPlaceholder')"
+      />
+    </el-form-item>
     <el-form-item v-for="field in feishuFields" :key="field.key" :required="feishuEnabled">
       <template #label>
         <span :class="{ 'field-modified': isFieldModified(field.key) }">{{ field.label }}</span>

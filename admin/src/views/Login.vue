@@ -79,16 +79,21 @@
         >
           {{ t('security.back') }}
         </button>
-        <div v-else-if="providers.length" class="oauth-login">
+        <div v-else-if="providerRows.length" class="oauth-login">
           <div class="divider">{{ t('login.other') }}</div>
-          <div class="provider-list">
+          <div v-for="(row, index) in providerRows" :key="index" class="provider-list">
             <a
-              v-for="provider in providers"
+              v-for="provider in row"
               :key="provider.id"
               :href="oauthLoginUrl(provider.id)"
               :class="provider.id"
+              :title="provider.name"
+              :aria-label="row.length === 1 ? undefined : provider.name"
             >
-              <i :class="provider.icon" />{{ provider.name }}
+              <i :class="provider.icon" aria-hidden="true" />
+              <span v-if="row.length === 1">{{
+                provider.id === 'feishu' ? t('login.feishuLogin') : provider.name
+              }}</span>
             </a>
           </div>
         </div>
@@ -122,7 +127,16 @@ const code = ref('');
 const codeInput = ref<HTMLInputElement>();
 const loginError = ref('');
 const enabledProviders = ref<string[]>([]);
-const providers = computed(() => oauthProviders.filter(p => enabledProviders.value.includes(p.id)));
+const providerRows = computed(() => {
+  const items = oauthProviders.filter(p => enabledProviders.value.includes(p.id));
+  if (!items.length) return [];
+  if (items.length === 5 && items[4]?.id === 'feishu') {
+    return [items.slice(0, 4), items.slice(4)];
+  }
+  if (items.length <= 5) return [items];
+  const columns = Math.ceil(items.length / 2);
+  return [items.slice(0, columns), items.slice(columns)];
+});
 const formState = reactive<LoginParams>({
   email: '',
   password: '',
@@ -463,8 +477,13 @@ html.dark .admin-login {
 
   .provider-list {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(124px, 1fr));
-    gap: 10px;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 8px;
+
+    & + .provider-list {
+      margin-top: 10px;
+    }
 
     a {
       display: flex;
@@ -479,10 +498,10 @@ html.dark .admin-login {
       text-decoration: none;
 
       i {
-        font-size: 19px;
+        font-size: 21px;
       }
-      &.feishu i {
-        color: var(--el-color-primary);
+      &:only-child {
+        font-weight: 500;
       }
       &:hover {
         background: var(--login-hover-bg);

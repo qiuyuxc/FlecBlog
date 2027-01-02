@@ -33,6 +33,8 @@ type Song struct {
 	KugouHash string
 	Name      string
 	Artist    string
+	Album     string
+	Duration  int // 秒
 	Cover     string
 	URL       string
 	Lyric     string

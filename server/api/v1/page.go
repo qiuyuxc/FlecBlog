@@ -24,7 +24,7 @@ type PageController struct {
 }
 
 var pagePath = regexp.MustCompile(`^(/[\pL\pN_-][\pL\pN_.-]*)+$`)
-var reservedPage = regexp.MustCompile(`(?i)^/(about|announcements|archive|ask|categories|category|cookies|copyright|fcircle|feedback|friend|message|moment|notifications|oauth|oidc|posts|privacy|profile|statistics|status|subscribe|tag|tags|go|api|admin|uploads|_nuxt|_ipx|__.*|sitemap.*\.xml|rss\.xml|atom\.xml|robots\.txt|manifest\.json|sw\.js|favicon\.ico|avatar\.webp|bg\.webp)(/|$)`)
+var reservedPage = regexp.MustCompile(`(?i)^/(about|announcements|archive|ask|categories|category|cookies|copyright|fcircle|feedback|friend|message|moment|notifications|oauth|oidc|posts|privacy|profile|radio|statistics|status|subscribe|tag|tags|go|api|admin|uploads|_nuxt|_ipx|__.*|sitemap.*\.xml|rss\.xml|atom\.xml|robots\.txt|manifest\.json|sw\.js|favicon\.ico|avatar\.webp|bg\.webp)(/|$)`)
 
 func normalizePagePath(path string) (string, bool) {
 	path = strings.TrimSuffix(strings.TrimSpace(path), "/")

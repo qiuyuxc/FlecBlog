@@ -265,6 +265,7 @@ export default defineNuxtConfig({
     },
     '/go': { sitemap: false },
     '/profile': { sitemap: false },
+    '/radio': { sitemap: false, headers: { 'Cache-Control': 'no-store' } },
     '/notifications': { sitemap: false },
     '/feedback': { sitemap: false },
     '/subscribe': { sitemap: false },

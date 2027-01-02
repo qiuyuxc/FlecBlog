@@ -150,6 +150,38 @@ func (c *Client) Logout(ctx context.Context, cookie string) error {
 	return c.post(ctx, "/logout", map[string]string{"cookie": cookie}, nil)
 }
 
+type track struct {
+	ID   int64
+	Name string
+	Ar   []struct{ Name string }
+	Al   struct{ Name, PicURL string }
+	Dt   int
+}
+
+func (t track) song() Song {
+	artists := make([]string, 0, len(t.Ar))
+	for _, artist := range t.Ar {
+		artists = append(artists, artist.Name)
+	}
+	return Song{ID: t.ID, Name: t.Name, Artist: strings.Join(artists, " / "), Album: t.Al.Name, Cover: t.Al.PicURL, Duration: t.Dt / 1000}
+}
+
+// Search 仅搜索公开单曲，授权留到播放时按曲目校验。
+func (c *Client) Search(ctx context.Context, keyword string) ([]Song, error) {
+	var response struct{ Result struct{ Songs []track } }
+	params := map[string]string{"keywords": keyword, "type": "1", "limit": "20"}
+	if err := c.post(ctx, "/cloudsearch", params, &response); err != nil {
+		return nil, err
+	}
+	songs := make([]Song, 0, len(response.Result.Songs))
+	for _, item := range response.Result.Songs {
+		if item.ID > 0 && item.Name != "" {
+			songs = append(songs, item.song())
+		}
+	}
+	return songs, nil
+}
+
 // 榜单也是公开歌单。曲目、封面和歌词请求均使用访客身份。
 func (c *Client) Playlist(ctx context.Context, id string) ([]Song, error) {
 	// 多取一首判断是否有下一页，避免整页歌单额外请求空页。
@@ -157,14 +189,7 @@ func (c *Client) Playlist(ctx context.Context, id string) ([]Song, error) {
 	const maxTracks = 10000
 	var songs []Song
 	for offset := 0; offset < maxTracks; offset += pageSize {
-		var page struct {
-			Songs []struct {
-				ID   int64
-				Name string
-				Ar   []struct{ Name string }
-				Al   struct{ PicURL string }
-			}
-		}
+		var page struct{ Songs []track }
 		params := map[string]string{"id": id, "limit": strconv.Itoa(pageSize + 1), "offset": strconv.Itoa(offset)}
 		if err := c.post(ctx, "/playlist/track/all", params, &page); err != nil {
 			return nil, err
@@ -173,11 +198,7 @@ func (c *Client) Playlist(ctx context.Context, id string) ([]Song, error) {
 			if song.ID <= 0 {
 				continue
 			}
-			artists := make([]string, 0, len(song.Ar))
-			for _, artist := range song.Ar {
-				artists = append(artists, artist.Name)
-			}
-			songs = append(songs, Song{ID: song.ID, Name: song.Name, Artist: strings.Join(artists, " / "), Cover: song.Al.PicURL})
+			songs = append(songs, song.song())
 		}
 		if len(page.Songs) <= pageSize {
 			break

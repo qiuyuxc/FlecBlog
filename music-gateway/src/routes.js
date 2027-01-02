@@ -20,6 +20,10 @@ function isKey(value) {
   return typeof value === 'string' && /^[\x21-\x7e]{1,512}$/.test(value);
 }
 
+function isKeyword(value) {
+  return typeof value === 'string' && value.trim().length > 0 && Array.from(value).length <= 64 && !/\p{Cc}/u.test(value);
+}
+
 // 每个接口只接收 Flec 发出的字段，协议库的服务器、平台和网络选项由网关控制。
 function route(fields, handle) {
   return (params, response) => {
@@ -31,4 +35,4 @@ function route(fields, handle) {
   };
 }
 
-module.exports = { GatewayError, isObject, isID, isKey, route };
+module.exports = { GatewayError, isObject, isID, isKey, isKeyword, route };
